@@ -15,7 +15,13 @@ QuKis, and this app, embody four key principles:
 
 ---
 
-## Capture first, arrange later
+## What is QuKi-Notes?
+
+**QuKi-Notes** is the capture surface and your collection of QuKis -- It's a scratchpad, a pasteboard. A blank canvas on launch. Just type and go.  Your QuKis are always there when you want them, and gone when you say so. Keep the ones worth keeping, arrange them if you want to, and ignore all of it if you don't.
+
+---
+
+## A zibaldone?
 
 QuKi-Notes is a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r). Capture is the point. Arranging comes second, if at all.
 
@@ -25,12 +31,6 @@ Some QuKis turn out to be worth keeping. Keeping is something you choose, after 
 2. **Arranging is optional and comes later.** The default app is the blank page and a list of what's recent. Everything that arranges QuKis is off until you turn it on.
 3. **Your QuKis stay plain files.** You can read, copy and move them without the app. What the app knows *about* a QuKi (a pin, a dog-ear, a lock) is kept beside it, never inside it.
 4. **A QuKi you never keep is free to go.** Nothing makes you curate, and nothing piles up that you have to manage.
-
----
-
-## What is QuKi-Notes?
-
-**QuKi-Notes** is the capture surface and your collection of QuKis -- It's a scratchpad, a pasteboard. A blank canvas on launch. Just type and go.  Your QuKis are always there when you want them, and gone when you say so. Keep the ones worth keeping, arrange them if you want to, and ignore all of it if you don't.
 
 ---
 
