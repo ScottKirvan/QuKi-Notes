@@ -23,14 +23,14 @@ QuKis, and this app, embody four key principles:
 
 ## A zibaldone?
 
-QuKi-Notes is a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r). Capture is the point. Arranging comes second, if at all.
+QuKi-Notes is a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r).
 
-Some QuKis turn out to be worth keeping. Keeping is something you choose, after the fact, and it costs nothing if you never do it. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a book. All of that is optional and off until you turn it on. Four tests decide whether a feature belongs:
+Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a book. Four tests decide whether a feature like that belongs:
 
-1. **Capture never asks.** Nothing new stands between opening the app and typing: no question, no picker, no extra step.
-2. **Arranging is optional and comes later.** The default app is the blank page and a list of what's recent. Everything that arranges QuKis is off until you turn it on.
-3. **Your QuKis stay plain files.** You can read, copy and move them without the app. What the app knows *about* a QuKi (a pin, a dog-ear, a lock) is kept beside it, never inside it.
-4. **A QuKi you never keep is free to go.** Nothing makes you curate, and nothing piles up that you have to manage.
+1. **Capture never asks.** Nothing new stands between opening the app and typing.
+2. **Arranging is optional, and later.** The default app is the blank page and a list of what's recent. Everything that arranges QuKis is off until you turn it on.
+3. **What the app knows about a QuKi stays beside it.** A pin, a dog-ear or a lock is kept next to the file, never inside it.
+4. **A QuKi you never keep is free to go.** Nothing makes you curate, and nothing piles up for you to manage.
 
 ---
 
