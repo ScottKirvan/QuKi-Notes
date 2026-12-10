@@ -303,7 +303,7 @@ Each of those lines stays on one line, cut with an ellipsis if it overflows. Wit
 
 ### Rows
 
-Newest first by modification time. [Proposed — unconfirmed] With Codex mode on, pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). With **Re-sort when a QuKi is edited** off (§7 "Codex mode"), the rest follow their manual order (`order`) instead: a QuKi with no order sits above those that have one, newest first, and a long-press and drag on a row sets its order.
+Newest first by modification time. [Proposed — unconfirmed] Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). With **Re-sort when a QuKi is edited** off (§7 "Notes"), the rest follow their manual order (`order`) instead: a QuKi with no order sits above those that have one, newest first, and a long-press and drag on a row sets its order.
 
 Each row shows a **preview**: the first non-blank line, with any leading heading markers stripped, truncated to 80 characters with an ellipsis. Empty or unreadable QuKis show `(empty)`. The preview is read from the file per row, so opening the list reads every QuKi's body.
 
@@ -319,7 +319,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear** and **Lock** are always there; **Pin** and **Move to book** appear only with Codex mode on (§7).
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** appears only with Codex mode on (§7).
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
@@ -362,8 +362,8 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
-| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). |
-| **Codex mode** | One switch for pins, manual order and books (see "Codex mode" below). |
+| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). [Proposed — unconfirmed] **Re-sort when a QuKi is edited**, on by default (§5 "Rows"): off, the list keeps its order and QuKis don't move when edited. |
+| **Codex mode** | One switch for the book navigation interface (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
 
@@ -378,17 +378,13 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 ### Codex mode
 
-One switch, off by default, turns on the features that arrange QuKis: **pins and manual order** (§5) and **books** (§5). (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
+One switch, off by default, turns on the **book navigation interface** (§5 "Books"): the tabs, Move to book, and whatever chapter navigation follows. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
 
-Always available, with the switch off: **dog-ears** and flipping, **locks** and **self-destruct** (§4), the caret reopening where it was left (§4), the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
+Everything else is always available, with the switch off: **dog-ears** and flipping, **pins**, **manual order** and the re-sort setting, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
 
-**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book, and pins and manual order stay in the sidecar, inactive. [Proposed — unconfirmed] A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
+**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. [Proposed — unconfirmed] A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
 
-[Proposed — unconfirmed] Pins, manual order and books don't depend on each other: pins and order work with one book, and the tabs only appear once there is more than one.
-
-[Proposed — unconfirmed] Beside the switch, when it is on, is **Re-sort when a QuKi is edited**, on by default, which is today's behaviour; turned off, the list keeps its order and QuKis don't move when edited.
-
-[Proposed — unconfirmed] Turning it off stops pins and manual order acting (the list is newest first again) and shows every book's QuKis in the one list. It deletes nothing, and the marks take effect again when it is turned back on.
+[Proposed — unconfirmed] Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The tabs only appear once there is more than one book.
 
 ### Help dialog
 
