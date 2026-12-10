@@ -94,9 +94,11 @@
 
 ## Marks and books
 
-23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, manual order, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7).
+23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, sort time, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7).
 
-24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no manual order, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
+24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `sortAt` and `sortAtFor` (ISO times, see below), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no sort time, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
+
+    [Proposed — unconfirmed] **`sortAt`** is where a QuKi the user dragged to a new place sorts in the QuKi list: the list uses it in place of the file's modification time. **`sortAtFor`** is the file's modification time when `sortAt` was set. `sortAt` applies only while the file's modification time still equals `sortAtFor`, so any later change to the QuKi, in the app or outside it, ends it with no clean-up needed, and the QuKi sorts by its modification time again. The file's own time is never changed to fake a position, because it is shown to the user and sync tools rely on it (rule 5).
 
 25. **A file renamed outside the app loses its marks.** Identity is the filename (rule 3), and writing an id into the file to survive a rename is rejected (see the list below). This is accepted.
 
