@@ -34,13 +34,13 @@
    - **Intrinsic** — `createdAt`, `deletedAt`, and later manual sort position, pin state, tags. Not derivable from the file, authoritative, and losing it is real loss. This category is expected to grow.
    - **Existence** — which QuKis there are. **Banned.** This was the v0.24.1 defect and it is the only thing the sidecar may never do.
 
-   Today the sidecar holds two fields: `createdAt` and `deletedAt`. That is the whole schema.
+   Today the sidecar holds `createdAt` and `deletedAt`, and in the trash sidecar `originalId` (the name a trashed QuKi had, which restore uses, rule 22). Marks (rules 23 and 24) are proposed additions.
 
 7. **A missing, stale or corrupt sidecar never hides a file.** Intrinsic data may be lost — that is real loss, and the sidecar is therefore worth backing up and syncing — but the QuKi still appears in the list and still opens, with intrinsic fields falling back to defaults.
 
 8. **QuKi Notes never writes into a `.md` file it did not create**, except to save the user's own edits. No frontmatter injection, no id stamping, no reformatting on read. A file placed in the folder and never edited stays byte-identical.
 
-9. **The folder is flat.** Subfolders are not scanned for QuKis. `.meta/`, `.trash/`, `media/` and `.quki/` are structural and are never treated as content. When grouping arrives it arrives as an explicit design change with its own spec — this rule is a current scope limit, not a permanent position.
+9. **The folder is flat.** Subfolders are not scanned for QuKis. `.meta/`, `.trash/`, `media/` and `.quki/` are structural and are never treated as content. When grouping arrives it arrives as an explicit design change with its own spec — this rule is a current scope limit, not a permanent position. Books (rule 28) are separate flat folders; no folder is ever scanned recursively.
 
 ---
 
@@ -89,6 +89,28 @@
 21. **`.quki/` may describe how QuKi Notes looks and behaves. It may never determine which QuKis there are** — rule 6 applies to it exactly as it does to the sidecar. A missing, stale or corrupt `.quki/` never hides a file and never stops the app starting: the app falls back to its built-in defaults (for themes, the default theme shipped with the app). *[Proposed — unconfirmed]*
 
 22. **Restoring a trashed QuKi onto a name collision restores it under a new name**, rather than overwriting the existing file or blocking the restore. (Scott's decision, 2026-09-26 code review Q-1.)
+
+---
+
+## Marks and books
+
+*Everything in this section is proposed. Scott has decided the direction (marks live in the sidecar, books are flat folders, rename is out) but not the field names or the details below.*
+
+23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, manual order, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7). *[Proposed — unconfirmed]*
+
+24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number), `lockedAt`, `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no manual order, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks. *[Proposed — unconfirmed]*
+
+25. **A file renamed outside the app loses its marks.** Identity is the filename (rule 3), and writing an id into the file to survive a rename is rejected (see the list below). This is accepted. *[Proposed — unconfirmed]*
+
+26. **A lock is the app's rule, not the filesystem's.** A locked QuKi can't be edited or deleted through the app. Another program can still change the file, and the lock never touches its permissions. Whether a locked QuKi still allows checkbox taps is open. *[Proposed — unconfirmed]*
+
+27. **A self-destruct goes to Trash.** When a QuKi's `expiresAt` has passed, it is moved to Trash like any delete (rule 14), never removed outright. The check runs at app launch and when the list loads. A QuKi in Trash keeps its other marks, and restoring it brings them back and clears `expiresAt`. *[Proposed — unconfirmed]*
+
+28. **A book is a flat QuKi folder.** Every rule above holds for each book unchanged, including "the folder is the index" and rule 9. A book is never a subfolder of another, and chapters are never subfolders. The set of books the app knows is a device preference, like the chosen storage location, not a file inside any book. *[Proposed — unconfirmed]*
+
+29. **Books are optional.** With the books layer off, the app opens one folder exactly as it does today. *[Proposed — unconfirmed]*
+
+**Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks; whether the lock's checkbox exception is per QuKi or a setting.
 
 ---
 
@@ -150,13 +172,15 @@ These are the conventional shapes an implementer reaches for. Each satisfies a n
 - ❌ Per-QuKi media folders, or absolute paths in image links.
 - ❌ Deleting orphaned images without checking the trash for references.
 - ❌ Recursing into subfolders, or treating `media/` as content.
+- ❌ Storing a mark (dog-ear, pin, lock, order, expiry, caret) in the file itself, as frontmatter, a comment or a trailing line.
+- ❌ Subfolders for chapters, or books as subfolders of one folder.
 - ❌ Introducing a database of any kind, in any sense of the word — including "just a lightweight index for performance," "an in-memory cache of the listing," or SQLite.
 
 ---
 
 ## Acceptance test
 
-Both must pass. They define done for any storage change.
+All must pass. They define done for any storage change.
 
 **Test 1 — the folder is the truth.**
 Place any `.md` file in the QuKi folder by whatever route the backend supports. It appears in the list immediately, with the correct modified time, having never had a sidecar.
@@ -164,7 +188,10 @@ Place any `.md` file in the QuKi folder by whatever route the backend supports. 
 **Test 2 — the sidecar never gates existence.**
 Delete the entire sidecar directory while the app is running. Every QuKi still appears and still opens. Intrinsic data is gone and intrinsic fields fall back to defaults, but nothing vanishes from the list and nothing errors.
 
-If either fails, something is acting as a registry. Find it and remove it.
+**Test 3 — a book is just a folder.** *[Proposed — unconfirmed]*
+With the books layer on, point the app at any flat folder of `.md` files as a book. Its QuKis appear with no further action, and with no sidecar at all.
+
+If any fails, something is acting as a registry. Find it and remove it.
 
 ---
 
