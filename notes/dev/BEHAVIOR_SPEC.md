@@ -197,13 +197,13 @@ A **dog-ear** (`dogEaredAt`, rule 24) is a mark that keeps a finger in a QuKi. A
 
 A **lock** (`lockedAt`, rule 26) makes a QuKi really read-only through the app: it opens in reading mode, can't be put into edit mode, can't be changed by paste, toolbar or shortcuts, and can't be deleted (Delete here and the tray's Delete are disabled). A locked QuKi shows a lock icon in the editor and in its list row. Each locked QuKi has its own setting for whether checkbox taps still work (`lockAllowsChecks`).
 
-Open: where the editor locks and unlocks a QuKi and sets that checkbox option. The list's tray (§5) has Lock and Unlock.
+[Proposed — unconfirmed] Lock, Unlock and the checkbox setting are in the list's tray and its More options (§5). Open: whether the editor has its own control for them.
 
 ### Self-destruct
 
 A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). [Proposed — unconfirmed] It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
-Open: how a self-destruct time is set (a tray action or an editor control, and whether a duration or a date).
+[Proposed — unconfirmed] The self-destruct time is set in the tray's More options (§5). Open: whether it is a duration or a date, and whether the editor has its own control.
 
 ### Send
 
@@ -319,7 +319,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** appears only with Codex mode on (§7).
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** appears only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's full options: [Proposed — unconfirmed] the same actions plus its self-destruct time and its lock's checkbox setting.
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
