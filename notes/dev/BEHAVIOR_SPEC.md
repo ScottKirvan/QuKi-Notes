@@ -360,7 +360,7 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 
 | Section | Contents |
 |---|---|
-| **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Small, Normal (default), Large, Extra large (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
+| **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
 | **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). |
 | **Notebook** | [Proposed — unconfirmed] Optional features (see "Notebook" below). |
@@ -373,12 +373,14 @@ There is **no section for send destinations**, despite the per-destination enabl
 
 Sets the editor's text size only; app chrome, the QuKi list and Settings keep their sizes. Normal is the editor's original 16px. The choice applies immediately and persists across launches. Headings, list and quote indentation, the list-marker gutter, the hanging indent of raw list lines and the caret's two-line clearance above the toolbar all scale with it (they are sized in `em` or measured from the rendered text).
 
-- `[Proposed — unconfirmed]` The steps are Small 14px, Normal 16px, Large 19px, Extra large 22px.
+- The steps are Teeny 12px, Small 14px, Normal 16px, Large 19px, Extra large 22px and Huge 26px. (Scott's decision, 2026-12-10.)
 - `[Proposed — unconfirmed]` Stored in the WebView's `localStorage` on every platform, beside "Delete orphaned images", rather than in Electron's preferences file or Android's settings file.
 
 ### Notebook
 
 [Proposed — unconfirmed] A **Notebook** section holds a switch for each optional feature, all off by default so the default app is today's app: **Dog-ears**, **Pins and manual order**, **Locks**, **Self-destruct** and **Books**. Beside them is **Re-sort when a QuKi is edited**, on by default, which is today's behaviour; turned off, the list keeps its order and QuKis don't move when edited.
+
+[Proposed — unconfirmed] Turning a feature off hides it and stops it acting; it deletes nothing. Marks stay in the sidecar and take effect again when the feature is turned back on. So with Locks off a locked QuKi can be edited and deleted; with Self-destruct off no QuKi expires; with Dog-ears off flipping follows the list; with Pins off the list ignores pins; and with Books off the app shows only its main folder (Settings → Storage) and leaves the other books' folders untouched.
 
 Open: one switch for everything, or one per feature.
 
