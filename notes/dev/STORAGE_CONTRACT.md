@@ -106,15 +106,15 @@
 
 27. **A self-destruct goes to Trash.** When a QuKi's `expiresAt` has passed, it is moved to Trash like any delete (rule 14), never removed outright. The check runs at app launch and when the list loads. A QuKi in Trash keeps its other marks, and restoring it brings them back and clears `expiresAt`.
 
-28. **A book is a subfolder of the QuKi folder that marks itself with `.quki/book.json`.** It is a flat QuKi folder: every rule above holds for it unchanged, including "the folder is the index". The QuKi folder itself is the first book. Books are one level deep: a book never contains books, and chapters are never subfolders. Nothing else lists the books, not a device preference and not a file elsewhere, so copying, syncing or exporting the QuKi folder carries every book with it.
+28. **A book is a subfolder of the QuKi folder that marks itself with `.quki/book.json`.** It is a flat QuKi folder: every rule above holds for it unchanged, including "the folder is the index". The QuKi folder itself is the first book. Books are one level deep: a book never contains books. Nothing else lists the books, not a device preference and not a file elsewhere, so copying, syncing or exporting the QuKi folder carries every book with it.
 
     The marker is the one exception to rule 21: it decides whether a whole subfolder is scanned, never which QuKis in a scanned folder exist. A folder without the marker is not a book, so its files are not in the list; if a book's marker is lost, its QuKis leave the list until it is restored, and the files are untouched. [Proposed — unconfirmed]
 
 29. **Books are part of Codex mode** (BEHAVIOR_SPEC.md section 7). With Codex mode off, the app shows a single list holding every book's QuKis, so none is hidden, and new QuKis go to the main folder. With no extra books that is exactly today's app. Each book's folder is still read on its own and is never merged into another.
 
-30. **Each book has its own label, name and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) and the name is optional. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
+30. **Each book has its own label, name, colour and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) the name is optional, and the colour defaults to the next in a rainbow order. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
 
-**Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); what moving or copying a QuKi between books does to its marks. Export everything covers the QuKi folder with every book in it, as one bundle.
+**Still open:** what moving or copying a QuKi between books does to its marks. Export everything covers the QuKi folder with every book in it, as one bundle.
 
 ---
 
@@ -177,7 +177,7 @@ These are the conventional shapes an implementer reaches for. Each satisfies a n
 - ❌ Deleting orphaned images without checking the trash for references.
 - ❌ Recursing into subfolders other than marked books, or treating `media/` as content.
 - ❌ Storing a mark (dog-ear, pin, lock, order, expiry, caret) in the file itself, as frontmatter, a comment or a trailing line.
-- ❌ Subfolders for chapters, a book inside a book, or a list of books kept anywhere but the folders themselves.
+- ❌ A book inside a book, or a list of books kept anywhere but the folders themselves.
 - ❌ Introducing a database of any kind, in any sense of the word — including "just a lightweight index for performance," "an in-memory cache of the listing," or SQLite.
 
 ---
