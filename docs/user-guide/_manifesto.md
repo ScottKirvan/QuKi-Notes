@@ -23,14 +23,9 @@ QuKis, and this app, embody four key principles:
 
 ## A zibaldone?
 
-QuKi-Notes is a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r).
+QuKi-Notes can be a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r).
 
-Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a book. Four tests decide whether a feature like that belongs:
-
-1. **Capture never asks.** Nothing new stands between opening the app and typing.
-2. **Arranging is optional, and later.** The default app is the blank page and a list of what's recent. Everything that arranges QuKis is off until you turn it on.
-3. **What the app knows about a QuKi stays beside it.** A pin, a dog-ear or a lock is kept next to the file, never inside it.
-4. **A QuKi you never keep is free to go.** Nothing makes you curate, and nothing piles up for you to manage.
+Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a book.
 
 ---
 
