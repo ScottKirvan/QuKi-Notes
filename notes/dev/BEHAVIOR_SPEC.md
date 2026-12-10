@@ -303,7 +303,7 @@ Each of those lines stays on one line, cut with an ellipsis if it overflows. Wit
 
 ### Rows
 
-Newest first by modification time. [Proposed — unconfirmed] Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). A QuKi the user has dragged is the exception: a long-press and then a drag on a row puts it in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes. After that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched.
+Newest first by modification time. [Proposed — unconfirmed] Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). The rest follow the list's **order setting** (§7 "Notes"), which each book has for itself, and the main list too: **Newest first** (the default) or **Manual**. In Newest first, a long-press and then a drag on a row puts a QuKi in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes; after that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched. [Proposed — unconfirmed] In Manual, the same drag puts the QuKi in a fixed place (`order`, rule 24) that edits don't change, and a QuKi with no place yet, a new one for instance, sits at the top, newest first.
 
 Each row shows a **preview**: the first non-blank line, with any leading heading markers stripped, truncated to 80 characters with an ellipsis. Empty or unreadable QuKis show `(empty)`. The preview is read from the file per row, so opening the list reads every QuKi's body.
 
@@ -362,7 +362,7 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
-| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). |
+| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). [Proposed — unconfirmed] **List order**, for each book and for the main list: Newest first (default) or Manual (§5 "Rows"). |
 | **Codex mode** | One switch for the book navigation interface (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
@@ -380,7 +380,7 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 One switch, off by default, turns on the **book navigation interface** (§5 "Books"): the tabs, Move to book, and whatever chapter navigation follows. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
 
-Everything else is always available, with the switch off: **dog-ears** and flipping, **pins** and dragging a QuKi to a new place, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
+Everything else is always available, with the switch off: **dog-ears** and flipping, **pins**, dragging a QuKi to a new place and the list order setting, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
 
 **With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. [Proposed — unconfirmed] A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
 
