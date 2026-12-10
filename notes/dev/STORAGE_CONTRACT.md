@@ -94,9 +94,9 @@
 
 ## Marks and books
 
-23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, sort time, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7).
+23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, manual order, sort time, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7).
 
-24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `sortAt` and `sortAtFor` (ISO times, see below), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no sort time, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
+24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number, used only in Manual order, rule 30), `sortAt` and `sortAtFor` (ISO times, see below), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no order or sort time, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
 
     [Proposed — unconfirmed] **`sortAt`** is where a QuKi the user dragged to a new place sorts in the QuKi list: the list uses it in place of the file's modification time. **`sortAtFor`** is the file's modification time when `sortAt` was set. `sortAt` applies only while the file's modification time still equals `sortAtFor`, so any later change to the QuKi, in the app or outside it, ends it with no clean-up needed, and the QuKi sorts by its modification time again. The file's own time is never changed to fake a position, because it is shown to the user and sync tools rely on it (rule 5).
 
@@ -109,6 +109,8 @@
 28. **A book is a flat QuKi folder.** Every rule above holds for each book unchanged, including "the folder is the index" and rule 9. A book is never a subfolder of another, and chapters are never subfolders. The set of books the app knows is a device preference, like the chosen storage location, not a file inside any book.
 
 29. **Books are part of Codex mode** (BEHAVIOR_SPEC.md section 7). With Codex mode off, the app shows a single list holding every book's QuKis, so none is hidden, and new QuKis go to the main folder. With no extra books that is exactly today's app. Each book's folder is still read on its own and is never merged into another.
+
+30. **Each book has its own list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. There are two: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
 
 **Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks.
 
