@@ -110,7 +110,7 @@
 
 29. **Books are part of Codex mode** (BEHAVIOR_SPEC.md section 7). With Codex mode off, the app shows a single list holding every book's QuKis, so none is hidden, and new QuKis go to the main folder. With no extra books that is exactly today's app. Each book's folder is still read on its own and is never merged into another.
 
-30. **Each book has its own list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. There are two: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
+30. **Each book has its own label, name and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) and the name is optional. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
 
 **Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks.
 
