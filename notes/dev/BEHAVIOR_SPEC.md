@@ -358,11 +358,11 @@ A right-to-left swipe slides the row aside to reveal a tray of actions, like lay
 
 ### Books
 
-[Proposed — unconfirmed] Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a narrow tab for each book, labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
+[Proposed — unconfirmed] Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a narrow tab for each book, labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: [Proposed — unconfirmed] assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
 
-[Proposed — unconfirmed] A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
+[Proposed — unconfirmed] A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
-Open: chapters and sections (a single indent in the list starting a chapter, colour-coded chapters, coloured tabs on the editor's right edge, press-and-hold margins); moving or copying a QuKi to another book.
+Open: moving or copying a QuKi to another book.
 
 ### Empty states
 
@@ -411,7 +411,7 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 ### Codex mode
 
-One switch, off by default, turns on the **book navigation interface** (§5 "Books"): the tabs, Move to book, and whatever chapter navigation follows. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
+One switch, off by default, turns on the **book navigation interface** (§5 "Books"): the tabs and Move to book. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
 
 Everything else is always available, with the switch off: **dog-ears** and flipping, **pins**, dragging a QuKi to a new place and the list order setting, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
 
