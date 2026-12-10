@@ -106,7 +106,7 @@
 
 28. **A book is a flat QuKi folder.** Every rule above holds for each book unchanged, including "the folder is the index" and rule 9. A book is never a subfolder of another, and chapters are never subfolders. The set of books the app knows is a device preference, like the chosen storage location, not a file inside any book.
 
-29. **Books are optional.** With the books layer off, the app opens one folder exactly as it does today.
+29. **Books are part of Codex mode** (BEHAVIOR_SPEC.md section 7). With Codex mode off, the app shows a single list holding every book's QuKis, so none is hidden, and new QuKis go to the main folder. With no extra books that is exactly today's app. Each book's folder is still read on its own and is never merged into another.
 
 **Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks.
 
@@ -187,7 +187,7 @@ Place any `.md` file in the QuKi folder by whatever route the backend supports. 
 Delete the entire sidecar directory while the app is running. Every QuKi still appears and still opens. Intrinsic data is gone and intrinsic fields fall back to defaults, but nothing vanishes from the list and nothing errors.
 
 **Test 3 — a book is just a folder.**
-With the books layer on, point the app at any flat folder of `.md` files as a book. Its QuKis appear with no further action, and with no sidecar at all.
+With Codex mode on, add any flat folder of `.md` files as a book. Its QuKis appear with no further action, and with no sidecar at all.
 
 If any fails, something is acting as a registry. Find it and remove it.
 
