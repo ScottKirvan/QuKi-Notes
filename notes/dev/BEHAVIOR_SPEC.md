@@ -319,7 +319,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book** (Books only), then **Delete** last and set apart from the rest, as in §4. Dog-ear, Pin and Lock appear only with Codex mode on, and Move to book only with Books on (§7). With neither on, the tray holds Delete alone.
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, then **Delete** last and set apart from the rest, as in §4. The first four appear only with Codex mode on (§7); with it off the tray holds Delete alone.
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
@@ -327,7 +327,7 @@ A right-to-left swipe slides the row aside to reveal a tray of actions, like lay
 
 ### Books
 
-[Proposed — unconfirmed] Only with Books on (§7 "Books"). The QuKi list's top bar shows a tab for each book, labelled with numbers (1, 2, 3 …); the current book's tab is highlighted, and tapping a tab shows that book's QuKis. A book is a flat QuKi folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Books off there are no tabs and one folder, exactly as today.
+[Proposed — unconfirmed] Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a tab for each book, labelled with numbers (1, 2, 3 …); the current book's tab is highlighted, and tapping a tab shows that book's QuKis. A book is a flat QuKi folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
 
 Open: how a book is added, named, reordered and removed; chapters and sections (a single indent in the list starting a chapter, colour-coded chapters, coloured tabs on the editor's right edge, press-and-hold margins); moving or copying a QuKi to another book.
 
@@ -350,7 +350,7 @@ Titled **Trash**, reached from Settings → Trash. Refreshes on open. Same previ
 
 > The rewrite adds a **30-day hold** purged at app launch, and an **empty-trash** action. The deletion timestamp must be recorded when a QuKi is trashed — it cannot be derived, because moving a file preserves its modification time.
 
-A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). [Proposed — unconfirmed] With Books on, each book has its own Trash.
+A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). [Proposed — unconfirmed] Each book has its own Trash, and with Codex mode off the Trash screen lists every book's trashed QuKis together.
 
 ---
 
@@ -361,9 +361,9 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 | Section | Contents |
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
-| **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. [Proposed — unconfirmed] **Books** (see "Books" below). |
+| **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
 | **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). |
-| **Codex mode** | One switch for the features that mark and order QuKis (see "Codex mode" below). |
+| **Codex mode** | One switch for the zibaldone features (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
 
@@ -378,17 +378,17 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 ### Codex mode
 
-One switch, off by default, turns on the features that mark and order QuKis: **dog-ears** and flipping (§4), **pins and manual order** (§5), **locks** and **self-destruct** (§4). Off, the app is today's app. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
+One switch, off by default, turns on every feature that goes beyond a single list of QuKis: **dog-ears** and flipping (§4), **pins and manual order** (§5), **locks** and **self-destruct** (§4), and **books** (§5). Nothing else is exclusive to it. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
+
+**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book, and every mark stays in the sidecar, inactive and hidden. [Proposed — unconfirmed] A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
+
+[Proposed — unconfirmed] The features don't depend on each other. Dog-ears, pins, locks and self-destruct all work with one book; books are just one more part of Codex mode, and the tabs only appear once there is more than one.
 
 [Proposed — unconfirmed] Beside the switch, when it is on, is **Re-sort when a QuKi is edited**, on by default, which is today's behaviour; turned off, the list keeps its order and QuKis don't move when edited.
 
-Codex mode doesn't depend on books: each of its features works with a single folder.
+[Proposed — unconfirmed] Turning it off hides its features and stops them acting; it deletes nothing, and the marks take effect again when it is turned back on. So a locked QuKi can be edited and deleted, no QuKi expires, flipping follows the list, and the list ignores pins.
 
-[Proposed — unconfirmed] Turning it off hides its features and stops them acting; it deletes nothing. Marks stay in the sidecar and take effect again when it is turned back on. So a locked QuKi can be edited and deleted, no QuKi expires, flipping follows the list, and the list ignores pins.
-
-### Books
-
-[Proposed — unconfirmed] **Books** is a separate switch in Settings → Storage, off by default, and independent of Codex mode. Off, the app shows only its main folder (Settings → Storage) and leaves the other books' folders untouched. Their QuKis are hidden, not deleted: they stay on disk and come back when Books is turned on again. Turning Books off while other books exist asks first: *"N QuKis in other books will be hidden. They stay on disk and come back when Books is turned on."*
+Not Codex features, and available to everyone: the caret reopening where it was left (§4), the text sizes, and any tap-below-the-text setting.
 
 ### Help dialog
 
