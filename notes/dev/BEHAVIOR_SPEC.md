@@ -36,7 +36,7 @@ From the editor, the QuKi list slides in **from the left** and Settings slides i
 Android's system Back (the edge-swipe gesture or a Back button), received through Capacitor's App plugin `backButton` event, walks back through where the user has been. It is the only trigger: there is no in-app swipe for it, and desktop and web have no equivalent.
 
 1. **Dialogs first.** If a dialog is open (Help, any confirmation), Back closes it as Cancel and does nothing else.
-2. **Stops.** Every QuKi the user opens from the QuKi list or starts (New, or share-in, which starts one), and the QuKi list screen. Back from a fresh blank QuKi returns to the QuKi the user was in before it.
+2. **Stops.** Every QuKi the user opens from the QuKi list or starts (New, or share-in, which starts one), and the QuKi list screen. Back from a fresh blank QuKi returns to the QuKi the user was in before it. [Proposed — unconfirmed] Flipping (§4 "Dog-ear and flipping") adds no stops: Back goes to the stop the user was on before the flipping began.
 3. **Blank QuKis are stops.** Every blank QuKi is a stop, even if the user never typed into it: the one the app launches with (and the one Settings → Change location starts) and any started with New or by coming back after being away (§4). Back returns to one as a fresh blank QuKi, through the same safe path as New (flush auto-save first and stay put if that fails), without adding a stop. A blank QuKi the user types into gets an id from its first save and is then a stop like any other QuKi.
 4. **Never stops on Settings or Trash.** Back from either returns to wherever the user was before them (from Trash, past Settings too), and going back never lands on either.
 5. **Deleted QuKis are skipped.** A QuKi in the history that has since been trashed or has gone from the folder is passed over. Whether it still exists is asked of the store at the moment of going back; the history is never a record of what exists (STORAGE_CONTRACT.md rules 2 and 6).
@@ -169,11 +169,41 @@ A failed save (STORAGE_CONTRACT.md rule 18), and the other errors that share its
 
 ### Delete
 
-**No confirmation** — matching the list's swipe-to-delete.
+**No confirmation** — matching the list's Delete action (§5 "The swipe tray"). Disabled for a locked QuKi (§4 "Lock").
 
 The editor is cleared and the save target reset **before** the file operation begins, not after. This is load-bearing: the debounce and periodic timers run independently and could otherwise fire mid-delete and write the still-displayed body back under the same id, recreating the file that was just moved to trash. Clearing the body first makes any such write a no-op, because empty bodies are never saved.
 
 Afterwards the editor lands on a blank new QuKi, and a snackbar reads **"QuKi moved to Trash."** for 1.5 seconds.
+
+### Where the caret opens
+
+[Proposed — unconfirmed] The caret position is saved with the QuKi (`caret`, STORAGE_CONTRACT.md rule 24) when auto-save flushes and when the QuKi is left. Opening an existing QuKi in edit mode puts the caret there, clamped to the text's length; with no saved position it goes to the start, as it does today. Reading mode and the tap-below-the-text behaviour are unchanged.
+
+### Dog-ear and flipping
+
+A **dog-ear** (`dogEaredAt`, rule 24) is a mark that keeps a finger in a QuKi. A dog-eared QuKi shows a small icon, next to the lock icon where both apply. Any number of QuKis can be dog-eared, and a dog-ear never expires.
+
+[Proposed — unconfirmed] The editing surface shows a folded corner at its top right. Tapping it dog-ears the QuKi; tapping it again unfolds it. (The app bar is full and its ordering has to stay.) The list's tray (§5) has the same action.
+
+**Flipping.** A horizontal swipe in the editor loads another QuKi into the same editor, as switching QuKis always does (§2): no new screen.
+- The **flip set** is the dog-eared QuKis, in the order they were dog-eared, oldest first. With none dog-eared, it is the QuKi list in its own order (§5), pinned and ordered QuKis included.
+- Flipping flushes auto-save first and stays put if that fails (the same safe path as New, §2a).
+- Each QuKi flipped away from keeps its caret and selection while the app is open and gets them back when flipped to, so a line can be copied from one page and pasted into another.
+- [Proposed — unconfirmed] A swipe to the left goes to the next QuKi in the set, to the right the previous one. At either end nothing happens: the set doesn't wrap.
+- [Proposed — unconfirmed] A swipe never flips while text is selected or a selection handle is being dragged. Flipping keeps the mode (edit or reading) the user is in.
+- [Proposed — unconfirmed] **Unfold all** is an action in the QuKi list's app bar while any QuKi is dog-eared.
+
+### Lock
+
+A **lock** (`lockedAt`, rule 26) makes a QuKi really read-only through the app: it opens in reading mode, can't be put into edit mode, can't be changed by paste, toolbar or shortcuts, and can't be deleted (Delete here and the tray's Delete are disabled). A locked QuKi shows a lock icon in the editor and in its list row. Each locked QuKi has its own setting for whether checkbox taps still work (`lockAllowsChecks`).
+
+Open: where the editor locks and unlocks a QuKi and sets that checkbox option. The list's tray (§5) has Lock and Unlock.
+
+### Self-destruct
+
+A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). [Proposed — unconfirmed] It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
+
+Open: how a self-destruct time is set (a tray action or an editor control, and whether a duration or a date).
 
 ### Send
 
@@ -273,7 +303,7 @@ Each of those lines stays on one line, cut with an ellipsis if it overflows. Wit
 
 ### Rows
 
-Newest first by modification time.
+Newest first by modification time. [Proposed — unconfirmed] Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). With **Re-sort when a QuKi is edited** off (§7 "Notebook"), the rest follow their manual order (`order`) instead: a QuKi with no order sits above those that have one, newest first, and a long-press and drag on a row sets its order.
 
 Each row shows a **preview**: the first non-blank line, with any leading heading markers stripped, truncated to 80 characters with an ellipsis. Empty or unreadable QuKis show `(empty)`. The preview is read from the file per row, so opening the list reads every QuKi's body.
 
@@ -281,7 +311,25 @@ Opening the list, or a search, never flickers: the rows already on screen stay u
 
 Below it, a **relative timestamp** (see §9).
 
-Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left deletes it** — red background, trash icon, no confirmation — with the same *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank.
+A row shows a small icon for each mark it has: dog-ear and lock; [Proposed — unconfirmed] pin and a pending self-destruct.
+
+Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left reveals the row's tray of actions** (below). There is no short or long swipe.
+
+### The swipe tray
+
+A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
+
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book** (Books only), then **Delete** last and set apart from the rest, as in §4. Each of the first four appears only when its feature is on (§7 "Notebook"). With none on, the tray holds Delete alone.
+
+**Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
+
+[Proposed — unconfirmed] On desktop the tray also opens from a right-click on the row, since a drag-swipe is awkward with a mouse. Touch stays a first-class way in.
+
+### Books
+
+[Proposed — unconfirmed] Only with Books on (§7 "Notebook"). The QuKi list's top bar shows a tab for each book, labelled with numbers (1, 2, 3 …); the current book's tab is highlighted, and tapping a tab shows that book's QuKis. A book is a flat QuKi folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Books off there are no tabs and one folder, exactly as today.
+
+Open: how a book is added, named, reordered and removed; chapters and sections (a single indent in the list starting a chapter, colour-coded chapters, coloured tabs on the editor's right edge, press-and-hold margins); moving or copying a QuKi to another book.
 
 ### Empty states
 
@@ -302,6 +350,8 @@ Titled **Trash**, reached from Settings → Trash. Refreshes on open. Same previ
 
 > The rewrite adds a **30-day hold** purged at app launch, and an **empty-trash** action. The deletion timestamp must be recorded when a QuKi is trashed — it cannot be derived, because moving a file preserves its modification time.
 
+A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). [Proposed — unconfirmed] With Books on, each book has its own Trash.
+
 ---
 
 ## 7. Settings
@@ -313,6 +363,7 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Small, Normal (default), Large, Extra large (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
 | **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). |
+| **Notebook** | [Proposed — unconfirmed] Optional features (see "Notebook" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
 
@@ -324,6 +375,12 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 - `[Proposed — unconfirmed]` The steps are Small 14px, Normal 16px, Large 19px, Extra large 22px.
 - `[Proposed — unconfirmed]` Stored in the WebView's `localStorage` on every platform, beside "Delete orphaned images", rather than in Electron's preferences file or Android's settings file.
+
+### Notebook
+
+[Proposed — unconfirmed] A **Notebook** section holds a switch for each optional feature, all off by default so the default app is today's app: **Dog-ears**, **Pins and manual order**, **Locks**, **Self-destruct** and **Books**. Beside them is **Re-sort when a QuKi is edited**, on by default, which is today's behaviour; turned off, the list keeps its order and QuKis don't move when edited.
+
+Open: one switch for everything, or one per feature.
 
 ### Help dialog
 
