@@ -79,11 +79,42 @@ Note the two options produce differently-shaped locations: app storage is a `quk
 
 The same screen is reachable later from **Settings → Change location**, in a mode that allows cancelling. Returning from it refreshes the QuKi list.
 
+`[Proposed — unconfirmed]` On Windows and Linux, the folder picker above and Settings → Export's **Save As** dialog start in the folder last used in either of them, remembered across launches, falling back to the system's default when that folder no longer exists. (The system dialogs no longer remember it themselves, so the app does.) Export's Save As still suggests its file name, inside that folder.
+
 ---
 
 ## 4. The QuKi editor
 
 The root screen. A blank canvas on launch.
+
+### Welcome
+
+A **new, blank QuKi** shows a welcome in the top area of the editor, over the empty page: the app icon, a greeting for the time of day, one random tip, and under them the most recent QuKis. It is a decoration, not text: it is never part of the QuKi, never saved, and never changes what a tap or a key does. It has no sponsor message and sends nothing anywhere.
+
+- **When it shows.** Whenever a blank, unsaved QuKi is put on screen: at launch, after New, after coming back after being away (§4), when Back returns to a blank QuKi (§2a), after Settings → Change location, and after deleting the open QuKi from the editor. Opening an existing QuKi, or text shared in (§8), never shows it.
+- **When it goes.** On the first tap or click anywhere, the first keystroke, or the first edit, it fades out, and it stays gone until the next blank QuKi. Emptying a QuKi by hand does not bring it back. Loading a saved QuKi removes it.
+- **It never blocks a tap.** The welcome takes no taps itself: a tap on it reaches the editor exactly as it would on the empty page, so the same tap dismisses the welcome, puts the caret where it landed and brings up the keyboard. A key pressed is typed as usual. The only parts that take taps are the recent rows.
+- **The recent list.** Up to three QuKis, newest first by modified time, each a row with its list preview (§5) and its relative time (§9). Tapping a row opens that QuKi, as from the QuKi list. With no QuKis saved, the list is absent. The rows are read when the welcome appears and join it once read. The icon, greeting and tip are hidden from assistive technology; the rows are a navigation region labelled "Recent QuKis".
+- **Motion.** The welcome fades out; with the system's reduced-motion setting on, it disappears at once.
+
+`[Proposed — unconfirmed]` The details below were the implementing agent's choices.
+
+- Three recent QuKis; a fade of 200 ms; the icon at 40px, the tip in 0.8em italic in the muted colour, at most 300px wide, the recent rows at most 320px wide.
+- Any key, a modifier alone included, dismisses it.
+- The greeting is picked at random from four lines for the hour when the welcome appears: **morning** (05:00–11:59) "Good morning.", "Morning. What's on your mind?", "A fresh QuKi for a fresh day.", "Rise and shine."; **afternoon** (12:00–16:59) "Good afternoon.", "Afternoon. What's on your mind?", "Got a thought? Write it down.", "Quick, before it slips away."; **evening** (17:00–21:59) "Good evening.", "Evening. What's on your mind?", "Winding down? Capture the day.", "Anything worth keeping from today?"; **night** (22:00–04:59) "Still up?", "Night thoughts welcome.", "Get it out of your head and onto the page.", "Write it down, then sleep on it."
+- The tip is one of twelve, each of which must stay true of the app (change or drop a tip when its behaviour changes):
+  1. Swipe a QuKi left in the list to move it to Trash.
+  2. Press Enter at the end of a list item to continue the list.
+  3. Tap below your text to start a line right there.
+  4. Send shares your QuKi with another app, or copies it on desktop.
+  5. The mode toggle switches between rendered and plain text.
+  6. Paste a copied web page and it turns into Markdown.
+  7. Paste an image to add it to your QuKi.
+  8. Tap a checkbox to tick it. Start a line with - [ ] to make one.
+  9. QuKis save themselves a couple of seconds after you stop typing.
+  10. After a couple of minutes away, a fresh QuKi is waiting. Change it in Settings.
+  11. Deleted QuKis stay in Trash for 30 days. Find it in Settings.
+  12. Start a quote with > [!NOTE] to get a callout.
 
 ### App bar
 
@@ -331,13 +362,15 @@ Reachable from both pages. Shows the app icon, name and version — **tapping th
 
 The copied text is the version string for bug reports: `QuKi Notes <version> (branch <branch>, built <UTC time>) · <operating system>`. The operating system comes from the browser's user-agent string: Android with its version (`Android 14`), otherwise just `Windows`, `macOS`, `Linux`, `iOS` or `ChromeOS` (Windows and macOS freeze their versions in the user-agent string, so none is given). It is left out when the user agent is not recognised.
 
-**Report a problem** (a seam for a later report form): when the host gives the dialog an `openReportForm` callback, a **Report a problem** row ("Bugs, ideas or feedback.", button **Report**) takes the GitHub row's place and its button closes the dialog, then calls the callback. GitHub is then only in the footer. Without the callback — the case today — the GitHub row is unchanged.
+**Report a problem**: a **Report a problem** row ("Bugs, ideas or feedback.", button **Report**) takes the GitHub row's place, so the rows are Documentation, Discord, Report a problem and Buy me a coffee, with GitHub only in the footer. Its button closes the dialog, then opens the report form (§7 Diagnostics).
 
 Close, Escape, a tap outside the dialog and Android's system Back close it; focus returns to the button that opened it.
 
 ### Credits dialog
 
-Opened from the footer's Credits icon. Shows sections of entries (a name, an optional one-line detail, an optional link), then a notice line at the end. The content is `project/src/credits.json`: a list of sections, each a title and its entries, plus the notice. The sections are **Created by**, **Inspired by** and **Built with** (the dependencies that ship in the web, Android and desktop builds, each with its licence in the detail line).
+Opened from the footer's Credits icon. Shows sections of entries (a name, an optional one-line detail, an optional link), then a notice line at the end. The content is `project/src/credits.json`: a list of sections, each a title and its entries, plus the notice. The sections are **Created by**, **Inspired by** and **Built with** (the dependencies that ship in the web, Android and desktop builds, each with its licence in the detail line), whose last entry is **Licence texts** ("Every package above, with its full licence"), a link to the web app's `THIRD_PARTY_NOTICES.txt`, so on every platform it opens in the external browser and needs a connection.
+
+**Every build ships a `THIRD_PARTY_NOTICES.txt`** holding the licence text of the third-party packages that build contains: the web build emits it (and caches it for offline use, so it opens as plain text with the network off; the Android and desktop apps bundle that same web build, and the Android file also lists the native Android libraries), and the `quki` command-line tool and the `quki-mcp` server each ship their own, listing what is bundled into them. A build fails when a shipped package has no licence text.
 
 The list rolls slowly upward at a constant speed (30 px per second, at least 5 s per pass) from just below the visible area until the last line reaches the middle, fades out over 2 s, and starts again. A mouse resting on the list does not stop it. Scrolling the wheel, touching or clicking the list, putting focus on a link, or pressing ArrowDown stops the roll and leaves a plain scrollable list from the top, to be read at the reader's own pace. With the system's reduced-motion setting on, it never rolls and is a plain scrollable list. Reopening starts again from the top and rolls again.
 
@@ -348,9 +381,57 @@ Links open in the external browser. Escape, the **Close** button, a tap outside 
 - `[Proposed — unconfirmed]` The roll also stops on a touch of the list and on focus reaching a link (BojuBot's stops on a mouse press, the wheel and ArrowDown only), since a phone has no wheel and a list cannot scroll by touch while it is moving.
 - `[Proposed — unconfirmed]` The credits' content: the three section names, the entries, and the notice wording are a first draft for Scott to edit.
 
+### Diagnostics
+
+The **Diagnostics** section of Settings holds the **Failure log** row and the **Report a problem** row. The Failure log row is absent on a device that keeps no log (storage unavailable); Report a problem is always there.
+
+**The failure log** records what an unexpected error leaves behind, so a failed save can be diagnosed afterwards. It stays on the device, is **never sent automatically**, and **never contains QuKi text or filenames**. Nothing is written until something fails.
+
+- **What is logged:** a failed auto-save or overwrite; a save conflict (the file changed or vanished underneath a save, and whether the save was a forced overwrite); a storage operation that threw (read, write, rename, stat, list, remove or create folder; a file that merely does not exist is not a failure); an unexpected error the app caught and handled (a toast, a banner, a skipped item); an uncaught exception or unhandled promise rejection; and, on Windows and Linux, failures and crashes of the main process.
+- **What an entry holds:** only the time, the kind, the operation's name (a fixed word chosen in the code), the error's name and code, where an uncaught error came from (the app's own bundle file, line and column), the app version, the platform, the storage backend and which process. The error's message is kept only when it is text a system wrote with fixed words (an operating-system error such as `EACCES: permission denied, open`, a browser storage error such as `QuotaExceededError`, one of the JavaScript engine's stock messages, or a crash reason). Any other message, which could carry QuKi text or a filename, is dropped, and an entry is rebuilt from these fields whenever it is stored or read, so nothing else can ride along.
+- **Where it is kept:** outside the QuKi folder (so never in an export): on the web and Android, in the app's own browser or WebView storage; on Windows and Linux, in a file in the app's own data folder, written by the main process.
+- **View, copy, clear:** tapping the **Failure log** row opens a panel (the row's `aria-expanded` follows it) with a note that the log is on this device only, is sent only if ticked in a problem report and shown there, and holds no QuKi text or filenames; then the log as text, oldest first, one line per entry, or *"No failures recorded."*; then **Copy** (toast *"Copied to clipboard."*; *"Could not copy the failure log."* on failure) and **Clear** (toast *"Failure log cleared."*, and the panel then shows the empty log; *"Could not clear the failure log."* on failure). The log is read when the panel is opened, never in the background, and the panel closes when Settings is left.
+- `[Proposed — unconfirmed]` The log is capped at 200 entries and 64 KB, the oldest dropped first. A failure that repeats unchanged is written at most once a minute, so a retrying save cannot push everything else out. Resize-observer loop warnings are not logged.
+
+**Report a problem** opens a form over the current screen, from Settings → Diagnostics or from the About dialog's **Report a problem** row (§7 Help dialog), which closes About first. Everything is pre-filled, everything that could hold personal data is editable, and nothing leaves the device until the user taps **Send**. QuKi text is never put in a report automatically.
+
+| Field | Behavior |
+|---|---|
+| **Type** | Bug (default), Feature request or Feedback; it changes the placeholder text and the issue template the report follows. |
+| **Title** | One line, up to 256 characters; the issue title is the type's prefix (`[BUG]`, `[FEATURE]`, `[GENERAL]`) followed by it. |
+| **Description** | Free text. |
+| **Details** | A box pre-filled with the version string for bug reports (§7 Help dialog, without the operating system) and `Platform: <platform>`, with the hint *"Filled in for you. Edit or remove anything you would rather not share."* |
+| **Include recent log** | A checkbox, **off** by default. Ticking it shows the recent failure log in an editable box before anything is sent, and the report carries the box as edited. Disabled, with *"This device keeps no failure log."*, when there is none. The hint says the log holds error types, codes and times, never QuKi text or filenames, but may hold personal details, so check it. |
+
+Below the fields a **public notice** reads: *"Send files your report as a public GitHub issue, so anyone can read it. You do not need a GitHub account. Do not include anything private. For private matters, use Email instead."* with a link to the privacy policy.
+
+Buttons:
+
+- **Send** posts the report through the report relay, which files it as a public GitHub issue on the project's repository for the user, so **no GitHub account is needed**. While it is in flight the button is disabled and reads *"Sending…"*. On success the form is replaced by **"Sent. Thank you!"** with a link to the new issue (*"issue #N"*) and a Close button. Send needs a title and a description: without them it shows *"Add a title first."* or *"Add a description first."* and focuses the empty field.
+- **Open on GitHub** opens GitHub's new-issue page in the browser with the matching template, title and body filled in; the same title and description are required.
+- **Copy report** puts the title and body on the clipboard (toast *"Report copied. Paste it wherever you want to send it."*; *"Could not copy the report."* on failure); it takes whatever is there.
+- **Email instead (private)** opens the user's email app addressed to the project's support address with the report as plain text; it takes whatever is there. It is the private route.
+- **Close** discards the form. Escape, a tap outside the form and Android's system Back close it too; focus returns to what opened it. Tab stays inside the form.
+
+**When Send fails** the form stays open with everything typed, the error is shown under the notice, and the other three routes stay available, so a report is never lost. Send is attempted once, never retried. On Windows and Linux the main process makes the request; on Android the native HTTP layer does; on the web the browser does. Offline, or when the relay does not answer in time, is the first case below; Open on GitHub and Email instead still open the browser or mail app, and Copy report works without any network.
+
+- No reply (offline, blocked, or no answer within 20 s): *"Couldn't reach the report service. Check your connection and try again."* followed by *"Use Open on GitHub, Copy report or Email instead."*
+- Too many reports in the last minute: *"Too many reports were sent in the last minute. Wait a moment and try again."* and the same pointer to the other routes.
+- A part of the report empty or too long: *"<The title | The report text (description, details or failure log) | The report type> is empty or too long. Fix it and try again."*
+- Report too long for the relay: *"The report is too long to send. Shorten the details or the failure log and try again."*
+- Sending switched off at the relay: *"Sending reports is switched off right now."* and the pointer.
+- GitHub did not accept it: *"GitHub didn't accept the report just now."* and the pointer. The relay's own fault: *"The report service had a problem."* and the pointer.
+- Anything else: *"The report couldn't be sent (error NNN)."* and the pointer.
+
+`[Proposed — unconfirmed]` The implementing agent's choices in the form:
+
+- The 20-second timeout; the log box offering the last 80 lines; the field order, button order and the wording of the labels and messages above.
+- A report over the relay's limits (65,000 characters of body, 256 KB request) is not refused: the log is dropped first (the Sent screen then says *"The failure log was too long and was left out."*), then the body is cut with a visible note (*"The report was too long and was cut to fit."*).
+- Open on GitHub and Email instead are held to link-length limits (about 7,000 and 1,800 characters): the log is dropped first, then the body is cut with a note to use Copy report.
+
 ---
 
-## 8. Share-in — Android and iOS
+## 8. Share-in
 
 When another app shares text to QuKi Notes, the text becomes a new QuKi immediately and opens in the editor. **No screen is ever pushed** for this.
 
@@ -405,6 +486,10 @@ Twenty element kinds, from the parser:
 `h1`–`h6`, bold, italic, strikethrough, inline code, unordered lists, ordered lists, checked and unchecked task boxes, images, links, autolinks, blockquotes, horizontal rules, and backslash escapes.
 
 Block indentation and nested blockquote depth are tracked per line and rendered as real layout indentation.
+
+**Heading sizes.** All six heading levels render bold, at `[Proposed — unconfirmed]` 1.6em (h1), 1.35em (h2), 1.15em (h3), 1em (h4), 0.875em (h5) and 0.85em (h6) of the text size, so each level is smaller than the one above it and h4 is told apart from body text by its weight alone. The sizes scale with the Text size setting (§7).
+
+**Links in headings.** A link (or bare URL, or image) drawn inside a heading takes that heading's size and weight, wherever it sits in the line, including as the last thing on it, and at every level; a link outside a heading is unchanged. It still opens on tap while collapsed, and the heading's raw `#` marker still reveals when the caret enters the line (rule 3 below).
 
 **GitHub alerts (callouts)** are built in and always on, with no setting. A blockquote whose first line is `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]` (any case) renders as GitHub draws it: the quote's bar takes the type's colour, the marker line becomes a title showing the type's Octicon (`info`, `light-bulb`, `report`, `alert`, `stop`) and its name (Note, Tip, Important, Warning, Caution) in that colour, and the body text stays the normal text colour rather than a quote's muted one. Anything else inside the alert renders as it would inside any quote. Colours come from Obsidian's callout variables (`--callout-default`, `--callout-tip`, `--callout-important`, `--callout-warning`, `--callout-error`, RGB triples); the dark defaults are GitHubDHC's callout colours and the light defaults github.com's light alert colours.
 
@@ -510,6 +595,18 @@ The heading button currently toggles `# ` on and off — H1 only.
 > The rewrite changes this to cycle: normal → H1 → H2 → H3 → normal, with any line already at H4–H6 dropping to normal on the next press, and a multi-line selection taking its next state from the first line and applying it to all. The icon tracks the current level.
 
 Indent and dedent apply to whole lines and are also bound to Tab and Shift+Tab.
+
+#### Active formats
+
+Eight of the twelve buttons are toggles that show the format at the caret: **bold, italic, strikethrough, inline code, heading, unordered list, ordered list and task list**. Undo, redo, indent and dedent never show it. A pressed button is tinted, drawn in the accent colour and underlined with a bar in the accent colour, so it reads without relying on colour alone; every toggle exposes `aria-pressed` (`true` or `false`) to assistive technology. A greyed-out button is never drawn pressed.
+
+What counts as active, read from how the text parses at the main selection:
+
+- **Inline formats** (bold, italic, strikethrough, code) are active when the whole selection, or the caret, lies between that format's opening and closing marks. A caret right after the opening mark or right before the closing one counts (that is where typing continues the format); a caret in front of the opening mark, inside a mark, or after the closing mark does not, and neither does a selection reaching past the end of the span. Nested formats all show (bold inside italic presses both), in headings, lists, quotes, links and table cells alike. An escaped or unclosed marker is not a format, so it never lights a button.
+- **A caret between a just-inserted empty pair** (`**|**`, `_|_`, `~~|~~`, `` `|` ``), which is what a button inserts with nothing selected, shows that format pressed, so the button reads as on straight after a tap. Not inside a code span or fenced block.
+- **Line formats** (heading, the three lists) are active when **every line the selection touches** has that format; a selection that ends at the very start of a line does not touch that line. The heading button shows pressed on a heading of any level, H1 to H6. For lists the lines must share one kind (bullet, numbered or task): a mixed selection presses none of the three. Only the line carrying the marker counts, not a wrapped or continuation line of the same item, and a list marker inside a quote is not a list line to these buttons.
+- The state follows the caret and every edit, and is also refreshed as the document finishes parsing. It is computed only while the toolbar is visible (edit mode) and is current when the toolbar appears.
+- **Plain-text mode** makes no difference: the toolbar is still shown in edit mode and its buttons reflect the Markdown at the caret exactly as in rendered mode, even though nothing is collapsed on screen.
 
 ---
 
