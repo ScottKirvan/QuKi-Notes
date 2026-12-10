@@ -29,15 +29,4 @@ Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back 
 
 ---
 
-## What QuKi-Notes Is NOT
-
-**Quki Notes is NOT:**
-- **an organizer.** No projects, no tasks system, no kanban, no calendar.
-- **a vault.** By default, no folders and no tags. No backlinks. No graph view. No daily-notes-with-templates. Books and chapters, if you turn them on, are for arranging QuKis you chose to keep; they never stand between you and the blank page.
-- **a knowledge base.** No wiki linking, no second-brain rituals and processes.
-- **a publishing tool.** Markdown output is a minimalist implementation detail, not a feature.
-- **a gatekeeper.** Your QuKis are plain text files on your device. You can read, copy, or move them without opening the app.
-
----
-
 **Last Updated**: 2026-12-09
