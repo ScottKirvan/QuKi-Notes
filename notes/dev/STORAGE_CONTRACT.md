@@ -94,23 +94,21 @@
 
 ## Marks and books
 
-*Everything in this section is proposed. Scott has decided the direction (marks live in the sidecar, books are flat folders, rename is out) but not the field names or the details below.*
+23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, manual order, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7).
 
-23. **A mark is something the app knows about a QuKi that is not its text:** dog-ear, pin, lock, manual order, self-destruct time, caret position. Marks are intrinsic sidecar data (rule 6). They are never written into the `.md` file (rule 8), they never decide which QuKis exist, and a missing, stale or corrupt sidecar loses the marks and nothing else (rule 7). *[Proposed — unconfirmed]*
+24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps; the name is *[Proposed — unconfirmed]*), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no manual order, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
 
-24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number), `lockedAt`, `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no manual order, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks. *[Proposed — unconfirmed]*
+25. **A file renamed outside the app loses its marks.** Identity is the filename (rule 3), and writing an id into the file to survive a rename is rejected (see the list below). This is accepted.
 
-25. **A file renamed outside the app loses its marks.** Identity is the filename (rule 3), and writing an id into the file to survive a rename is rejected (see the list below). This is accepted. *[Proposed — unconfirmed]*
+26. **A lock is the app's rule, not the filesystem's.** A locked QuKi can't be edited or deleted through the app. Another program can still change the file, and the lock never touches its permissions. Whether checkbox taps still work on a locked QuKi is a setting on that QuKi (`lockAllowsChecks`).
 
-26. **A lock is the app's rule, not the filesystem's.** A locked QuKi can't be edited or deleted through the app. Another program can still change the file, and the lock never touches its permissions. Whether a locked QuKi still allows checkbox taps is open. *[Proposed — unconfirmed]*
+27. **A self-destruct goes to Trash.** When a QuKi's `expiresAt` has passed, it is moved to Trash like any delete (rule 14), never removed outright. The check runs at app launch and when the list loads. A QuKi in Trash keeps its other marks, and restoring it brings them back and clears `expiresAt`.
 
-27. **A self-destruct goes to Trash.** When a QuKi's `expiresAt` has passed, it is moved to Trash like any delete (rule 14), never removed outright. The check runs at app launch and when the list loads. A QuKi in Trash keeps its other marks, and restoring it brings them back and clears `expiresAt`. *[Proposed — unconfirmed]*
+28. **A book is a flat QuKi folder.** Every rule above holds for each book unchanged, including "the folder is the index" and rule 9. A book is never a subfolder of another, and chapters are never subfolders. The set of books the app knows is a device preference, like the chosen storage location, not a file inside any book.
 
-28. **A book is a flat QuKi folder.** Every rule above holds for each book unchanged, including "the folder is the index" and rule 9. A book is never a subfolder of another, and chapters are never subfolders. The set of books the app knows is a device preference, like the chosen storage location, not a file inside any book. *[Proposed — unconfirmed]*
+29. **Books are optional.** With the books layer off, the app opens one folder exactly as it does today.
 
-29. **Books are optional.** With the books layer off, the app opens one folder exactly as it does today. *[Proposed — unconfirmed]*
-
-**Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks; whether the lock's checkbox exception is per QuKi or a setting.
+**Still open:** how chapters and sections are stored (the sidecar of each QuKi is the likely home); how Export everything treats several books; what moving or copying a QuKi between books does to its marks.
 
 ---
 
@@ -188,7 +186,7 @@ Place any `.md` file in the QuKi folder by whatever route the backend supports. 
 **Test 2 — the sidecar never gates existence.**
 Delete the entire sidecar directory while the app is running. Every QuKi still appears and still opens. Intrinsic data is gone and intrinsic fields fall back to defaults, but nothing vanishes from the list and nothing errors.
 
-**Test 3 — a book is just a folder.** *[Proposed — unconfirmed]*
+**Test 3 — a book is just a folder.**
 With the books layer on, point the app at any flat folder of `.md` files as a book. Its QuKis appear with no further action, and with no sidecar at all.
 
 If any fails, something is acting as a registry. Find it and remove it.
