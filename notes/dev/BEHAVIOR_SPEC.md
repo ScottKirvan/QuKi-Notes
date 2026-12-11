@@ -36,7 +36,7 @@ From the editor, the QuKi list slides in **from the left** and Settings slides i
 Android's system Back (the edge-swipe gesture or a Back button), received through Capacitor's App plugin `backButton` event, walks back through where the user has been. It is the only trigger: there is no in-app swipe for it, and desktop and web have no equivalent.
 
 1. **Dialogs first.** If a dialog is open (Help, any confirmation), Back closes it as Cancel and does nothing else.
-2. **Stops.** Every QuKi the user opens from the QuKi list or starts (New, or share-in, which starts one), and the QuKi list screen. Back from a fresh blank QuKi returns to the QuKi the user was in before it. [Proposed — unconfirmed] Flipping (§4 "Dog-ear and flipping") adds no stops: Back goes to the stop the user was on before the flipping began.
+2. **Stops.** Every QuKi the user opens from the QuKi list or starts (New, or share-in, which starts one), and the QuKi list screen. Back from a fresh blank QuKi returns to the QuKi the user was in before it. Flipping (§4 "Dog-ear and flipping") adds no stops: Back goes to the stop the user was on before the flipping began.
 3. **Blank QuKis are stops.** Every blank QuKi is a stop, even if the user never typed into it: the one the app launches with (and the one Settings → Change location starts) and any started with New or by coming back after being away (§4). Back returns to one as a fresh blank QuKi, through the same safe path as New (flush auto-save first and stay put if that fails), without adding a stop. A blank QuKi the user types into gets an id from its first save and is then a stop like any other QuKi.
 4. **Never stops on Settings or Trash.** Back from either returns to wherever the user was before them (from Trash, past Settings too), and going back never lands on either.
 5. **Deleted QuKis are skipped.** A QuKi in the history that has since been trashed or has gone from the folder is passed over. Whether it still exists is asked of the store at the moment of going back; the history is never a record of what exists (STORAGE_CONTRACT.md rules 2 and 6).
@@ -79,7 +79,7 @@ Note the two options produce differently-shaped locations: app storage is a `quk
 
 The same screen is reachable later from **Settings → Change location**, in a mode that allows cancelling. Returning from it refreshes the QuKi list.
 
-`[Proposed — unconfirmed]` On Windows and Linux, the folder picker above and Settings → Export's **Save As** dialog start in the folder last used in either of them, remembered across launches, falling back to the system's default when that folder no longer exists. (The system dialogs no longer remember it themselves, so the app does.) Export's Save As still suggests its file name, inside that folder.
+ On Windows and Linux, the folder picker above and Settings → Export's **Save As** dialog start in the folder last used in either of them, remembered across launches, falling back to the system's default when that folder no longer exists. (The system dialogs no longer remember it themselves, so the app does.) Export's Save As still suggests its file name, inside that folder.
 
 ---
 
@@ -97,7 +97,7 @@ A **new, blank QuKi** shows a welcome in the top area of the editor, over the em
 - **The recent list.** Up to three QuKis, newest first by modified time, each a row with its list preview (§5) and its relative time (§9). Tapping a row opens that QuKi, as from the QuKi list. With no QuKis saved, the list is absent. The rows are read when the welcome appears and join it once read. The icon, greeting and tip are hidden from assistive technology; the rows are a navigation region labelled "Recent QuKis".
 - **Motion.** The welcome fades out; with the system's reduced-motion setting on, it disappears at once.
 
-`[Proposed — unconfirmed]` The details below were the implementing agent's choices.
+ The details below were the implementing agent's choices.
 
 - Three recent QuKis; a fade of 200 ms; the icon at 40px, the tip in 0.8em italic in the muted colour, at most 300px wide, the recent rows at most 320px wide.
 - Any key, a modifier alone included, dismisses it.
@@ -209,21 +209,21 @@ Afterwards the editor lands on a blank new QuKi, and a snackbar reads **"QuKi mo
 
 ### Where the caret opens
 
-[Proposed — unconfirmed] The caret position is saved with the QuKi (`caret`, STORAGE_CONTRACT.md rule 24) when auto-save flushes and when the QuKi is left. Opening an existing QuKi in edit mode puts the caret there, clamped to the text's length; with no saved position it goes to the start, as it does today. Reading mode and the tap-below-the-text behaviour are unchanged.
+ The caret position is saved with the QuKi (`caret`, STORAGE_CONTRACT.md rule 24) when auto-save flushes and when the QuKi is left. Opening an existing QuKi in edit mode puts the caret there, clamped to the text's length; with no saved position it goes to the start, as it does today. Reading mode and the tap-below-the-text behaviour are unchanged.
 
 ### Dog-ear and flipping
 
 A **dog-ear** (`dogEaredAt`, rule 24) is a mark that keeps a finger in a QuKi. A dog-eared QuKi shows a small icon, next to the lock icon where both apply. Any number of QuKis can be dog-eared, and a dog-ear never expires.
 
-[Proposed — unconfirmed] The editing surface shows a folded corner at its top right. Tapping it dog-ears the QuKi; tapping it again unfolds it. (The app bar is full and its ordering has to stay.) The list's tray (§5) has the same action.
+ The editing surface shows a folded corner at its top right. Tapping it dog-ears the QuKi; tapping it again unfolds it. (The app bar is full and its ordering has to stay.) The list's tray (§5) has the same action.
 
 **Flipping.** A horizontal swipe in the editor loads another QuKi into the same editor, as switching QuKis always does (§2): no new screen.
 - The **flip set** is the dog-eared QuKis, in the order they were dog-eared, oldest first. With none dog-eared, it is the QuKi list in its own order (§5).
 - Flipping flushes auto-save first and stays put if that fails (the same safe path as New, §2a).
 - Each QuKi flipped away from keeps its caret and selection while the app is open and gets them back when flipped to, so a line can be copied from one page and pasted into another.
-- [Proposed — unconfirmed] A swipe to the left goes to the next QuKi in the set, to the right the previous one. At either end nothing happens: the set doesn't wrap.
-- [Proposed — unconfirmed] A swipe never flips while text is selected or a selection handle is being dragged. Flipping keeps the mode (edit or reading) the user is in.
-- [Proposed — unconfirmed] **Unfold all** is an action in the QuKi list's app bar while any QuKi is dog-eared.
+- A swipe to the left goes to the next QuKi in the set, to the right the previous one. At either end nothing happens: the set doesn't wrap.
+- A swipe never flips while text is selected or a selection handle is being dragged. Flipping keeps the mode (edit or reading) the user is in.
+- **Unfold all** is an action in the QuKi list's app bar while any QuKi is dog-eared.
 
 ### Lock
 
@@ -233,13 +233,13 @@ Lock, Unlock and the checkbox setting are in the QuKi's Properties (§4), and Lo
 
 ### Self-destruct
 
-A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). [Proposed — unconfirmed] It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
+A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
-The self-destruct time is set as a **duration**, in the QuKi's Properties (§4): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) [Proposed — unconfirmed] The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one.
+The self-destruct time is set as a **duration**, in the QuKi's Properties (§4): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one.
 
 ### Properties
 
-Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) [Proposed — unconfirmed] With Codex mode on it also shows the QuKi's book, with Move to book and Copy to book. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
+Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) With Codex mode on it also shows the QuKi's book, with Move to book and Copy to book. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
 
 It is an entry in the QuKi menu, More (…), in the editor's app bar and in the list's tray.
 
@@ -341,7 +341,7 @@ Each of those lines stays on one line, cut with an ellipsis if it overflows. Wit
 
 ### Rows
 
-Newest first by modification time. [Proposed — unconfirmed] Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). The rest follow the list's **order setting** (§7 "Notes"), which each book has for itself, and the main list too: **Newest first** (the default) or **Manual**. In Newest first, a long-press and then a drag on a row puts a QuKi in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes; after that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched. In Manual, the same drag puts the QuKi in a fixed place (`order`, rule 24) that edits don't change, and a QuKi with no place yet, a new one for instance, sits at the top, newest first. (Scott's decision, 2026-12-10.)
+Newest first by modification time. Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). The rest follow the list's **order setting** (§7 "Notes"), which each book has for itself, and the main list too: **Newest first** (the default) or **Manual**. In Newest first, a long-press and then a drag on a row puts a QuKi in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes; after that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched. In Manual, the same drag puts the QuKi in a fixed place (`order`, rule 24) that edits don't change, and a QuKi with no place yet, a new one for instance, sits at the top, newest first. (Scott's decision, 2026-12-10.)
 
 Each row shows a **preview**: the first non-blank line, with any leading heading markers stripped, truncated to 80 characters with an ellipsis. Empty or unreadable QuKis show `(empty)`. The preview is read from the file per row, so opening the list reads every QuKi's body.
 
@@ -349,7 +349,7 @@ Opening the list, or a search, never flickers: the rows already on screen stay u
 
 Below it, a **relative timestamp** (see §9).
 
-A row shows a small icon for each mark it has: dog-ear and lock; [Proposed — unconfirmed] pin and a pending self-destruct.
+A row shows a small icon for each mark it has: dog-ear and lock; pin and a pending self-destruct.
 
 Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left reveals the row's tray of actions** (below). There is no short or long swipe.
 
@@ -357,19 +357,19 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the same QuKi menu as the editor's More (…) (§4).
+ The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the same QuKi menu as the editor's More (…) (§4).
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
-[Proposed — unconfirmed] On desktop the tray also opens from a right-click on the row, since a drag-swipe is awkward with a mouse. Touch stays a first-class way in.
+ On desktop the tray also opens from a right-click on the row, since a drag-swipe is awkward with a mouse. Touch stays a first-class way in.
 
 ### Books
 
-[Proposed — unconfirmed] Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a narrow tab for each book, labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: [Proposed — unconfirmed] assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
+ Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a narrow tab for each book, labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
 
-[Proposed — unconfirmed] A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
+ A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
-**Move to book** and **Copy to book** (the tray and the QuKi's Properties) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. [Proposed — unconfirmed] A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
+**Move to book** and **Copy to book** (the tray and the QuKi's Properties) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
 
 ### Empty states
 
@@ -390,7 +390,7 @@ Titled **Trash**, reached from Settings → Trash. Refreshes on open. Same previ
 
 > The rewrite adds a **30-day hold** purged at app launch, and an **empty-trash** action. The deletion timestamp must be recorded when a QuKi is trashed — it cannot be derived, because moving a file preserves its modification time.
 
-A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). [Proposed — unconfirmed] Each book has its own Trash, and with Codex mode off the Trash screen lists every book's trashed QuKis together.
+A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). Each book has its own Trash, and with Codex mode off the Trash screen lists every book's trashed QuKis together.
 
 ---
 
@@ -402,7 +402,7 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
-| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). [Proposed — unconfirmed] **List order**, for each book and for the main list: Newest first (default) or Manual (§5 "Rows"). |
+| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). **List order**, for each book and for the main list: Newest first (default) or Manual (§5 "Rows"). |
 | **Codex mode** | One switch for the book navigation interface (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
@@ -422,9 +422,9 @@ One switch, off by default, turns on the **book navigation interface** (§5 "Boo
 
 Everything else is always available, with the switch off: **dog-ears** and flipping, **pins**, dragging a QuKi to a new place and the list order setting, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
 
-**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. [Proposed — unconfirmed] A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
+**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
 
-[Proposed — unconfirmed] Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The tabs only appear once there is more than one book.
+ Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The tabs only appear once there is more than one book.
 
 ### Help dialog
 
@@ -461,7 +461,7 @@ The **Diagnostics** section of Settings holds the **Failure log** row and the **
 - **What an entry holds:** only the time, the kind, the operation's name (a fixed word chosen in the code), the error's name and code, where an uncaught error came from (the app's own bundle file, line and column), the app version, the platform, the storage backend and which process. The error's message is kept only when it is text a system wrote with fixed words (an operating-system error such as `EACCES: permission denied, open`, a browser storage error such as `QuotaExceededError`, one of the JavaScript engine's stock messages, or a crash reason). Any other message, which could carry QuKi text or a filename, is dropped, and an entry is rebuilt from these fields whenever it is stored or read, so nothing else can ride along.
 - **Where it is kept:** outside the QuKi folder (so never in an export): on the web and Android, in the app's own browser or WebView storage; on Windows and Linux, in a file in the app's own data folder, written by the main process.
 - **View, copy, clear:** tapping the **Failure log** row opens a panel (the row's `aria-expanded` follows it) with a note that the log is on this device only, is sent only if ticked in a problem report and shown there, and holds no QuKi text or filenames; then the log as text, oldest first, one line per entry, or *"No failures recorded."*; then **Copy** (toast *"Copied to clipboard."*; *"Could not copy the failure log."* on failure) and **Clear** (toast *"Failure log cleared."*, and the panel then shows the empty log; *"Could not clear the failure log."* on failure). The log is read when the panel is opened, never in the background, and the panel closes when Settings is left.
-- `[Proposed — unconfirmed]` The log is capped at 200 entries and 64 KB, the oldest dropped first. A failure that repeats unchanged is written at most once a minute, so a retrying save cannot push everything else out. Resize-observer loop warnings are not logged.
+- The log is capped at 200 entries and 64 KB, the oldest dropped first. A failure that repeats unchanged is written at most once a minute, so a retrying save cannot push everything else out. Resize-observer loop warnings are not logged.
 
 **Report a problem** opens a form over the current screen, from Settings → Diagnostics or from the About dialog's **Report a problem** row (§7 Help dialog), which closes About first. Everything is pre-filled, everything that could hold personal data is editable, and nothing leaves the device until the user taps **Send**. QuKi text is never put in a report automatically.
 
@@ -493,7 +493,7 @@ Buttons:
 - GitHub did not accept it: *"GitHub didn't accept the report just now."* and the pointer. The relay's own fault: *"The report service had a problem."* and the pointer.
 - Anything else: *"The report couldn't be sent (error NNN)."* and the pointer.
 
-`[Proposed — unconfirmed]` The implementing agent's choices in the form:
+ The implementing agent's choices in the form:
 
 - The 20-second timeout; the log box offering the last 80 lines; the field order, button order and the wording of the labels and messages above.
 - A report over the relay's limits (65,000 characters of body, 256 KB request) is not refused: the log is dropped first (the Sent screen then says *"The failure log was too long and was left out."*), then the body is cut with a visible note (*"The report was too long and was cut to fit."*).
@@ -557,7 +557,7 @@ Twenty element kinds, from the parser:
 
 Block indentation and nested blockquote depth are tracked per line and rendered as real layout indentation.
 
-**Heading sizes.** All six heading levels render bold, at `[Proposed — unconfirmed]` 1.6em (h1), 1.35em (h2), 1.15em (h3), 1em (h4), 0.875em (h5) and 0.85em (h6) of the text size, so each level is smaller than the one above it and h4 is told apart from body text by its weight alone. The sizes scale with the Text size setting (§7).
+**Heading sizes.** All six heading levels render bold, at 1.6em (h1), 1.35em (h2), 1.15em (h3), 1em (h4), 0.875em (h5) and 0.85em (h6) of the text size, so each level is smaller than the one above it and h4 is told apart from body text by its weight alone. The sizes scale with the Text size setting (§7).
 
 **Links in headings.** A link (or bare URL, or image) drawn inside a heading takes that heading's size and weight, wherever it sits in the line, including as the last thing on it, and at every level; a link outside a heading is unchanged. It still opens on tap while collapsed, and the heading's raw `#` marker still reveals when the caret enters the line (rule 3 below).
 
