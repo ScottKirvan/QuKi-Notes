@@ -1,5 +1,6 @@
 import { chromium, type Locator, type Page } from "playwright";
 
+import { menuEntryDisabled } from "./menu.ts";
 import { assert, clickFirstLine, serveDist } from "./serveDist.ts";
 
 const tag = "[e2e-lock]";
@@ -98,7 +99,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(300);
     assert(await page.locator("#lock-indicator").isVisible(), "the editor must show the lock indicator");
     assert((await contentEditable(page)) === "false", "a locked QuKi's editor must not be contenteditable");
-    assert(await page.locator("#btn-delete").isDisabled(), "the editor's Delete must be disabled while locked");
+    assert(await menuEntryDisabled(page, "delete"), "the editor's Delete must be disabled while locked");
     const before = await body(page);
     await page.locator(".cm-content").click({ position: { x: 100, y: 10 }, force: true });
     await page.keyboard.type("zzz");
@@ -169,7 +170,7 @@ async function main(): Promise<void> {
     await dialog.locator(".properties-close").click();
     assert((await contentEditable(page)) === "true", "an unlocked QuKi must be editable again");
     assert(!(await page.locator("#lock-indicator").isVisible()), "the indicator must go when unlocked");
-    assert(!(await page.locator("#btn-delete").isDisabled()), "Delete must be enabled again");
+    assert(!(await menuEntryDisabled(page, "delete")), "Delete must be enabled again");
     await clickFirstLine(page);
     await page.keyboard.press("Control+End");
     await page.keyboard.type("!");

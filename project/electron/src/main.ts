@@ -17,6 +17,7 @@ import {
   openDialogDefaultPath,
   saveDialogDefaultPath,
 } from './dialogFolder.js';
+import { readFolderForImport } from './folderImport.js';
 import { postReport, reportRelayUrl } from './reportRelay.js';
 import { createFileFailureLogStore, FAILURE_LOG_FILE_NAME } from './failureLogFile.js';
 import { resolveMigratedStorageRoot } from './flutterMigration.js';
@@ -26,6 +27,7 @@ import { spellingMenuTemplate } from './spellingMenu.js';
 import { isValidWritableDirectory } from './storageValidation.js';
 import {
   APP_LIFECYCLE_CHANNELS,
+  BOOK_CHANNELS,
   EXPORT_CHANNELS,
   FAILURE_LOG_CHANNELS,
   REPORT_CHANNELS,
@@ -315,6 +317,33 @@ function registerExportIpc(prefsStore: PreferencesStore): void {
     if (destPath === null) return null;
     await fs.promises.writeFile(destPath, bytes);
     return destPath;
+  });
+}
+
+/**
+ * Codex mode's "Import a folder" (see storageIpc.ts's BOOK_CHANNELS doc
+ * comment): a native folder picker, then that folder's QuKi files read and
+ * handed back to the renderer, which writes them into a new book.
+ */
+function registerBookIpc(prefsStore: PreferencesStore): void {
+  ipcMain.handle(BOOK_CHANNELS.pickFolder, async () => {
+    // Test-only seam, as QUKI_TEST_FORCE_DIALOG_PATH above. Empty string stands in for cancelling.
+    const forcedPath = process.env.QUKI_TEST_FORCE_IMPORT_FOLDER_PATH;
+    let selected: string | null;
+    if (forcedPath !== undefined) {
+      selected = forcedPath === '' ? null : forcedPath;
+    } else {
+      const win = BrowserWindow.getFocusedWindow();
+      const dialogOptions: Electron.OpenDialogOptions = {
+        properties: ['openDirectory'],
+        defaultPath: openDialogDefaultPath(prefsStore.read().lastDialogFolder, isExistingDirectory),
+      };
+      const result = win ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
+      selected = folderFromOpenResult(result);
+      if (selected !== null) prefsStore.setLastDialogFolder(selected);
+    }
+    if (selected === null) return null;
+    return readFolderForImport(selected);
   });
 }
 
@@ -675,6 +704,7 @@ app.whenReady().then(async () => {
   registerStorageIpc();
   registerSetupIpc(prefsStore);
   registerExportIpc(prefsStore);
+  registerBookIpc(prefsStore);
   // Every launch, before the first page load, so a stale service worker
   // never serves it; with nothing registered this is a cheap no-op.
   try {

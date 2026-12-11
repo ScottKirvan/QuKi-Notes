@@ -4,12 +4,31 @@ import { fileURLToPath } from 'node:url';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { NotFoundError, QuKiStore } from 'quki-core';
+import {
+  changeMarks,
+  copyInLibrary,
+  deleteTrashedInLibrary,
+  InvalidBookError,
+  listLibrary,
+  listLibraryTrash,
+  LockedError,
+  moveInLibrary,
+  NotFoundError,
+  QuKiStore,
+  readInLibrary,
+  resolveBook,
+  restoreInLibrary,
+  saveInLibrary,
+  searchLibrary,
+  sweepExpired,
+  trashInLibrary,
+} from 'quki-core';
 import { NodeFsBackend } from 'quki-core/node';
 import { z } from 'zod';
 
 import { resolveDesktopStorageDir } from './desktopDir.js';
 import {
+  bookShape,
   exportOutputShape,
   listActiveOutputShape,
   listTrashOutputShape,
@@ -34,65 +53,96 @@ function ok(value: object): ToolResult {
 
 function errorResult(err: unknown): ToolResult {
   const message = err instanceof Error ? err.message : String(err);
-  const hint = err instanceof NotFoundError ? ' Check the id against quki_list_active or quki_list_trash.' : '';
+  let hint = '';
+  if (err instanceof NotFoundError) hint = ' Check the id against quki_list_active or quki_list_trash, and the book against quki_list_books.';
+  else if (err instanceof LockedError) hint = ' Unlock it explicitly with quki_set_marks (lock: false) if the user wants it changed.';
+  else if (err instanceof InvalidBookError) hint = ' See quki_list_books.';
   return { content: [{ type: 'text', text: `Error: ${message}${hint}` }], isError: true };
 }
 
-function wrap(fn: () => Promise<ToolResult>): Promise<ToolResult> {
-  return fn().catch((err: unknown) => errorResult(err));
-}
+const bookParam = z
+  .string()
+  .optional()
+  .describe('The book: its folder name from quki_list_books, or "main" for the main QuKi folder. Omit to cover every book.');
+
+const bookParamForId = z
+  .string()
+  .optional()
+  .describe('The book holding the QuKi. Omit and it is found in whichever book has it; required only if two books have the same id.');
+
+const idParam = z.string().describe('The QuKi id, i.e. its filename without the .md extension.');
 
 export function createServer(rootDir: string): McpServer {
   const store = new QuKiStore(new NodeFsBackend(rootDir));
 
   const server = new McpServer({ name: 'quki-mcp', version: '0.1.0' });
 
+  /**
+   * Every tool runs the self-destruct sweep first (rule 27), so a QuKi whose
+   * time has passed is already in Trash before anything lists, reads or edits.
+   */
+  const wrap = (fn: () => Promise<ToolResult>): Promise<ToolResult> =>
+    sweepExpired(store)
+      .then(fn)
+      .catch((err: unknown) => errorResult(err));
+
+  const readOnly = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
+  const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
   server.registerTool(
     'quki_list_active',
     {
       title: 'List active QuKis',
       description:
-        'Lists every QuKi currently in the QuKi folder (not trashed). Scans the folder fresh on every call - ' +
-        'there is no cache, so this always reflects the current filesystem state, including files placed there by other programs.',
+        'Lists every QuKi currently in the QuKi folder or any of its books (not trashed), in the order the app shows: ' +
+        "pinned first, then each book's own order (Newest first, or Manual). Each item says which book it is in (bookId, " +
+        'bookLabel), whether it is locked, and carries its marks (dog-ear, pin, lock, self-destruct time, order). ' +
+        'Scans the folder fresh on every call. QuKis whose self-destruct time has passed have already been moved to Trash.',
+      inputSchema: { book: bookParam },
       outputSchema: listActiveOutputShape,
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
     },
-    () => wrap(async () => ok({ qukis: await store.list() })),
+    ({ book }) => wrap(async () => ok({ qukis: await listLibrary(store, { book }) })),
   );
 
   server.registerTool(
     'quki_list_trash',
     {
       title: 'List trashed QuKis',
-      description: 'Lists every QuKi currently in the trash, including its deletedAt timestamp (null if unknown).',
+      description:
+        'Lists every QuKi currently in the trash of every book (or one book), including its deletedAt timestamp ' +
+        '(null if unknown) and the book it is in. Each book has its own Trash.',
+      inputSchema: { book: bookParam },
       outputSchema: listTrashOutputShape,
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
     },
-    () => wrap(async () => ok({ qukis: await store.listTrash() })),
+    ({ book }) => wrap(async () => ok({ qukis: await listLibraryTrash(store, { book }) })),
   );
 
   server.registerTool(
     'quki_read',
     {
       title: 'Read an active QuKi',
-      description: 'Reads one active QuKi\'s full body and metadata by id. Use the returned modifiedAt as expectedModifiedAt on a later quki_save.',
-      inputSchema: { id: z.string().describe('The QuKi id, i.e. its filename without the .md extension.') },
+      description:
+        "Reads one active QuKi's full body, marks and book by id (in any book). Use the returned modifiedAt as " +
+        'expectedModifiedAt on a later quki_save. A locked QuKi (locked: true) can be read but not edited.',
+      inputSchema: { id: idParam, book: bookParamForId },
       outputSchema: quKiDetailShape,
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
     },
-    ({ id }) => wrap(async () => ok(await store.read(id))),
+    ({ id, book }) => wrap(async () => ok(await readInLibrary(store, id, { book }))),
   );
 
   server.registerTool(
     'quki_read_trash',
     {
       title: 'Read a trashed QuKi',
-      description: 'Reads one trashed QuKi\'s full body and metadata by id, without restoring it.',
-      inputSchema: { id: z.string().describe('The QuKi id, i.e. its filename without the .md extension.') },
+      description: "Reads one trashed QuKi's full body, marks and book by id, without restoring it.",
+      inputSchema: { id: idParam, book: bookParamForId },
       outputSchema: quKiDetailShape,
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
     },
-    ({ id }) => wrap(async () => ok(await store.readTrash(id))),
+    ({ id, book }) => wrap(async () => ok(await readInLibrary(store, id, { book, trash: true }))),
   );
 
   server.registerTool(
@@ -100,9 +150,12 @@ export function createServer(rootDir: string): McpServer {
     {
       title: 'Create or update a QuKi',
       description:
-        'Creates a new QuKi (omit id) or updates an existing one (pass id). Updating REQUIRES expectedModifiedAt - ' +
+        'Creates a new QuKi (omit id; it goes to the main folder unless book is given) or updates an existing one ' +
+        '(pass id; it is found in whichever book holds it). Updating REQUIRES expectedModifiedAt - ' +
         'the modifiedAt from your most recent quki_read or quki_save on this id - so a concurrent edit is detected ' +
         'rather than overwritten; a mismatch comes back as status "conflict" with the current body, not an error. ' +
+        'A LOCKED QuKi is read-only: updating it is refused with an error until it is unlocked (quki_set_marks). ' +
+        'Marks are never changed by a save. ' +
         'Saving an empty body to an existing QuKi saves it empty. Creating a new QuKi with an empty body creates nothing: ' +
         'it comes back as status "skipped-empty".',
       inputSchema: {
@@ -112,44 +165,43 @@ export function createServer(rootDir: string): McpServer {
           .string()
           .optional()
           .describe('Required when updating (id is set). The modifiedAt baseline from your last read of this QuKi.'),
+        book: z
+          .string()
+          .optional()
+          .describe('The book to create the QuKi in (default: main). When updating, only needed if the id is in two books.'),
       },
       outputSchema: saveResultShape,
       annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
     },
-    ({ id, body, expectedModifiedAt }) =>
-      wrap(async () => ok(await store.save({ id: id ?? null, body, expectedModifiedAt }))),
+    ({ id, body, expectedModifiedAt, book }) =>
+      wrap(async () => ok(await saveInLibrary(store, { id: id ?? null, body, expectedModifiedAt, book }))),
   );
 
   server.registerTool(
     'quki_trash',
     {
       title: 'Move a QuKi to trash',
-      description: 'Moves an active QuKi to trash. Recoverable with quki_restore for 30 days, after which purgeExpiredTrash removes it.',
-      inputSchema: { id: z.string() },
-      outputSchema: { status: z.literal('trashed'), id: z.string() },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        "Moves an active QuKi to its book's trash. Recoverable with quki_restore for 30 days, after which " +
+        'purgeExpiredTrash removes it. Refused for a LOCKED QuKi.',
+      inputSchema: { id: idParam, book: bookParamForId },
+      outputSchema: { status: z.literal('trashed'), id: z.string(), bookId: z.string() },
+      annotations: writes,
     },
-    ({ id }) =>
-      wrap(async () => {
-        await store.moveToTrash(id);
-        return ok({ status: 'trashed', id });
-      }),
+    ({ id, book }) => wrap(async () => ok({ status: 'trashed', id, bookId: await trashInLibrary(store, id, { book }) })),
   );
 
   server.registerTool(
     'quki_restore',
     {
       title: 'Restore a QuKi from trash',
-      description: 'Moves a trashed QuKi back to active. Its images, if any, come back intact.',
-      inputSchema: { id: z.string() },
-      outputSchema: { status: z.literal('restored'), id: z.string() },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Moves a trashed QuKi back to active in its book. Its images and marks come back, except a self-destruct time, which is cleared.',
+      inputSchema: { id: idParam, book: bookParamForId },
+      outputSchema: { status: z.literal('restored'), id: z.string(), bookId: z.string(), renamed: z.boolean() },
+      annotations: writes,
     },
-    ({ id }) =>
-      wrap(async () => {
-        await store.restore(id);
-        return ok({ status: 'restored', id });
-      }),
+    ({ id, book }) => wrap(async () => ok({ status: 'restored', ...(await restoreInLibrary(store, id, { book })) })),
   );
 
   server.registerTool(
@@ -158,33 +210,44 @@ export function createServer(rootDir: string): McpServer {
       title: 'Permanently delete a trashed QuKi',
       description:
         'Permanently deletes a QuKi already in trash. Cannot be undone. By default, also deletes any image the ' +
-        'QuKi referenced in media/ if no other active or trashed QuKi still references it.',
+        "QuKi referenced in its book's media/ if no other active or trashed QuKi still references it.",
       inputSchema: {
-        id: z.string(),
+        id: idParam,
+        book: bookParamForId,
         deleteOrphanedImages: z.boolean().optional().describe('Default true. Set false to keep now-unreferenced images.'),
       },
-      outputSchema: { status: z.literal('deleted'), id: z.string() },
+      outputSchema: { status: z.literal('deleted'), id: z.string(), bookId: z.string() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    ({ id, deleteOrphanedImages }) =>
-      wrap(async () => {
-        await store.permanentlyDelete(id, { deleteOrphanedImages });
-        return ok({ status: 'deleted', id });
-      }),
+    ({ id, book, deleteOrphanedImages }) =>
+      wrap(async () =>
+        ok({ status: 'deleted', id, bookId: await deleteTrashedInLibrary(store, id, { book, deleteOrphanedImages }) }),
+      ),
   );
 
   server.registerTool(
     'quki_empty_trash',
     {
-      title: 'Empty the entire trash',
-      description: 'Permanently deletes every QuKi currently in trash, regardless of age. Cannot be undone.',
+      title: 'Empty a trash',
+      description:
+        'Permanently deletes every QuKi currently in trash, regardless of age. Cannot be undone. Name the book whose ' +
+        "trash to empty, or pass allBooks: true for every book's trash; with neither it does nothing and reports an error.",
       inputSchema: {
+        book: z.string().optional().describe('The book whose trash to empty ("main" for the main folder).'),
+        allBooks: z.boolean().optional().describe("Empty every book's trash."),
         deleteOrphanedImages: z.boolean().optional().describe('Default true. Set false to keep now-unreferenced images.'),
       },
       outputSchema: { deletedCount: z.number() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    ({ deleteOrphanedImages }) => wrap(async () => ok(await store.emptyTrash({ deleteOrphanedImages }))),
+    ({ book, allBooks, deleteOrphanedImages }) =>
+      wrap(async () => {
+        if (book === undefined && !allBooks) throw new InvalidBookError('Name a book, or pass allBooks: true');
+        const books = book === undefined ? await store.listBooks() : [await resolveBook(store, book)];
+        let deletedCount = 0;
+        for (const b of books) deletedCount += (await (await store.book(b.id)).emptyTrash({ deleteOrphanedImages })).deletedCount;
+        return ok({ deletedCount });
+      }),
   );
 
   server.registerTool(
@@ -192,15 +255,22 @@ export function createServer(rootDir: string): McpServer {
     {
       title: 'Purge trash older than 30 days',
       description:
-        'Permanently deletes only trashed QuKis whose deletedAt is at least 30 days old. There is no "app launch" ' +
-        'in this environment, so callers decide when to invoke this - e.g. once per CLI/MCP session start.',
+        'Permanently deletes only trashed QuKis whose deletedAt is at least 30 days old, in every book (or one). ' +
+        'There is no "app launch" in this environment, so callers decide when to invoke this.',
       inputSchema: {
+        book: bookParam,
         deleteOrphanedImages: z.boolean().optional().describe('Default true. Set false to keep now-unreferenced images.'),
       },
-      outputSchema: { purgedIds: z.array(z.string()) },
+      outputSchema: { purged: z.array(z.object({ bookId: z.string(), id: z.string() })) },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    ({ deleteOrphanedImages }) => wrap(async () => ok(await store.purgeExpiredTrash({ deleteOrphanedImages }))),
+    ({ book, deleteOrphanedImages }) =>
+      wrap(async () => {
+        if (book === undefined) return ok(await store.purgeExpiredTrashAll({ deleteOrphanedImages }));
+        const b = await resolveBook(store, book);
+        const { purgedIds } = await (await store.book(b.id)).purgeExpiredTrash({ deleteOrphanedImages });
+        return ok({ purged: purgedIds.map((id) => ({ bookId: b.id, id })) });
+      }),
   );
 
   server.registerTool(
@@ -208,34 +278,178 @@ export function createServer(rootDir: string): McpServer {
     {
       title: 'Search QuKis by body text',
       description:
-        'Case-insensitive substring search over every QuKi body (trimmed query). Reads every body on every call by ' +
-        'design - the collection is small (~100 active) and no index is maintained.',
+        'Case-insensitive substring search over every QuKi body in every book (or one), trimmed query. Each result says ' +
+        'which book it is in and carries a snippet. Reads every body on every call by design - the collection is small ' +
+        'and no index is maintained.',
       inputSchema: {
         query: z.string().describe('Substring to search for. An empty/whitespace-only query returns the full active list.'),
         includeTrash: z.boolean().optional().describe('Default false. Set true to also search trashed QuKis.'),
+        book: bookParam,
       },
       outputSchema: searchOutputShape,
-      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
     },
-    ({ query, includeTrash }) => wrap(async () => ok({ results: await store.search(query, { includeTrash }) })),
+    ({ query, includeTrash, book }) =>
+      wrap(async () => {
+        const matches = await searchLibrary(store, query, { book, includeTrash });
+        return ok({ results: matches.map((m) => ({ ...m.item, snippet: m.snippet })) });
+      }),
+  );
+
+  server.registerTool(
+    'quki_set_marks',
+    {
+      title: "Set or clear a QuKi's marks",
+      description:
+        'Changes only the marks you name; every other mark and the text are untouched. dogEar and pin: true to set, ' +
+        'false to clear. lock: true makes the QuKi read-only (it cannot be edited, trashed or moved, but can be copied); ' +
+        'lock: false is the explicit unlock (and also clears lockAllowsChecks). lockAllowsChecks only applies while ' +
+        'locked. selfDestruct is a duration - "1h", "3d", "2w" (whole hours, days or weeks) - after which the QuKi goes to ' +
+        'Trash, even if locked; "never" cancels it. order is the QuKi\'s place in a Manual-order book (null clears it). ' +
+        'Returns the QuKi with its marks.',
+      inputSchema: {
+        id: idParam,
+        book: bookParamForId,
+        dogEar: z.boolean().optional(),
+        pin: z.boolean().optional(),
+        lock: z.boolean().optional(),
+        lockAllowsChecks: z.boolean().optional(),
+        selfDestruct: z.string().optional().describe('"1h", "3d", "2w" or "never".'),
+        order: z.number().nullable().optional(),
+      },
+      outputSchema: quKiDetailShape,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ id, book, ...changes }) => wrap(async () => ok(await changeMarks(store, id, changes, { book }))),
+  );
+
+  server.registerTool(
+    'quki_list_books',
+    {
+      title: 'List books',
+      description:
+        'Lists the books: the main QuKi folder (id "") first, then each book folder, with its label, name, colour and list order.',
+      outputSchema: { books: z.array(z.object(bookShape)) },
+      annotations: readOnly,
+    },
+    () => wrap(async () => ok({ books: await store.listBooks() })),
+  );
+
+  server.registerTool(
+    'quki_create_book',
+    {
+      title: 'Create a book',
+      description:
+        'Makes a book of a folder name (a new folder, or an existing folder that is adopted; nothing in it is touched). ' +
+        'The label defaults to the next free letter and the colour to the next in the rainbow.',
+      inputSchema: {
+        folder: z.string().describe('The folder name, which becomes the book id.'),
+        label: z.string().optional().describe('One or two characters.'),
+        name: z.string().optional(),
+        colour: z.string().optional(),
+        listOrder: z.enum(['newest', 'manual']).optional(),
+      },
+      outputSchema: bookShape,
+      annotations: writes,
+    },
+    (params) => wrap(async () => ok(await store.createBook(params))),
+  );
+
+  server.registerTool(
+    'quki_update_book',
+    {
+      title: 'Update a book',
+      description: "Changes only the fields named of a book's label, name, colour or list order. name: null clears the name.",
+      inputSchema: {
+        book: z.string().describe('The book folder name, or "main".'),
+        label: z.string().optional(),
+        name: z.string().nullable().optional(),
+        colour: z.string().optional(),
+        listOrder: z.enum(['newest', 'manual']).optional(),
+      },
+      outputSchema: bookShape,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ book, ...patch }) => wrap(async () => ok(await store.updateBook((await resolveBook(store, book)).id, patch))),
+  );
+
+  server.registerTool(
+    'quki_remove_book',
+    {
+      title: 'Remove a book',
+      description:
+        "Removes a book's marker so the folder stops being a book; no file is deleted. With moveQuKisToMain the " +
+        "book's QuKis are first moved into the main folder (a locked QuKi stops this before anything moves). " +
+        'Without it the QuKis stay in the folder and leave the list until the book is created again.',
+      inputSchema: {
+        book: z.string().describe('The book folder name.'),
+        moveQuKisToMain: z.boolean().optional(),
+        deleteOrphanedImages: z.boolean().optional(),
+      },
+      outputSchema: {
+        status: z.literal('removed'),
+        book: z.string(),
+        moved: z.array(z.object({ from: z.string(), to: z.string() })),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    ({ book, moveQuKisToMain, deleteOrphanedImages }) =>
+      wrap(async () => {
+        const id = (await resolveBook(store, book)).id;
+        const { moved } = await store.removeBook(id, { moveQuKisToMain, deleteOrphanedImages });
+        return ok({ status: 'removed', book: id, moved });
+      }),
+  );
+
+  server.registerTool(
+    'quki_move',
+    {
+      title: 'Move a QuKi to another book',
+      description:
+        'Moves a QuKi, with its marks except its place in the list, to another book; its images come along. A name taken ' +
+        'in the target gets a new one (the result gives the new id). Refused for a LOCKED QuKi.',
+      inputSchema: { id: idParam, toBook: z.string().describe('The target book ("main" for the main folder).'), book: bookParamForId },
+      outputSchema: { id: z.string(), renamed: z.boolean(), fromBook: z.string(), toBook: z.string() },
+      annotations: writes,
+    },
+    ({ id, toBook, book }) => wrap(async () => ok(await moveInLibrary(store, id, toBook, { book }))),
+  );
+
+  server.registerTool(
+    'quki_copy',
+    {
+      title: 'Copy a QuKi to another book',
+      description:
+        'Puts a new QuKi with the same text and no marks in another book (its images are copied too) and leaves the ' +
+        'original alone. Allowed for a locked QuKi. The result gives the new id.',
+      inputSchema: { id: idParam, toBook: z.string().describe('The target book ("main" for the main folder).'), book: bookParamForId },
+      outputSchema: { id: z.string(), fromBook: z.string(), toBook: z.string() },
+      annotations: writes,
+    },
+    ({ id, toBook, book }) => wrap(async () => ok(await copyInLibrary(store, id, toBook, { book }))),
   );
 
   server.registerTool(
     'quki_write_image',
     {
-      title: 'Write an image into media/',
+      title: "Write an image into a book's media/",
       description:
-        'Writes base64-encoded image bytes into the shared media/ folder under a generated name and returns the ' +
-        'relative link to embed in a QuKi body, e.g. ![alt](media/xxxx.png), plus the resolved absolute path.',
+        "Writes base64-encoded image bytes into a book's media/ folder (the main folder's unless book is given) under a " +
+        'generated name and returns the relative link to embed in a QuKi of that book, e.g. ![alt](media/xxxx.png), ' +
+        'plus the resolved absolute path.',
       inputSchema: {
         bytesBase64: z.string().describe('The image file contents, base64-encoded.'),
         extension: z.string().describe('File extension without the dot, e.g. "png" or "jpg".'),
+        book: z.string().optional().describe('The book the image is for (default: main).'),
       },
       outputSchema: writeImageOutputShape,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: writes,
     },
-    ({ bytesBase64, extension }) =>
-      wrap(async () => ok(await store.writeImage(Buffer.from(bytesBase64, 'base64'), extension))),
+    ({ bytesBase64, extension, book }) =>
+      wrap(async () => {
+        const target = await resolveBook(store, book);
+        return ok(await (await store.book(target.id)).writeImage(Buffer.from(bytesBase64, 'base64'), extension));
+      }),
   );
 
   server.registerTool(
@@ -243,16 +457,16 @@ export function createServer(rootDir: string): McpServer {
     {
       title: 'Export the entire library',
       description:
-        'Produces the complete library - every active and trashed QuKi, their sidecars, and every image in media/ - ' +
-        'as one gzipped tar archive mirroring the QuKi folder layout, and writes it to outputPath. This is the ' +
-        'backup and migration story. The archive is written straight to disk and never returned inline: a real ' +
-        'library (especially with images) can easily exceed a tool result size limit, so only counts and the path ' +
-        'come back.',
+        "Produces the complete library - every active and trashed QuKi of every book, their sidecars (marks), each book's " +
+        'configuration and every image in media/ - as one gzipped tar archive mirroring the QuKi folder layout, and ' +
+        'writes it to outputPath. This is the backup and migration story. The archive is written straight to disk and ' +
+        'never returned inline: a real library (especially with images) can easily exceed a tool result size limit, so ' +
+        'only counts and the path come back.',
       inputSchema: {
         outputPath: z.string().describe('Absolute (or cwd-relative) filesystem path to write the .tar.gz archive to.'),
       },
       outputSchema: exportOutputShape,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: writes,
     },
     ({ outputPath }) =>
       wrap(async () => {

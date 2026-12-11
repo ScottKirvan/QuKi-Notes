@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -122,7 +123,7 @@ async function main(): Promise<void> {
 
   // --- Scenario 4: settings -> trash navigation, both backed by the same
   // IPC store; trash starts empty. ---
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   await page.click(".trash-btn");
   await page.waitForSelector("#view-trash:not([hidden])");
@@ -283,7 +284,7 @@ async function main(): Promise<void> {
   // --- Scenario 9: delete via the editor's Delete button moves the real
   // file into .trash/ on disk; the trash screen then shows it and restoring
   // it moves the real file back. ---
-  await page.click("#btn-delete");
+  await clickMenuEntry(page, "delete");
   await page.waitForTimeout(300);
 
   mdFiles = fs.readdirSync(storageDir).filter((f) => f.endsWith(".md"));
@@ -294,7 +295,7 @@ async function main(): Promise<void> {
   assert(fs.readFileSync(path.join(trashDir, trashedFiles[0]!), "utf8") === unflushedMarker, "trashed file should retain its content");
   console.log("[e2e] PASS: Delete moved the real file into .trash/ on disk");
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   await page.click(".trash-btn");
   await page.waitForSelector("#view-trash:not([hidden])");

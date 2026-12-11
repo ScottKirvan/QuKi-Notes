@@ -22,6 +22,7 @@ function fakePlugin(): CapacitorStoragePlugin {
     getFlutterMigrationInfo: vi.fn().mockResolvedValue({ locationChosen: false, basePath: null, appDocumentsPath: "/data/data/com.quki.quki_notes/app_flutter" }),
     isValidWritableDirectory: vi.fn().mockResolvedValue({ valid: true }),
     getPrivateStoragePath: vi.fn().mockResolvedValue({ path: "/data/data/com.quki.quki_notes/files" }),
+    pickFolder: vi.fn().mockResolvedValue({ path: null }),
   };
 }
 

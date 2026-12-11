@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium, type Locator, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
     await page.click("#btn-new-quki");
     await page.waitForTimeout(100);
     assert((await editorBody(page)) === "", "New QuKi should start blank");
-    assert((await page.getAttribute("#btn-delete", "disabled")) !== null, "Delete should be disabled again on a fresh, unsaved New QuKi");
+    assert((await menuEntryDisabled(page, "delete")), "Delete should be disabled again on a fresh, unsaved New QuKi");
     console.log("[e2e-chunk2] PASS: New QuKi reset the editor to blank and disabled Delete");
 
     const markerB = `Chunk2 QuKi B ${Date.now()}`;
@@ -181,9 +182,9 @@ async function main(): Promise<void> {
     console.log("[e2e-chunk2] PASS: opening a list row loaded that QuKi into the editor");
 
     // --- Delete the now-open QuKi A from the editor's own Delete button ---
-    assert((await page.getAttribute("#btn-delete", "disabled")) === null, "Delete should be enabled for a QuKi that has been saved");
+    assert(!(await menuEntryDisabled(page, "delete")), "Delete should be enabled for a QuKi that has been saved");
 
-    await page.click("#btn-delete");
+    await clickMenuEntry(page, "delete");
     const toastText = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
     assert(toastText === "QuKi moved to Trash.", `expected exact toast copy, got: "${toastText}"`);
     console.log(`[e2e-chunk2] PASS: delete showed toast "${toastText}"`);

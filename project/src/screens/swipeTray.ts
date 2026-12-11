@@ -3,6 +3,8 @@ import { DEFAULT_SWIPE_CONFIG, classifyAxis, clampTrayOffset, hasExceededTapThre
 export interface SwipeTrayCallbacks {
   /** A release that never crossed the tap threshold, with the tray closed: open the row's QuKi. */
   onTap: () => void;
+  /** True once a long-press has turned the press into a row drag, which the swipe and the tap then leave alone. */
+  isDragging?: () => boolean;
 }
 
 export interface SwipeTray {
@@ -113,6 +115,7 @@ export function attachSwipeTray(row: HTMLElement, content: HTMLElement, tray: HT
 
   content.addEventListener("pointermove", (e) => {
     if (pointerId === null || e.pointerId !== pointerId) return;
+    if (callbacks.isDragging?.() === true) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     if (!axisDecided) {
@@ -138,6 +141,7 @@ export function attachSwipeTray(row: HTMLElement, content: HTMLElement, tray: HT
     const wasSwipe = isSwipe;
     if (content.hasPointerCapture(pointerId)) content.releasePointerCapture(pointerId);
     reset();
+    if (callbacks.isDragging?.() === true) return;
     if (!wasSwipe) {
       if (open) settle(false);
       else callbacks.onTap();

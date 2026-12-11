@@ -21,6 +21,8 @@ export interface TrayAction extends OrderedAction {
   look?: (item: QuKiSummary) => { label: string; icon: IconNode };
   /** Set apart from the others, as Delete is. */
   danger?: boolean;
+  /** True when the action is left out of the tray altogether (Move to book with Codex mode off). */
+  hidden?: () => boolean;
   disabled?: (item: QuKiSummary) => boolean;
   /** True when running it changes the list, so the list re-reads after it. The tray closes either way. */
   changesList?: boolean;

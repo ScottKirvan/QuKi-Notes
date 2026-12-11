@@ -2,22 +2,37 @@ import type { BackDismissStack } from "../backDismissStack";
 import type { ActionRegistry, OrderedAction } from "./actionRegistry";
 import { createIcon, type IconNode } from "./icons";
 
+/** Where the menu was opened: the editor's app bar or the list's tray. */
+export type QuKiMenuSource = "editor" | "list";
+
 export interface QuKiMenuContext {
+  source: QuKiMenuSource;
   /** The QuKi the menu was opened for; null for an editor QuKi that has not been saved yet. */
   id: string | null;
 }
 
 /** One entry of the QuKi menu, More (...) (BEHAVIOR_SPEC.md §4). The menu draws what is registered, in order. */
 export interface QuKiMenuEntry extends OrderedAction {
+  /** The entry's accessible name; the menu shows icons only. */
   label: string;
   icon: IconNode;
+  /** Where the entry appears; both when left out. */
+  sources?: readonly QuKiMenuSource[];
+  /** Draws a separator above the entry when something is shown before it. */
+  separatorBefore?: boolean;
   disabled?: (context: QuKiMenuContext) => boolean;
   run: (context: QuKiMenuContext) => void | Promise<void>;
 }
 
 export const MENU_ORDER = {
   properties: 100,
+  settings: 200,
+  delete: 900,
 } as const;
+
+export function entriesFor(entries: readonly QuKiMenuEntry[], source: QuKiMenuSource): QuKiMenuEntry[] {
+  return entries.filter((entry) => entry.sources === undefined || entry.sources.includes(source));
+}
 
 export interface QuKiMenu {
   open: (context: QuKiMenuContext, opener: HTMLElement) => void;
@@ -46,15 +61,21 @@ export function createQuKiMenu(host: HTMLElement, options: { entries: ActionRegi
     menu.tabIndex = -1;
 
     const items: HTMLButtonElement[] = [];
-    for (const entry of options.entries.list()) {
+    for (const entry of entriesFor(options.entries.list(), context.source)) {
+      if (entry.separatorBefore === true && items.length > 0) {
+        const rule = document.createElement("div");
+        rule.className = "quki-menu-separator";
+        rule.setAttribute("role", "separator");
+        menu.append(rule);
+      }
       const item = document.createElement("button");
       item.type = "button";
       item.className = "quki-menu-item";
       item.setAttribute("role", "menuitem");
       item.dataset.entry = entry.id;
-      const label = document.createElement("span");
-      label.textContent = entry.label;
-      item.append(createIcon(entry.icon, 20), label);
+      item.setAttribute("aria-label", entry.label);
+      item.title = entry.label;
+      item.append(createIcon(entry.icon, 22));
       item.disabled = entry.disabled?.(context) === true;
       item.addEventListener("click", () => {
         close();
