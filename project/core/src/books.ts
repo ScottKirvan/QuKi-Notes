@@ -12,6 +12,8 @@ export interface BookInfo {
   name: string | null;
   colour: string;
   listOrder: ListOrder;
+  /** Where the book's tab sits; null until the books are first reordered, when the default order applies. */
+  position: number | null;
 }
 
 /** Rainbow order, mid-tones that read in both the light and the dark theme. */
@@ -73,6 +75,12 @@ export function assertValidColour(colour: unknown): void {
   }
 }
 
+export function assertValidPosition(position: unknown): void {
+  if (typeof position !== 'number' || !Number.isFinite(position)) {
+    throw new InvalidBookError(`Invalid book position: ${JSON.stringify(position)}`);
+  }
+}
+
 export function assertValidName(name: unknown): void {
   if (typeof name !== 'string' || name.trim() === '') throw new InvalidBookError(`Invalid book name: ${JSON.stringify(name)}`);
 }
@@ -112,7 +120,17 @@ export function parseBookConfig(raw: RawConfig, id: string, position: number): B
     colour:
       typeof raw.colour === 'string' && raw.colour.trim() !== '' ? raw.colour : BOOK_COLOURS[position % BOOK_COLOURS.length]!,
     listOrder: parseListOrder(raw.listOrder),
+    position: typeof raw.position === 'number' && Number.isFinite(raw.position) ? raw.position : null,
   };
+}
+
+/**
+ * The books as the tabs show them: those with a stored position by position,
+ * then the rest in the order given (the main folder, then folder name).
+ */
+export function orderBooks(books: readonly BookInfo[]): BookInfo[] {
+  const placed = books.filter((b) => b.position !== null).sort((a, b) => a.position! - b.position!);
+  return [...placed, ...books.filter((b) => b.position === null)];
 }
 
 /** The first of A to Z no book uses, then AA, AB, and so on. */
