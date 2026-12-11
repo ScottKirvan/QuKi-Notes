@@ -148,6 +148,9 @@ async function main(): Promise<void> {
     // existing QuKi does not take focus (reading mode), so the toolbar
     // should be hidden once it's open. ---
     await page.click("#btn-new-quki");
+    // New QuKi first flushes the pending save and the caret write, so the
+    // blank editor appears a moment after the click.
+    await page.waitForFunction(() => (window as WindowWithQukiView).qukiView.state.doc.length === 0, undefined, { timeout: 5000 });
     assert((await editorBody(page)) === "", "New QuKi should start blank");
     assert(await isToolbarVisible(page), "toolbar should be visible on the fresh blank QuKi (edit mode)");
 
