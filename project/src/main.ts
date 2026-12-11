@@ -89,6 +89,7 @@ import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState"
 import { flipSet, flipTarget, isDogEared, toggleDogEarPatch, unfoldPatch, type FlipDirection } from "./dogEar";
 import { createDogEarCorner } from "./dogEarCorner";
 import { attachFlipGesture } from "./flipGesture";
+import { createSlideController } from "./flipSlide";
 import { createDogEarSection, createDogEarTrayAction } from "./screens/dogEarActions";
 import { createSettingsView } from "./screens/settingsView";
 import { createSetupView } from "./screens/setupView";
@@ -1170,11 +1171,11 @@ async function init(): Promise<void> {
   let flipping = false;
 
   /** BEHAVIOR_SPEC.md §4 "Dog-ear and flipping": same editor, no new stop, saved first, selections kept per QuKi. */
-  async function flip(direction: FlipDirection, before: { anchor: number; head: number }): Promise<void> {
-    if (flipping) return;
+  async function flip(direction: FlipDirection, before: { anchor: number; head: number }): Promise<boolean> {
+    if (flipping) return false;
     flipping = true;
     try {
-      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before flipping."))) return;
+      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before flipping."))) return false;
       const fromId = autoSave.currentId;
       let items;
       try {
@@ -1183,11 +1184,11 @@ async function init(): Promise<void> {
         console.error("Flip could not read the list:", error);
         recordFailure("flip-list", error);
         showToast("Could not flip to another QuKi.", 2000);
-        return;
+        return false;
       }
       const target = flipTarget(flipSet(items), fromId, direction);
-      if (target === null) return;
-      if (!(await switchEditorToQuKi(target))) return;
+      if (target === null) return false;
+      if (!(await switchEditorToQuKi(target))) return false;
       if (fromId !== null) rememberedSelections.set(fromId, before);
       const remembered = rememberedSelections.get(target);
       if (remembered) {
@@ -1195,9 +1196,17 @@ async function init(): Promise<void> {
         view.dispatch({ selection: { anchor: Math.min(remembered.anchor, length), head: Math.min(remembered.head, length) } });
       }
       void refreshQuKisButton();
+      return true;
     } finally {
       flipping = false;
     }
+  }
+
+  /** The text a flip in that direction would reveal, read ahead so the sliding page is never blank. */
+  async function peekFlipTarget(direction: FlipDirection): Promise<{ text: string } | null> {
+    const fromId = autoSave.currentId;
+    const target = flipTarget(flipSet(await store.listOfBookOf(fromId)), fromId, direction);
+    return target === null ? null : { text: (await store.read(target)).body };
   }
 
   /** Makes the editor follow the open QuKi's lock marks (BEHAVIOR_SPEC.md §4 "Lock"). */
@@ -1946,14 +1955,30 @@ async function init(): Promise<void> {
     onBack: popView,
   });
 
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const slide = createSlideController({
+    page: view.dom,
+    host: view.dom.parentElement!,
+    resolve: peekFlipTarget,
+    flip,
+    reducedMotion: () => reducedMotionQuery.matches,
+  });
+
   attachFlipGesture(view.scrollDOM, {
     snapshot: () => {
       const { anchor, head } = view.state.selection.main;
       return { anchor, head };
     },
     hasSelection: () => !view.state.selection.main.empty,
-    enabled: () => navigator_.current === "editor" && !flipping,
+    enabled: () => navigator_.current === "editor" && !flipping && !slide.busy(),
     onFlip: (direction, before) => void flip(direction, before),
+    slide: {
+      enabled: slide.enabled,
+      begin: slide.begin,
+      move: slide.move,
+      release: (direction, commit, before) => void slide.release(direction, commit, before),
+      cancel: slide.cancel,
+    },
   });
 
   createSettingsView(viewElements.settings, {

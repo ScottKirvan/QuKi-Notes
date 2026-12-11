@@ -2003,6 +2003,31 @@ a.credits-name {
   touch-action: pan-y pinch-zoom;
 }
 
+/*
+ * The page that slides in under the finger while flipping: a read-only
+ * stand-in for the QuKi being revealed, laid out like the editor's own text.
+ * The editor swaps in underneath once it has loaded. Moved by transform only.
+ */
+.flip-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flip-preview[hidden] {
+  display: none;
+}
+
 #lock-indicator[hidden] {
   display: none;
 }
