@@ -2,6 +2,7 @@ import { chromium, type Page } from "playwright";
 
 import { serveDist } from "./serveDist.ts";
 import { WRAP, assert, assertHangs, focusEditor, hangGeometry, near, setDocAndSelection } from "./hangSupport.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const TAG = "[e2e-fontSize]";
 
@@ -62,7 +63,7 @@ async function assertCollapsedItemWrapsUnderItsText(page: Page, label: string): 
 }
 
 async function chooseSize(page: Page, value: string): Promise<void> {
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings .font-size-select", { state: "visible" });
   await page.selectOption("#view-settings .font-size-select", value);
   await page.click("#view-settings .back-btn");
@@ -84,7 +85,7 @@ async function main(): Promise<void> {
     assertScaledTo(await sizes(page), 16, "default");
     console.log(`${TAG} PASS: Normal is 16px and the editor's layout matches it`);
 
-    await page.click("#btn-settings");
+    await clickMenuEntry(page, "settings");
     const selected = await page.inputValue("#view-settings .font-size-select");
     assert(selected === "normal", `Settings should show Normal by default, got ${selected}`);
     const labels = await page.$$eval("#view-settings .font-size-select option", (options) => options.map((o) => o.textContent));

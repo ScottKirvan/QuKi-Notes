@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -67,7 +68,7 @@ async function main(): Promise<void> {
     assert(fromMain.backend === "electron-fs" && fromMain.platform === process.platform, `the entry should name backend and platform, got: ${JSON.stringify(fromMain)}`);
     assert(entries.some((e) => e.process === "renderer" && e.kind === "save" && e.op === "save"), "the renderer's failed save should be logged too");
 
-    await page.click("#btn-settings");
+    await clickMenuEntry(page, "settings");
     await page.locator(".view:not([hidden]) .failure-log-btn").click();
     await page.waitForFunction(() => (document.querySelector(".failure-log-text")?.textContent ?? "").includes("[storage]"));
     const text = (await page.textContent(".failure-log-text")) ?? "";

@@ -4,6 +4,7 @@ import * as zlib from "node:zlib";
 import { chromium, type Page } from "playwright";
 
 import { assert, serveDist } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 async function typeInEditor(page: Page, text: string): Promise<void> {
   await page.click(".cm-content");
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
     await typeInEditor(page, marker);
     // Well inside the auto-save debounce - proves Export flushes first,
     // the same guarantee Send already has (BEHAVIOR_SPEC.md §4).
-    await page.click("#btn-settings");
+    await clickMenuEntry(page, "settings");
     await page.locator(".view:not([hidden]) .export-btn").waitFor();
 
     const disabledBeforeClick = await page.getAttribute(".view:not([hidden]) .export-btn", "disabled");

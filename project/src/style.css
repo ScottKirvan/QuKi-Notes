@@ -180,14 +180,6 @@ body {
   gap: 8px;
 }
 
-/* Eight buttons plus the spacer no longer fit a 360px phone at the default padding and gap. */
-@media (max-width: 400px) {
-  .app-header {
-    padding: 6px 12px;
-    gap: 4px;
-  }
-}
-
 .app-header-spacer {
   flex: 1 1 auto;
 }
@@ -261,10 +253,6 @@ body {
 
 .back-btn[hidden] {
   display: none;
-}
-
-.app-bar-btn-danger {
-  color: var(--text-error);
 }
 
 .app-bar-btn-icon {
@@ -700,7 +688,6 @@ button.settings-row {
 
 .quki-menu {
   position: fixed;
-  min-width: 180px;
   padding: 4px;
   background: var(--modal-background);
   color: var(--text-normal);
@@ -714,6 +701,8 @@ button.settings-row {
   align-items: center;
   gap: 12px;
   width: 100%;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
   border: none;
@@ -724,6 +713,16 @@ button.settings-row {
   font-size: 14px;
   text-align: left;
   cursor: pointer;
+}
+
+.quki-menu-item[data-entry="delete"] {
+  color: var(--text-error);
+}
+
+.quki-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--background-modifier-border);
 }
 
 .quki-menu-item:hover:not(:disabled),
@@ -759,8 +758,54 @@ button.settings-row {
   color: var(--text-muted);
 }
 
+.properties-dialog {
+  box-sizing: border-box;
+  max-height: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--modal-border-color);
+}
+
+.properties-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 0 16px;
+}
+
 .properties-section + .properties-section {
-  margin-top: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.properties-dialog button {
+  font: inherit;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.properties-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.properties-dialog input[type="text"],
+.properties-dialog select {
+  box-sizing: border-box;
+  min-height: 40px;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+  color: var(--text-normal);
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
 }
 
 .confirm-actions {
@@ -1908,7 +1953,8 @@ a.credits-name {
 }
 
 /* The folded corner (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"): a 44px tap target
-   whose top-right triangle is drawn from borders, so it follows the theme variables. */
+   whose folded triangle is drawn from a clip-path, so it follows the theme variables.
+   Unfolded, only the crease shows: a dotted line along the triangle's top edge. */
 #dog-ear-corner {
   position: absolute;
   top: 0;
@@ -1931,12 +1977,16 @@ a.credits-name {
   right: 0;
   width: 22px;
   height: 22px;
-  background: var(--background-modifier-border);
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
+  background: var(--text-muted);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
 }
 
 #dog-ear-corner[aria-pressed="true"]::before {
   background: var(--interactive-accent);
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 
 #dog-ear-corner:disabled {

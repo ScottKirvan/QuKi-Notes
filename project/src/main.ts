@@ -997,9 +997,7 @@ async function init(): Promise<void> {
   const newQuKiBtn = document.querySelector<HTMLButtonElement>("#btn-new-quki")!;
   const helpBtn = document.querySelector<HTMLButtonElement>("#btn-help")!;
   const sendBtn = document.querySelector<HTMLButtonElement>("#btn-send")!;
-  const settingsBtn = document.querySelector<HTMLButtonElement>("#btn-settings")!;
   const moreBtn = document.querySelector<HTMLButtonElement>("#btn-more")!;
-  const deleteBtn = document.querySelector<HTMLButtonElement>("#btn-delete")!;
 
   setButtonIcon(quKiListBtn, FileStack, "QuKis");
   setButtonIcon(newQuKiBtn, Plus, "New QuKi");
@@ -1041,9 +1039,7 @@ async function init(): Promise<void> {
   const isElectronDesktop = window.electronPlatform === "linux" || window.electronPlatform === "win32";
   const isUnsupportedElectronPlatform = window.electronPlatform !== undefined && !isElectronDesktop;
   sendBtn.disabled = isUnsupportedElectronPlatform;
-  setButtonIcon(settingsBtn, Settings, "Settings");
   setButtonIcon(moreBtn, Ellipsis, "More");
-  setButtonIcon(deleteBtn, Trash2, "Delete");
 
   /**
    * BEHAVIOR_SPEC.md §4: the icon shows the current format, the label names
@@ -1087,7 +1083,6 @@ async function init(): Promise<void> {
   });
 
   function updateDeleteButtonState(): void {
-    deleteBtn.disabled = autoSave.currentId === null || isLocked(view.state);
     dogEarCorner.show({ dogEared: openDogEared, enabled: autoSave.currentId !== null });
   }
   updateDeleteButtonState();
@@ -1866,6 +1861,29 @@ async function init(): Promise<void> {
       await propertiesDialog.open(id);
     },
   });
+  menuEntries.register({
+    id: "settings",
+    order: MENU_ORDER.settings,
+    label: "Settings",
+    icon: Settings,
+    sources: ["editor"],
+    run: () => {
+      rememberEditorScroll();
+      navigator_.push("settings");
+    },
+  });
+  menuEntries.register({
+    id: "delete",
+    order: MENU_ORDER.delete,
+    label: "Delete",
+    icon: Trash2,
+    sources: ["editor"],
+    separatorBefore: true,
+    disabled: ({ id }) => id === null || isLocked(view.state),
+    run: ({ id }) => {
+      if (id !== null) void deleteQuKi(id);
+    },
+  });
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
   const trayActions = createActionRegistry<TrayAction>();
@@ -1879,7 +1897,7 @@ async function init(): Promise<void> {
     order: TRAY_ORDER.more,
     label: "More",
     icon: Ellipsis,
-    run: ({ item, opener }) => quKiMenu.open({ id: item.id }, opener),
+    run: ({ item, opener }) => quKiMenu.open({ source: "list", id: item.id }, opener),
   });
   trayActions.register({
     id: "delete",
@@ -2005,17 +2023,8 @@ async function init(): Promise<void> {
   newQuKiBtn.addEventListener("click", () => {
     void startNewQuKi();
   });
-  settingsBtn.addEventListener("click", () => {
-    rememberEditorScroll();
-    navigator_.push("settings");
-  });
   moreBtn.addEventListener("click", () => {
-    quKiMenu.open({ id: autoSave.currentId }, moreBtn);
-  });
-  deleteBtn.addEventListener("click", () => {
-    const id = autoSave.currentId;
-    if (id === null) return;
-    void deleteQuKi(id);
+    quKiMenu.open({ source: "editor", id: autoSave.currentId }, moreBtn);
   });
   sendBtn.addEventListener("click", () => {
     void sendCurrentQuKi();
