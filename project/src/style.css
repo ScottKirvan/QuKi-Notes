@@ -199,6 +199,7 @@ body {
  */
 .app-bar-btn,
 .back-btn,
+.unfold-all-btn,
 .new-btn,
 .help-btn,
 .settings-btn,
@@ -217,6 +218,7 @@ body {
 
 .app-bar-btn:hover:not(:disabled),
 .back-btn:hover:not(:disabled),
+.unfold-all-btn:hover:not(:disabled),
 .new-btn:hover:not(:disabled),
 .help-btn:hover:not(:disabled),
 .settings-btn:hover:not(:disabled),
@@ -226,6 +228,7 @@ body {
 
 .app-bar-btn:active:not(:disabled),
 .back-btn:active:not(:disabled),
+.unfold-all-btn:active:not(:disabled),
 .new-btn:active:not(:disabled),
 .help-btn:active:not(:disabled),
 .settings-btn:active:not(:disabled),
@@ -235,6 +238,7 @@ body {
 
 .app-bar-btn:focus-visible,
 .back-btn:focus-visible,
+.unfold-all-btn:focus-visible,
 .new-btn:focus-visible,
 .help-btn:focus-visible,
 .settings-btn:focus-visible,
@@ -245,6 +249,7 @@ body {
 
 .app-bar-btn:disabled,
 .back-btn:disabled,
+.unfold-all-btn:disabled,
 .new-btn:disabled,
 .help-btn:disabled,
 .settings-btn:disabled,
@@ -1861,7 +1866,7 @@ a.credits-name {
 #lock-indicator {
   position: absolute;
   top: 8px;
-  right: 8px;
+  right: 44px;
   z-index: 2;
   display: flex;
   padding: 4px;
@@ -1871,7 +1876,57 @@ a.credits-name {
   pointer-events: none;
 }
 
+/* The folded corner (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"): a 44px tap target
+   whose top-right triangle is drawn from borders, so it follows the theme variables. */
+#dog-ear-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#dog-ear-corner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  background: var(--background-modifier-border);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+#dog-ear-corner[aria-pressed="true"]::before {
+  background: var(--interactive-accent);
+}
+
+#dog-ear-corner:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+#dog-ear-corner:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.cm-scroller {
+  touch-action: pan-y pinch-zoom;
+}
+
 #lock-indicator[hidden] {
+  display: none;
+}
+
+.unfold-all-btn[hidden] {
   display: none;
 }
 
