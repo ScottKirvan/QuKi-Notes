@@ -25,3 +25,4 @@ export type {
 } from './types.js';
 export { NotFoundError, InvalidIdError } from './types.js';
 export * from './failureLog.js';
+export * from './library.js';
