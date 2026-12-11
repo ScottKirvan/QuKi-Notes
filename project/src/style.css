@@ -1953,7 +1953,8 @@ a.credits-name {
 }
 
 /* The folded corner (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"): a 44px tap target
-   whose top-right triangle is drawn from borders, so it follows the theme variables. */
+   whose folded triangle is drawn from a clip-path, so it follows the theme variables.
+   Unfolded, only the crease shows: a dotted line along the triangle's top edge. */
 #dog-ear-corner {
   position: absolute;
   top: 0;
@@ -1976,12 +1977,16 @@ a.credits-name {
   right: 0;
   width: 22px;
   height: 22px;
-  background: var(--background-modifier-border);
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
+  background: var(--text-muted);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
 }
 
 #dog-ear-corner[aria-pressed="true"]::before {
   background: var(--interactive-accent);
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 
 #dog-ear-corner:disabled {
