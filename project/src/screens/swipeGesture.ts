@@ -80,3 +80,26 @@ export function shouldCommitSwipe(draggedX: number, rowWidthPx: number, elapsedM
   const velocity = distance / Math.max(1, elapsedMs);
   return distanceRatio >= config.commitVelocityMinDistanceRatio && velocity >= config.commitVelocityPxPerMs;
 }
+
+/**
+ * The row's tray (BEHAVIOR_SPEC.md §5 "The swipe tray"): the row slides left
+ * to reveal it, by at most the tray's own width, never rightward past rest.
+ * `startOffset` is where the row sat when the drag began (0 closed, minus the
+ * tray width open).
+ */
+export function clampTrayOffset(startOffset: number, dx: number, trayWidthPx: number): number {
+  return Math.max(-trayWidthPx, Math.min(0, startOffset + dx));
+}
+
+/**
+ * Where a released drag settles. A flick in either direction decides it, as
+ * long as it covered a real distance (the same jitter guard as
+ * shouldCommitSwipe); otherwise it's whichever side of the half-way point the
+ * row was let go on.
+ */
+export function shouldSettleTrayOpen(offset: number, dx: number, trayWidthPx: number, elapsedMs: number, config: SwipeGestureConfig): boolean {
+  if (trayWidthPx <= 0) return false;
+  const velocity = Math.abs(dx) / Math.max(1, elapsedMs);
+  if (Math.abs(dx) >= config.tapThresholdPx * 2 && velocity >= config.commitVelocityPxPerMs) return dx < 0;
+  return offset <= -trayWidthPx / 2;
+}

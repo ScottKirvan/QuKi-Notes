@@ -243,9 +243,10 @@ async function main(): Promise<void> {
 
     const rowB = list.locator(".list-row", { hasText: "Chunk2 QuKi B" });
     await swipeRowLeft(page, rowB);
+    await rowB.locator(".list-row-tray-btn[data-action=delete]").click();
     const toastText2 = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
-    assert(toastText2 === "QuKi moved to Trash.", `expected exact toast copy on row swipe delete, got: "${toastText2}"`);
-    console.log("[e2e-chunk2] PASS: list row swipe-to-delete moved QuKi B to Trash with the expected toast, no confirmation");
+    assert(toastText2 === "QuKi moved to Trash.", `expected exact toast copy on row tray delete, got: "${toastText2}"`);
+    console.log("[e2e-chunk2] PASS: list row tray Delete (after a swipe) moved QuKi B to Trash with the expected toast, no confirmation");
 
     // Only QuKi B is in Trash at this point - A was already restored above.
     await list.locator(".settings-btn").click();

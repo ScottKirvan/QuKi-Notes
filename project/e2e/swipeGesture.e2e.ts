@@ -173,11 +173,11 @@ async function main(): Promise<void> {
     let rows = await list.locator(".list-row").count();
     assert(rows === 2, `expected 2 rows in the list, got ${rows}`);
 
-    // --- Short touch drag (under both the distance and velocity
-    // thresholds) snaps back and does NOT delete. ---
+    // --- Short touch drag (under half the tray's width, and slow) snaps
+    // back closed; nothing is deleted. ---
     const rowD = list.locator(".list-row", { hasText: "SwipeE2E QuKi D" });
     const rowDBoxBefore = await waitForStableBox(rowD);
-    await touchDragLeft(client, rowDBoxBefore, 0.15, 15, 40);
+    await touchDragLeft(client, rowDBoxBefore, 0.05, 15, 40);
     await page.waitForTimeout(300); // let the snap-back transition finish
     rows = await list.locator(".list-row").count();
     assert(rows === 2, `a short touch drag must NOT delete the row - expected 2 rows still, got ${rows}`);
@@ -190,16 +190,21 @@ async function main(): Promise<void> {
     console.log("[e2e-swipe] PASS (touch): short drag under threshold snapped back, row D still present");
 
     // --- fix/android-input-edge-cases: a fast, tiny flick - just past the
-    // tap threshold, released within a couple of frames - must NOT delete
-    // either. Its average velocity (distance/elapsedMs) clears the flick
+    // tap threshold, released within a couple of frames - must NOT open the
+    // tray. Its average velocity (distance/elapsedMs) clears the flick
     // threshold, but the distance itself is negligible: an accidental
     // brush of the screen, not a deliberate swipe. ---
     const rowDBoxBeforeFlick = await waitForStableBox(rowD);
-    await touchDragLeft(client, rowDBoxBeforeFlick, 0.08, 1, 0);
+    await touchDragLeft(client, rowDBoxBeforeFlick, 0.04, 1, 0);
     await page.waitForTimeout(300); // let any snap-back transition finish
     rows = await list.locator(".list-row").count();
     assert(rows === 2, `an accidental fast flick of negligible distance must NOT delete the row - expected 2 rows still, got ${rows}`);
-    console.log("[e2e-swipe] PASS (touch): fast tiny flick (high average velocity, negligible distance) did not delete row D");
+    const transformAfterFlick = await rowDContent.evaluate((el) => getComputedStyle(el).transform);
+    assert(
+      transformAfterFlick === "none" || transformAfterFlick === "matrix(1, 0, 0, 1, 0, 0)",
+      `a negligible fast flick must not open the tray, row transform: "${transformAfterFlick}"`,
+    );
+    console.log("[e2e-swipe] PASS (touch): fast tiny flick (high average velocity, negligible distance) did not open the tray");
 
     // --- Real touch tap still opens the row in the editor (must not be
     // broken by the new gesture handling). ---
@@ -211,19 +216,36 @@ async function main(): Promise<void> {
     assert(bodyAfterTap.includes("SwipeE2E QuKi D"), `expected tap to open QuKi D into the editor, got: "${bodyAfterTap}"`);
     console.log("[e2e-swipe] PASS (touch): tapping a row (not dragging) opened it in the editor");
 
-    // --- Real touch swipe past the commit threshold deletes it
-    // immediately, no confirmation (BEHAVIOR_SPEC.md §5). ---
+    // --- A real touch swipe reveals the tray (BEHAVIOR_SPEC.md §5): nothing
+    // is deleted by the swipe itself; a touch tap on Delete then moves the
+    // QuKi to Trash with no confirmation. ---
     await page.click("#btn-quki-list");
     await list.locator(".list-row").first().waitFor({ timeout: 5000 });
     const rowDAgain = list.locator(".list-row", { hasText: "SwipeE2E QuKi D" });
     const rowDBox2 = await waitForStableBox(rowDAgain);
     await touchDragLeft(client, rowDBox2, 0.7, 12, 15);
+    await page.waitForTimeout(350);
+    assert((await list.locator(".list-row").count()) === 2, "a swipe alone must only reveal the tray, not delete");
+    const trayState = await rowDAgain.evaluate((el) => ({
+      open: el.classList.contains("tray-revealing"),
+      trayLeft: el.querySelector(".list-row-tray")!.getBoundingClientRect().left,
+      contentRight: el.querySelector(".list-row-content")!.getBoundingClientRect().right,
+    }));
+    assert(trayState.open && Math.abs(trayState.contentRight - trayState.trayLeft) <= 1, `the row must slide aside to the tray's left edge, got ${JSON.stringify(trayState)}`);
+    console.log("[e2e-swipe] PASS (touch): a swipe revealed the tray without deleting");
+    const deleteBtnBox = await waitForStableBox(rowDAgain.locator(".list-row-tray-btn[data-action=delete]"));
+    await touchTap(client, deleteBtnBox);
+    // Chromium swallows the first tap that follows a CDP touch drag (no
+    // click is synthesized, though pointerdown/up arrive), so tap again if
+    // the first one did nothing. Observed with a bare page, no app code.
+    await page.waitForTimeout(300);
+    if ((await page.locator(".toast:not([hidden])").count()) === 0) await touchTap(client, deleteBtnBox);
     const toastText = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
     assert(toastText === "QuKi moved to Trash.", `expected the immediate no-confirmation toast, got: "${toastText}"`);
     await page.waitForFunction(() => document.querySelectorAll("#view-list .list-row").length === 1, { timeout: 5000 });
     rows = await list.locator(".list-row").count();
     assert(rows === 1, `expected QuKi D gone after the delete swipe, got ${rows} rows left`);
-    console.log("[e2e-swipe] PASS (touch): swipe past threshold deleted the list row immediately, no confirmation, correct toast");
+    console.log("[e2e-swipe] PASS (touch): tapping the tray's Delete deleted the list row, no confirmation, correct toast");
 
     // --- Same gesture in Trash requires confirmation before it actually
     // deletes (BEHAVIOR_SPEC.md §6). ---
@@ -275,10 +297,11 @@ async function main(): Promise<void> {
 
     const rowE = desktopList.locator(".list-row", { hasText: "SwipeE2E QuKi E" });
     await mouseSwipeLeft(desktopPage, rowE, 0.7);
+    await rowE.locator(".list-row-tray-btn[data-action=delete]").click();
     const desktopToastText = await desktopPage.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
     assert(desktopToastText === "QuKi moved to Trash.", `expected the delete toast from a mouse drag, got: "${desktopToastText}"`);
     await desktopPage.waitForFunction(() => document.querySelectorAll("#view-list .list-row").length === 0, { timeout: 5000 });
-    console.log("[e2e-swipe] PASS (mouse): mouse drag past threshold on a desktop context deleted the row via the same code path");
+    console.log("[e2e-swipe] PASS (mouse): mouse drag revealed the tray and its Delete deleted the row");
 
     // --- Plain mouse click on a row still opens it (tap-to-open unbroken
     // by the swipe handling) - verified with a fresh QuKi. Still on the

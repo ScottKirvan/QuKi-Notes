@@ -73,8 +73,8 @@ async function seedTrashedQuKi(page: Page, marker: string): Promise<void> {
   await row.first().waitFor({ timeout: 5000 });
   await page.waitForTimeout(300); // let the row settle before computing its box, matching iconButtons.e2e.ts's own swipe scenario
 
-  // BEHAVIOR_SPEC.md §5: swiping a list row deletes it (to Trash) with no
-  // confirmation - the same gesture iconButtons.e2e.ts already relies on.
+  // BEHAVIOR_SPEC.md §5: swiping a list row reveals its tray, whose Delete
+  // moves it to Trash with no confirmation.
   const box = await row.first().boundingBox();
   assert(box !== null, `row for "${marker}" has no box`);
   const y = box.y + box.height / 2;
@@ -83,6 +83,7 @@ async function seedTrashedQuKi(page: Page, marker: string): Promise<void> {
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(startX - (box.width * 0.8 * i) / 12, y, { steps: 1 });
   await page.mouse.up();
+  await row.first().locator(".list-row-tray-btn[data-action=delete]").click();
   await page.waitForSelector(".toast:not([hidden])");
   await page.waitForTimeout(300);
 
