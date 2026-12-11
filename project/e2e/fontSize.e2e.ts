@@ -6,11 +6,14 @@ import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const TAG = "[e2e-fontSize]";
 
-const DOC = `# Big heading\n\nplain words\n\n- ${WRAP}\n\t- nested ${WRAP}\n\n> quoted\n\nend`;
+const DOC = `# Big heading\n\n## Second\n\n### Third\n\n\`\`\`\ncode block\n\`\`\`\n\nplain words\n\n- ${WRAP}\n\t- nested ${WRAP}\n\n> quoted\n\nend`;
 
 interface Sizes {
   editor: number;
   heading: number;
+  heading2: number;
+  heading3: number;
+  code: number;
   caretClearance: number;
   lineHeight: number;
   listPadding: number;
@@ -33,6 +36,9 @@ async function sizes(page: Page): Promise<Sizes> {
     return {
       editor: px(getComputedStyle(editor).fontSize),
       heading: px(getComputedStyle(document.querySelector(".cm-quki-heading-1")!).fontSize),
+      heading2: px(getComputedStyle(document.querySelector(".cm-quki-heading-2")!).fontSize),
+      heading3: px(getComputedStyle(document.querySelector(".cm-quki-heading-3")!).fontSize),
+      code: px(getComputedStyle(lineWith("code block")).fontSize),
       caretClearance: px(scroller.style.getPropertyValue("--quki-caret-clearance")),
       lineHeight: px(getComputedStyle(content).lineHeight),
       listPadding: px(getComputedStyle(lineWith("lorem")).paddingLeft),
@@ -46,6 +52,9 @@ async function sizes(page: Page): Promise<Sizes> {
 function assertScaledTo(s: Sizes, size: number, label: string): void {
   assert(s.editor === size, `${label}: editor text should be ${size}px, got ${s.editor}`);
   assert(near(s.heading, size * 1.6), `${label}: a level-1 heading should be 1.6x the text, got ${s.heading}`);
+  assert(near(s.heading2, size * 1.35), `${label}: a level-2 heading should be 1.35x the text, got ${s.heading2}`);
+  assert(near(s.heading3, size * 1.15), `${label}: a level-3 heading should be 1.15x the text, got ${s.heading3}`);
+  assert(s.code > 0 && s.code <= size, `${label}: code block text should not exceed the text size, got ${s.code}`);
   assert(near(s.lineHeight, size * 1.4), `${label}: line height should be 1.4x the text, got ${s.lineHeight}`);
   assert(near(s.caretClearance, 2 * s.lineHeight, 1), `${label}: caret clearance should be two lines (${2 * s.lineHeight}), got ${s.caretClearance}`);
   assert(near(s.listPadding, 6 + 1.5 * size), `${label}: a top-level item's content should start 6px + 1.5em in, got ${s.listPadding}`);
@@ -89,7 +98,7 @@ async function main(): Promise<void> {
     const selected = await page.inputValue("#view-settings .font-size-select");
     assert(selected === "normal", `Settings should show Normal by default, got ${selected}`);
     const labels = await page.$$eval("#view-settings .font-size-select option", (options) => options.map((o) => o.textContent));
-    assert(JSON.stringify(labels) === JSON.stringify(["Small", "Normal", "Large", "Extra large"]), `steps: ${JSON.stringify(labels)}`);
+    assert(JSON.stringify(labels) === JSON.stringify(["Teeny", "Small", "Normal", "Large", "Extra large", "Huge"]), `steps: ${JSON.stringify(labels)}`);
     await page.click("#view-settings .back-btn");
     await page.waitForTimeout(400);
 
@@ -116,6 +125,41 @@ async function main(): Promise<void> {
     assertScaledTo(await sizes(page), 14, "small");
     await assertCollapsedItemWrapsUnderItsText(page, "small");
     console.log(`${TAG} PASS: Small applies and the layout scales down with it`);
+
+    await chooseSize(page, "teeny");
+    await setDocAndSelection(page, DOC, DOC.length);
+    assertScaledTo(await sizes(page), 12, "teeny");
+    await assertCollapsedItemWrapsUnderItsText(page, "teeny");
+    await focusEditor(page);
+    await setDocAndSelection(page, DOC, revealAt);
+    await assertHangs(page, "teeny, revealed item", "lorem", "auto");
+    console.log(`${TAG} PASS: Teeny is 12px and the layout, headings and wrapped lines scale with it`);
+
+    await chooseSize(page, "huge");
+    await setDocAndSelection(page, DOC, DOC.length);
+    assertScaledTo(await sizes(page), 26, "huge");
+    await assertCollapsedItemWrapsUnderItsText(page, "huge");
+    await focusEditor(page);
+    await setDocAndSelection(page, DOC, revealAt);
+    await assertHangs(page, "huge, revealed item", "lorem", "auto");
+    console.log(`${TAG} PASS: Huge is 26px and the layout, headings and wrapped lines scale with it`);
+
+    const longDoc = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n");
+    await focusEditor(page);
+    await setDocAndSelection(page, longDoc, longDoc.length);
+    await page.evaluate(() => {
+      const view = (window as unknown as { qukiView: { state: { selection: { main: { head: number } } }; dispatch(spec: unknown): void } }).qukiView;
+      view.dispatch({ scrollIntoView: true });
+    });
+    await page.waitForTimeout(400);
+    const gap = await page.evaluate(() => {
+      const view = (window as unknown as { qukiView: { state: { selection: { main: { head: number } } }; coordsAtPos(p: number): { bottom: number } | null; defaultLineHeight: number } }).qukiView;
+      const caret = view.coordsAtPos(view.state.selection.main.head)!;
+      const toolbar = document.querySelector(".formatting-toolbar")!.getBoundingClientRect();
+      return { gap: toolbar.top - caret.bottom, line: view.defaultLineHeight };
+    });
+    assert(gap.gap >= 2 * gap.line - 1, `huge: caret should sit two lines (${2 * gap.line}px) above the toolbar, got ${gap.gap}px`);
+    console.log(`${TAG} PASS: the caret stays two lines clear of the toolbar at Huge`);
 
     assert(pageErrors.length === 0, `page errors: ${pageErrors.join("; ")}`);
     await context.close();
