@@ -114,7 +114,9 @@
 
 30. **Each book has its own label, name, colour and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) the name is optional, and the colour defaults to the next in a rainbow order. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
 
-**Still open:** what moving or copying a QuKi between books does to its marks. Export everything covers the QuKi folder with every book in it, as one bundle.
+31. **Moving a QuKi to another book moves its file and its sidecar together, and keeps its marks except `order`, `sortAt` and `sortAtFor`, which only mean something in one book's list. Copying makes a new QuKi with a new generated name (rule 4), the same text and no marks.** Both copy the images the QuKi links into the target book's `media/` (rule 10); a move then cleans up the old book's images as rule 13 does after a delete. Neither writes into the `.md` file (rule 8). A name already taken in the target gets a new name, as in rule 22. [Proposed — unconfirmed]
+
+Export everything covers the QuKi folder with every book in it, as one bundle.
 
 ---
 
