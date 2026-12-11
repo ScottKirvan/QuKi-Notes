@@ -234,7 +234,7 @@ A **lock** (`lockedAt`, rule 26) makes a QuKi really read-only through the app: 
 
 A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). [Proposed — unconfirmed] It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
-[Proposed — unconfirmed] The self-destruct time is set in the tray's More options (§5). Open: whether it is a duration or a date, and whether the editor has its own control.
+The self-destruct time is set as a **duration**, from the tray's More options (§5): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) [Proposed — unconfirmed] The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one. Open: whether the editor has its own control for it.
 
 ### Send
 
