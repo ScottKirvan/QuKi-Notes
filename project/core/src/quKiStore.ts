@@ -431,9 +431,9 @@ export class QuKiStore {
   /**
    * The self-destruct sweep (STORAGE_CONTRACT.md rule 27): every active QuKi
    * whose `expiresAt` is at or before `now` goes to Trash like any delete.
-   * A locked QuKi is left alone (rule 26: a lock stops a delete) and goes on
-   * the next sweep after it is unlocked; `skipIds` lets a caller that has the
-   * QuKi open deal with that one itself. `nextExpiresAt` is the earliest
+   * A lock does not stop it: a self-destruct time beats the lock (the lock
+   * stops the user's delete, not the timer). `skipIds` lets a caller that has
+   * the QuKi open deal with that one itself. `nextExpiresAt` is the earliest
    * time still pending, so a caller can schedule its next sweep.
    */
   async trashExpired(
@@ -445,7 +445,7 @@ export class QuKiStore {
     for (const item of await this.list()) {
       if (item.marks.expiresAt === undefined) continue;
       const at = Date.parse(item.marks.expiresAt);
-      const due = at <= nowMs && item.marks.lockedAt === undefined && !options.skipIds?.has(item.id);
+      const due = at <= nowMs && !options.skipIds?.has(item.id);
       if (due) {
         try {
           await this.moveToTrash(item.id);
