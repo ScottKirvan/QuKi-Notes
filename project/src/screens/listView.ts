@@ -25,6 +25,8 @@ export interface ListViewCallbacks {
   onBack: () => void;
   /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
   onUnfoldAll: () => Promise<void>;
+  /** Runs each time the list opens, before it reads the folder (the self-destruct check, STORAGE_CONTRACT.md rule 27). */
+  beforeOpen?: () => Promise<void>;
   /** A drag could not be saved. */
   onReorderError: (error: unknown) => void;
 }
@@ -33,6 +35,8 @@ export interface ListView {
   element: HTMLElement;
   /** BEHAVIOR_SPEC.md §5: "The list refreshes from the folder each time it opens." */
   open: () => Promise<void>;
+  /** Re-reads the folder for the rows on screen, keeping the search text. */
+  reload: () => Promise<void>;
 }
 
 function showHighlighted(target: HTMLElement, text: string, highlights: readonly SnippetRange[]): void {
@@ -258,7 +262,9 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     open: async (): Promise<void> => {
       searchInput.value = "";
       currentQuery = "";
+      await callbacks.beforeOpen?.();
       await refresh();
     },
+    reload: refresh,
   };
 }
