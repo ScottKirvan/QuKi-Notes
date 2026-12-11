@@ -63,6 +63,88 @@ export function describeMarks(label: string, makeBackend: () => Promise<StorageB
       expect((await store.read(id)).marks).toEqual({ pinnedAt: T1, order: 9 });
     });
 
+    describe('trashExpired (the self-destruct sweep)', () => {
+      const NOW = new Date('2026-06-01T12:00:00.000Z');
+      const PAST = '2026-06-01T11:59:59.000Z';
+      const FUTURE = '2026-06-01T12:00:01.000Z';
+
+      it('moves an expired QuKi to Trash, keeping its other marks and its text, and leaves the rest', async () => {
+        const gone = await create('goes');
+        const later = await create('stays');
+        const plain = await create('plain');
+        await store.setMarks(gone, { expiresAt: PAST, pinnedAt: T1 });
+        await store.setMarks(later, { expiresAt: FUTURE });
+
+        const result = await store.trashExpired({ now: NOW });
+
+        expect(result.trashedIds).toEqual([gone]);
+        expect(result.nextExpiresAt).toBe(FUTURE);
+        expect((await store.list()).map((q) => q.id).sort()).toEqual([later, plain].sort());
+        const trashed = await store.listTrash();
+        expect(trashed).toHaveLength(1);
+        expect(trashed[0]!.originalId).toBe(gone);
+        expect(trashed[0]!.marks).toEqual({ expiresAt: PAST, pinnedAt: T1 });
+        expect((await store.readTrash(trashed[0]!.id)).body).toBe('goes');
+      });
+
+      it('treats a time exactly equal to now as passed', async () => {
+        const id = await create();
+        await store.setMarks(id, { expiresAt: NOW.toISOString() });
+        expect((await store.trashExpired({ now: NOW })).trashedIds).toEqual([id]);
+      });
+
+      it('leaves a locked QuKi alone and trashes it on the first sweep after it is unlocked', async () => {
+        const id = await create();
+        await store.setMarks(id, { expiresAt: PAST, lockedAt: T1 });
+        const first = await store.trashExpired({ now: NOW });
+        expect(first.trashedIds).toEqual([]);
+        expect(first.nextExpiresAt).toBe(PAST);
+        expect((await store.list()).map((q) => q.id)).toEqual([id]);
+
+        await store.setMarks(id, { lockedAt: null });
+        expect((await store.trashExpired({ now: NOW })).trashedIds).toEqual([id]);
+      });
+
+      it('skips the ids it is told to skip', async () => {
+        const id = await create();
+        await store.setMarks(id, { expiresAt: PAST });
+        const result = await store.trashExpired({ now: NOW, skipIds: new Set([id]) });
+        expect(result.trashedIds).toEqual([]);
+        expect((await store.list()).map((q) => q.id)).toEqual([id]);
+      });
+
+      it('ignores a QuKi already in Trash and a QuKi with no or a bad expiresAt', async () => {
+        const inTrash = await create('t');
+        await store.setMarks(inTrash, { expiresAt: PAST });
+        await store.moveToTrash(inTrash);
+        const none = await create('n');
+        const bad = await create('b');
+        await writeMeta(bad, { createdAt: T1, expiresAt: 'soon' });
+
+        const result = await store.trashExpired({ now: NOW });
+
+        expect(result).toEqual({ trashedIds: [], nextExpiresAt: null });
+        expect((await store.list()).map((q) => q.id).sort()).toEqual([none, bad].sort());
+        expect(await store.listTrash()).toHaveLength(1);
+      });
+
+      it('never touches the .md file of a QuKi it leaves', async () => {
+        const id = await create('keep exactly');
+        await store.setMarks(id, { expiresAt: FUTURE });
+        await store.trashExpired({ now: NOW });
+        expect(await backend.readText(`${id}.md`)).toBe('keep exactly');
+      });
+
+      it('restoring a self-destructed QuKi clears expiresAt and keeps the other marks', async () => {
+        const id = await create();
+        await store.setMarks(id, { expiresAt: PAST, pinnedAt: T1 });
+        await store.trashExpired({ now: NOW });
+        const [trashed] = await store.listTrash();
+        const restored = await store.restore(trashed!.id);
+        expect((await store.read(restored.id)).marks).toEqual({ pinnedAt: T1 });
+      });
+    });
+
     it('rejects values a mark cannot hold, and unknown marks, without writing', async () => {
       const id = await create();
       await expect(store.setMarks(id, { caret: -1 })).rejects.toThrow(TypeError);

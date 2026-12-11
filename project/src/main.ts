@@ -73,6 +73,9 @@ import { createListView } from "./screens/listView";
 import { createDetailsSection, createPropertiesDialog, type PropertiesSection } from "./screens/propertiesDialog";
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
+import { createSelfDestructSection } from "./screens/selfDestructActions";
+import { createExpiryCountdown, type ExpiryCountdown } from "./screens/expiryCountdown";
+import { expiresAtMs } from "./selfDestruct";
 import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
@@ -580,6 +583,14 @@ async function init(): Promise<void> {
     recordFailure("trash-purge", error);
   });
 
+  // STORAGE_CONTRACT.md rule 27: a QuKi whose self-destruct time passed while
+  // the app was closed goes to Trash at launch. Nothing runs while the app is
+  // closed (there is no background service), so this is the first check.
+  await store.trashExpired().catch((error: unknown) => {
+    console.error("QuKi self-destruct sweep (startup) failed unexpectedly:", error);
+    recordFailure("self-destruct-sweep-startup", error);
+  });
+
   // STORAGE_CONTRACT.md rule 13: an image pasted into a new QuKi that is
   // cleared before its first save (createNew never writes an empty body) has no .md file that
   // ever references it, so it can never become a candidate for the
@@ -625,6 +636,7 @@ async function init(): Promise<void> {
   // synchronous setup below has finished running.
   let toolbarController: FormattingToolbarHandle | undefined;
   let wordCount: WordCountReadout | undefined;
+  let expiryCountdown: ExpiryCountdown | undefined;
   let welcome: Welcome | undefined;
   // Same forward-declared pattern, for the scroll-margin fix on the update
   // listener below.
@@ -717,7 +729,10 @@ async function init(): Promise<void> {
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
         if (update.docChanged) wordCount?.refresh();
-        if (update.geometryChanged) wordCount?.reposition();
+        if (update.geometryChanged) {
+          wordCount?.reposition();
+          expiryCountdown?.reposition();
+        }
         // The first selection change after reading mode just switched to
         // edit mode (pendingToolbarScrollCheck, set below) may be the very
         // tap that caused the switch: the toolbar was hidden - scroll
@@ -808,7 +823,12 @@ async function init(): Promise<void> {
   lockIndicator.hidden = true;
   lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
   host.append(lockIndicator);
+  expiryCountdown = createExpiryCountdown(host, () => toolbarController?.scrollMarginBottom() ?? 0);
   let openDogEared = false;
+  let openExpiresAt: number | null = null;
+  let sweeping: Promise<number> | null = null;
+  let sweepTimer: number | undefined;
+  let scheduledSweepAt: number | null = null;
   const dogEarCorner = createDogEarCorner(host, () => void toggleDogEarOfOpenQuKi());
   wordCount = createWordCountReadout(
     host,
@@ -905,6 +925,7 @@ async function init(): Promise<void> {
     view.dispatch({ effects: setEditMode.of(isEditMode) });
     toolbarController?.setVisible(isEditMode);
     wordCount?.reposition();
+    expiryCountdown?.reposition();
     // See pendingToolbarScrollCheck's declaration and the update listener
     // above. Cleared on leaving edit mode too, so a flag left pending by a
     // focus with no following selection change (rare, but possible) can't
@@ -939,6 +960,7 @@ async function init(): Promise<void> {
   welcome.showForBlankQuKi();
   toolbarController.setVisible(editModeTracker.isEditMode());
   wordCount.reposition();
+  expiryCountdown?.reposition();
 
   // --- Navigation: list / settings / trash, and the app bar actions that open them ---
 
@@ -1156,7 +1178,73 @@ async function init(): Promise<void> {
       if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) void Keyboard.hide();
     }
     updateDeleteButtonState();
+    applyExpiry(marks);
   }
+
+  /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
+  function applyExpiry(marks: QuKiMarks): void {
+    openExpiresAt = expiresAtMs(marks);
+    expiryCountdown?.set(openExpiresAt, lockStateOf(marks).locked);
+  }
+
+  /**
+   * One pass of the self-destruct check (BEHAVIOR_SPEC.md section 4): the open
+   * QuKi first, through deleteQuKi so it is flushed and the editor is reset
+   * before it moves to Trash, then every other expired QuKi. Returns how many
+   * went to Trash.
+   */
+  async function sweepExpired(): Promise<number> {
+    let trashed = 0;
+    const openId = autoSave.currentId;
+    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now() && !isLocked(view.state)) {
+      await deleteQuKi(openId);
+      if (autoSave.currentId !== openId) trashed += 1;
+    }
+    const skipIds = new Set<string>(autoSave.currentId === null ? [] : [autoSave.currentId]);
+    try {
+      const result = await store.trashExpired({ skipIds });
+      trashed += result.trashedIds.length;
+      scheduledSweepAt = null;
+      requestSweepBy(result.nextExpiresAt === null ? null : Date.parse(result.nextExpiresAt));
+    } catch (error) {
+      console.error("QuKi self-destruct sweep failed unexpectedly:", error);
+      recordFailure("self-destruct-sweep", error);
+    }
+    if (trashed > 0) void refreshQuKisButton();
+    return trashed;
+  }
+
+  /** Never two passes at once; a caller that arrives meanwhile waits for the running one. */
+  function runExpirySweep(): Promise<number> {
+    sweeping ??= sweepExpired().finally(() => {
+      sweeping = null;
+    });
+    return sweeping;
+  }
+
+  async function sweepAndRefreshList(): Promise<void> {
+    if ((await runExpirySweep()) > 0 && navigator_.current === "list") await listView.reload();
+  }
+
+  const MAX_SWEEP_WAIT_MS = 60_000;
+  /** Wakes the sweep when the earliest known self-destruct time passes; a later time than one already scheduled changes nothing. */
+  function requestSweepBy(atMs: number | null): void {
+    if (atMs === null || Number.isNaN(atMs)) return;
+    if (scheduledSweepAt !== null && scheduledSweepAt <= atMs) return;
+    window.clearTimeout(sweepTimer);
+    scheduledSweepAt = atMs;
+    const wait = Math.min(Math.max(0, atMs - Date.now()) + 100, MAX_SWEEP_WAIT_MS);
+    sweepTimer = window.setTimeout(() => {
+      scheduledSweepAt = null;
+      void sweepAndRefreshList();
+    }, wait);
+  }
+
+  window.setInterval(() => {
+    const now = Date.now();
+    expiryCountdown?.tick(now);
+    if (openExpiresAt !== null && openExpiresAt <= now && !isLocked(view.state)) void sweepAndRefreshList();
+  }, 1000);
 
   /**
    * Flushes auto-save and reports whether it's safe for the caller to go on
@@ -1446,6 +1534,7 @@ async function init(): Promise<void> {
   }
 
   function onAppReturned(): void {
+    void sweepAndRefreshList();
     const minutes = locationChangeInProgress ? null : appSettings.getNewQuKiAfterAway();
     if (awayTracker.shown(minutes)) void startNewQuKiAfterAway();
   }
@@ -1595,11 +1684,24 @@ async function init(): Promise<void> {
     setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
     onChanged: (id: string, marks: QuKiMarks): void => {
       if (id === autoSave.currentId) applyLock(marks);
+      if (marks.lockedAt === undefined) void sweepAndRefreshList();
     },
     onError: (error: unknown): void => {
       console.error("Lock could not be changed:", error);
       recordFailure("lock-set-marks", error);
       showToast("Could not change the lock.", 2000);
+    },
+  };
+  const selfDestructDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onChanged: (id: string, marks: QuKiMarks): void => {
+      if (id === autoSave.currentId) applyExpiry(marks);
+      requestSweepBy(expiresAtMs(marks));
+    },
+    onError: (error: unknown): void => {
+      console.error("Self-destruct could not be changed:", error);
+      recordFailure("self-destruct-set-marks", error);
+      showToast("Could not change the self-destruct.", 2000);
     },
   };
   const pinDeps = {
@@ -1614,6 +1716,7 @@ async function init(): Promise<void> {
   propertiesSections.register(createDogEarSection(dogEarDeps));
   propertiesSections.register(createPinSection(pinDeps));
   propertiesSections.register(createLockSection(lockDeps));
+  propertiesSections.register(createSelfDestructSection(selfDestructDeps));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
     read: (id) => store.read(id),
@@ -1675,6 +1778,9 @@ async function init(): Promise<void> {
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
     trayActions,
+    beforeOpen: async () => {
+      await runExpirySweep();
+    },
     onBack: popView,
   });
 

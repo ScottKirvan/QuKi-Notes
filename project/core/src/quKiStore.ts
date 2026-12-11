@@ -390,6 +390,38 @@ export class QuKiStore {
     });
   }
 
+  /**
+   * The self-destruct sweep (STORAGE_CONTRACT.md rule 27): every active QuKi
+   * whose `expiresAt` is at or before `now` goes to Trash like any delete.
+   * A locked QuKi is left alone (rule 26: a lock stops a delete) and goes on
+   * the next sweep after it is unlocked; `skipIds` lets a caller that has the
+   * QuKi open deal with that one itself. `nextExpiresAt` is the earliest
+   * time still pending, so a caller can schedule its next sweep.
+   */
+  async trashExpired(
+    options: { now?: Date; skipIds?: ReadonlySet<string> } = {},
+  ): Promise<{ trashedIds: string[]; nextExpiresAt: string | null }> {
+    const nowMs = (options.now ?? new Date()).getTime();
+    const trashedIds: string[] = [];
+    let next: number | null = null;
+    for (const item of await this.list()) {
+      if (item.marks.expiresAt === undefined) continue;
+      const at = Date.parse(item.marks.expiresAt);
+      const due = at <= nowMs && item.marks.lockedAt === undefined && !options.skipIds?.has(item.id);
+      if (due) {
+        try {
+          await this.moveToTrash(item.id);
+          trashedIds.push(item.id);
+          continue;
+        } catch (err) {
+          console.error(`QuKiStore.trashExpired: could not trash "${item.id}" - ${describeError(err)}`);
+        }
+      }
+      if (next === null || at < next) next = at;
+    }
+    return { trashedIds, nextExpiresAt: next === null ? null : new Date(next).toISOString() };
+  }
+
   async restore(id: string): Promise<RestoreResult> {
     assertValidId(id);
     return this.runExclusive(id, async () => {

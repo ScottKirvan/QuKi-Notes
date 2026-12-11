@@ -1990,3 +1990,52 @@ a.credits-name {
 .properties-lock-checks:has(input:disabled) {
   color: var(--text-muted);
 }
+
+.properties-self-destruct {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.properties-self-destruct-status,
+.properties-self-destruct-problem {
+  margin: 0;
+}
+
+.properties-self-destruct-problem {
+  color: var(--text-error);
+}
+
+.properties-self-destruct-choices,
+.properties-self-destruct-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.properties-self-destruct-amount {
+  width: 5em;
+}
+
+#expiry-countdown {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  z-index: 5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--background-primary-alt);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#expiry-countdown[hidden] {
+  display: none;
+}
