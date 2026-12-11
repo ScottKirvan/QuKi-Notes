@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide";
 
+import type { ListOrder } from "quki-core";
 import { AWAY_CHOICES, parseAwayMinutes, serializeAwayMinutes, type AwayMinutes } from "../awayTimeout";
 import { FONT_SIZES, type FontSize } from "../fontSize";
 import { setIconButton } from "./icons";
@@ -59,6 +60,8 @@ export interface SettingsViewCallbacks {
   showWordCount: { get: () => boolean; set: (value: boolean) => void };
   /** How long the app must be out of sight before coming back starts a new QuKi. */
   newQuKiAfterAway: { get: () => AwayMinutes; set: (value: AwayMinutes) => void };
+  /** The QuKi list's order, kept in the folder's `.quki/` configuration rather than on this device. */
+  listOrder: { get: () => Promise<ListOrder>; set: (value: ListOrder) => Promise<void> };
   /**
    * Settings -> Export (STORAGE_CONTRACT.md "The core API": "a single call
    * that produces the complete library... the backup story, and... also the
@@ -176,6 +179,13 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
             ${AWAY_CHOICES.map((c) => `<option value="${serializeAwayMinutes(c.minutes)}">${c.label}</option>`).join("")}
           </select>
         </label>
+        <label class="settings-row">
+          <span>List order</span>
+          <select class="settings-select list-order-select">
+            <option value="newest">Newest first</option>
+            <option value="manual">Manual</option>
+          </select>
+        </label>
       </section>
       <section class="settings-section">
         <h2>Diagnostics</h2>
@@ -240,6 +250,31 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
   awaySelect.addEventListener("change", () => {
     callbacks.newQuKiAfterAway.set(parseAwayMinutes(awaySelect.value));
   });
+
+  const listOrderSelect = container.querySelector<HTMLSelectElement>(".list-order-select")!;
+  const loadListOrder = (): void => {
+    void callbacks.listOrder.get().then(
+      (order) => {
+        listOrderSelect.value = order;
+      },
+      () => {
+        listOrderSelect.value = "newest";
+      },
+    );
+  };
+  listOrderSelect.addEventListener("change", () => {
+    const chosen: ListOrder = listOrderSelect.value === "manual" ? "manual" : "newest";
+    void callbacks.listOrder.set(chosen).catch((error: unknown) => {
+      console.error("QuKi list order could not be saved:", error);
+      recordFailure("list-order-save", error);
+      callbacks.showToast("Could not change the list order.", 3000);
+      loadListOrder();
+    });
+  });
+  loadListOrder();
+  new MutationObserver(() => {
+    if (!container.hidden) loadListOrder();
+  }).observe(container, { attributes: true, attributeFilter: ["hidden"] });
 
   if (callbacks.storage) {
     const storage = callbacks.storage;

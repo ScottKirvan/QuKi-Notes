@@ -219,7 +219,7 @@ async function assertTrayButtons(row: Locator, name: string): Promise<void> {
       };
     }),
   );
-  assert(buttons.map((b) => b.label).join("|") === "Dog-ear|Lock|More|Delete", `${name}: tray buttons must be Dog-ear, Lock, More then Delete, got ${buttons.map((b) => b.label).join("|")}`);
+  assert(buttons.map((b) => b.label).join("|") === "Dog-ear|Pin|Lock|More|Delete", `${name}: tray buttons must be Dog-ear, Pin, Lock, More then Delete, got ${buttons.map((b) => b.label).join("|")}`);
   for (const b of buttons) {
     assert(b.svgCount === 1 && b.text === "", `${name} ${b.label}: must hold one <svg> and no text`);
     assert(b.svgAriaHidden === "true", `${name} ${b.label}: icon must be aria-hidden`);

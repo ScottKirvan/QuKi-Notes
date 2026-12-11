@@ -1,11 +1,13 @@
 import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
-import { findMatches, type QuKiStore, type SearchMatch, type SnippetRange } from "quki-core";
+import { findMatches, type ListOrder, type QuKiStore, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
+import { orderItems, planMove } from "../listOrder";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import type { ActionRegistry } from "./actionRegistry";
 import { setIconButton } from "./icons";
+import { attachRowDrag } from "./rowDrag";
 import { createRowMarks } from "./rowMarks";
 import { attachSwipeTray } from "./swipeTray";
 import type { TrayAction } from "./trayActions";
@@ -23,6 +25,8 @@ export interface ListViewCallbacks {
   onBack: () => void;
   /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
   onUnfoldAll: () => Promise<void>;
+  /** A drag could not be saved. */
+  onReorderError: (error: unknown) => void;
 }
 
 export interface ListView {
@@ -95,24 +99,44 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     }
   }
 
-  const guardedFetch = guardLatest(async (query: string): Promise<ListEntry[]> => {
+  let listOrder: ListOrder = "newest";
+  /** The QuKis as the list shows them with no search; what a drag is planned against. */
+  let shown: QuKiSummary[] = [];
+
+  const guardedFetch = guardLatest(async (query: string): Promise<{ entries: ListEntry[]; mode: ListOrder }> => {
+    const mode = await store.getListOrder();
     const matches: SearchMatch[] =
       query === ""
         ? (await store.list()).map((item) => ({ item, snippet: null }))
         : await store.searchWithSnippets(query);
-    return Promise.all(
+    const place = new Map(orderItems(matches.map((match) => match.item), mode).map((item, index) => [item.id, index]));
+    matches.sort((a, b) => place.get(a.item.id)! - place.get(b.item.id)!);
+    const entries = await Promise.all(
       matches.map(async (match) => ({
         ...match,
         preview: match.snippet?.onFirstLine ? null : await readPreview(match.item.id),
       })),
     );
+    return { entries, mode };
   });
+
+  async function reorder(id: string, toIndex: number): Promise<void> {
+    try {
+      const plan = planMove(shown, id, toIndex, listOrder, Date.now());
+      if (plan.size > 0) await store.setMarksMany(plan);
+    } catch (error) {
+      callbacks.onReorderError(error);
+    }
+    await refresh();
+  }
 
   async function refresh(): Promise<void> {
     const query = currentQuery;
     const results = await guardedFetch(query);
     if (results === undefined) return; // a newer search superseded this one
-    renderRows(results, query);
+    listOrder = results.mode;
+    if (query === "") shown = results.entries.map((entry) => entry.item);
+    renderRows(results.entries, query);
   }
 
   function renderRows(entries: ListEntry[], query: string): void {
@@ -182,7 +206,14 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       }
     });
 
-    const swipeTray = attachSwipeTray(row, content, tray, { onTap: open });
+    let rowDrag: { consumed: () => boolean } | null = null;
+    const swipeTray = attachSwipeTray(row, content, tray, { onTap: open, isDragging: () => rowDrag?.consumed() === true });
+    rowDrag = attachRowDrag(row, content, {
+      container: listBody,
+      enabled: () => currentQuery === "" && !swipeTray.isOpen(),
+      bounds: () => groupBounds(item),
+      onDrop: (toIndex) => reorder(item.id, toIndex),
+    });
 
     for (const action of callbacks.trayActions.list()) {
       const button = document.createElement("button");
@@ -201,6 +232,12 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     }
 
     return row;
+  }
+
+  /** The places a QuKi may be dropped on: among the pinned if it is pinned, otherwise among the rest. */
+  function groupBounds(item: QuKiSummary): { min: number; max: number } {
+    const pinned = shown.filter((other) => other.marks.pinnedAt !== undefined).length;
+    return item.marks.pinnedAt !== undefined ? { min: 0, max: pinned - 1 } : { min: pinned, max: shown.length - 1 };
   }
 
   searchInput.addEventListener("input", () => {

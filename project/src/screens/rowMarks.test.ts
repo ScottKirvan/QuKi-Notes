@@ -16,6 +16,13 @@ describe("rowMarkIds", () => {
     expect(rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z", dogEaredAt: "2026-12-10T00:00:00.000Z" })).toEqual(["dog-ear", "lock"]);
   });
 
+  it("shows the pin icon for a pinned QuKi, between the dog-ear and the lock", () => {
+    expect(rowMarkIds({ pinnedAt: "2026-12-10T00:00:00.000Z" })).toEqual(["pin"]);
+    expect(
+      rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z", pinnedAt: "2026-12-10T00:00:00.000Z", dogEaredAt: "2026-12-10T00:00:00.000Z" }),
+    ).toEqual(["dog-ear", "pin", "lock"]);
+  });
+
   it("ignores marks that have no icon yet", () => {
     expect(rowMarkIds({ caret: 4, lockAllowsChecks: true })).toEqual([]);
   });
