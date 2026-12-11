@@ -10,7 +10,7 @@
 
 ## The law
 
-**The folder is the index.** The set of `.md` files in the QuKi folder, and in each book folder inside it (rule 28), is the complete set of QuKis. Nothing else decides what exists, apart from the book marker (rule 28). [Proposed — unconfirmed]
+**The folder is the index.** The set of `.md` files in the QuKi folder, and in each book folder inside it (rule 28), is the complete set of QuKis. Nothing else decides what exists, apart from the book marker (rule 28).
 
 ---
 
@@ -40,7 +40,7 @@
 
 8. **QuKi Notes never writes into a `.md` file it did not create**, except to save the user's own edits. No frontmatter injection, no id stamping, no reformatting on read. A file placed in the folder and never edited stays byte-identical.
 
-9. **The folder is flat.** Subfolders are not scanned for QuKis. `.meta/`, `.trash/`, `media/` and `.quki/` are structural and are never treated as content. When grouping arrives it arrives as an explicit design change with its own spec — this rule is a current scope limit, not a permanent position. The one exception is a book (rule 28): a marked subfolder of the QuKi folder, scanned flat. Nothing is ever scanned deeper than that one level. [Proposed — unconfirmed]
+9. **The folder is flat.** Subfolders are not scanned for QuKis. `.meta/`, `.trash/`, `media/` and `.quki/` are structural and are never treated as content. When grouping arrives it arrives as an explicit design change with its own spec — this rule is a current scope limit, not a permanent position. The one exception is a book (rule 28): a marked subfolder of the QuKi folder, scanned flat. Nothing is ever scanned deeper than that one level.
 
 ---
 
@@ -98,7 +98,7 @@
 
 24. **The fields:** `dogEaredAt` and `pinnedAt` (ISO times; presence is the mark, and the order of the dog-ear times is the flip order), `order` (a number, used only in Manual order, rule 30), `sortAt` and `sortAtFor` (ISO times, see below), `lockedAt`, `lockAllowsChecks` (true when a locked QuKi still allows checkbox taps), `expiresAt` (an ISO time) and `caret` (a character offset, clamped to the text's length when used). Absent means the default: not dog-eared, not pinned, no order or sort time, unlocked, never expires, caret at the start. A writer keeps fields it doesn't recognise, so an older version doesn't erase a newer one's marks.
 
-    [Proposed — unconfirmed] **`sortAt`** is where a QuKi the user dragged to a new place sorts in the QuKi list: the list uses it in place of the file's modification time. **`sortAtFor`** is the file's modification time when `sortAt` was set. `sortAt` applies only while the file's modification time still equals `sortAtFor`, so any later change to the QuKi, in the app or outside it, ends it with no clean-up needed, and the QuKi sorts by its modification time again. The file's own time is never changed to fake a position, because it is shown to the user and sync tools rely on it (rule 5).
+    **`sortAt`** is where a QuKi the user dragged to a new place sorts in the QuKi list: the list uses it in place of the file's modification time. **`sortAtFor`** is the file's modification time when `sortAt` was set. `sortAt` applies only while the file's modification time still equals `sortAtFor`, so any later change to the QuKi, in the app or outside it, ends it with no clean-up needed, and the QuKi sorts by its modification time again. The file's own time is never changed to fake a position, because it is shown to the user and sync tools rely on it (rule 5).
 
 25. **A file renamed outside the app loses its marks.** Identity is the filename (rule 3), and writing an id into the file to survive a rename is rejected (see the list below). This is accepted.
 
@@ -108,13 +108,13 @@
 
 28. **A book is a subfolder of the QuKi folder that marks itself with `.quki/book.json`.** It is a flat QuKi folder: every rule above holds for it unchanged, including "the folder is the index". The QuKi folder itself is the first book. Books are one level deep: a book never contains books. Nothing else lists the books, not a device preference and not a file elsewhere, so copying, syncing or exporting the QuKi folder carries every book with it.
 
-    The marker is the one exception to rule 21: it decides whether a whole subfolder is scanned, never which QuKis in a scanned folder exist. A folder without the marker is not a book, so its files are not in the list; if a book's marker is lost, its QuKis leave the list until it is restored, and the files are untouched. [Proposed — unconfirmed]
+    The marker is the one exception to rule 21: it decides whether a whole subfolder is scanned, never which QuKis in a scanned folder exist. A folder without the marker is not a book, so its files are not in the list; if a book's marker is lost, its QuKis leave the list until it is restored, and the files are untouched.
 
 29. **Books are part of Codex mode** (BEHAVIOR_SPEC.md section 7). With Codex mode off, the app shows a single list holding every book's QuKis, so none is hidden, and new QuKis go to the main folder. With no extra books that is exactly today's app. Each book's folder is still read on its own and is never merged into another.
 
-30. **Each book has its own label, name, colour and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) the name is optional, and the colour defaults to the next in a rainbow order. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`. [Proposed — unconfirmed]
+30. **Each book has its own label, name, colour and list order, kept in that folder's `.quki/` configuration** (rule 20), so it travels with the folder. The label is one or two characters (a new book gets the next free letter) the name is optional, and the colour defaults to the next in a rainbow order. There are two list orders: **Newest first** (the default) and **Manual**. The main folder is a book like any other, and with Codex mode off it is the only list. In Newest first a dragged QuKi is placed by its `sortAt` until it next changes (rule 24); in Manual a dragged QuKi is placed for good by its `order`.
 
-31. **Moving a QuKi to another book moves its file and its sidecar together, and keeps its marks except `order`, `sortAt` and `sortAtFor`, which only mean something in one book's list. Copying makes a new QuKi with a new generated name (rule 4), the same text and no marks.** Both copy the images the QuKi links into the target book's `media/` (rule 10); a move then cleans up the old book's images as rule 13 does after a delete. Neither writes into the `.md` file (rule 8). A name already taken in the target gets a new name, as in rule 22. [Proposed — unconfirmed]
+31. **Moving a QuKi to another book moves its file and its sidecar together, and keeps its marks except `order`, `sortAt` and `sortAtFor`, which only mean something in one book's list. Copying makes a new QuKi with a new generated name (rule 4), the same text and no marks.** Both copy the images the QuKi links into the target book's `media/` (rule 10); a move then cleans up the old book's images as rule 13 does after a delete. Neither writes into the `.md` file (rule 8). A name already taken in the target gets a new name, as in rule 22.
 
 Export everything covers the QuKi folder with every book in it, as one bundle.
 
