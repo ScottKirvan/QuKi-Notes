@@ -1,4 +1,4 @@
-import type { QuKiStore } from "quki-core";
+import type { RoutedStore } from "../bookRouter";
 
 import { recordFailure } from "../failureLog";
 import { extractPreview } from "../preview";
@@ -28,7 +28,7 @@ export interface Welcome {
  * QuKis, so the tap that dismisses it reaches the editor as it always did.
  * The first pointer or key event anywhere dismisses it.
  */
-export function createWelcome(host: HTMLElement, store: QuKiStore, openQuKi: (id: string) => void): Welcome {
+export function createWelcome(host: HTMLElement, store: RoutedStore, openQuKi: (id: string) => void): Welcome {
   let state: WelcomeState = { visible: false };
   let root: HTMLElement | null = null;
   let removeTimer: ReturnType<typeof setTimeout> | undefined;

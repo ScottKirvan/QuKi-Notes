@@ -109,6 +109,32 @@ export interface ElectronExportApi {
 }
 
 /**
+ * Codex mode's "Import a folder" (BEHAVIOR_SPEC.md section 5 "Books"): the
+ * renderer can only read inside the QuKi folder, so the native folder picker
+ * and the read of the picked folder's .md files and media/ files happen here,
+ * and the files come back to be written into a new book by the renderer.
+ */
+export const BOOK_CHANNELS = {
+  pickFolder: 'quki:book:pickFolder',
+} as const;
+
+export interface PickedFolderFile {
+  /** Relative to the picked folder, with `/`: `a.md` or `media/x.png`. */
+  path: string;
+  bytes: Uint8Array;
+}
+
+export interface PickedFolder {
+  name: string;
+  files: PickedFolderFile[];
+}
+
+export interface ElectronBookApi {
+  /** Resolves to the picked folder's QuKi files, or null if the dialog was cancelled. */
+  pickFolder(): Promise<PickedFolder | null>;
+}
+
+/**
  * The local failure log (quki-core's failureLog.ts). The renderer sends its
  * entries here and the main process keeps them in one file in userData;
  * nothing is ever sent off the device. Channel names are duplicated as

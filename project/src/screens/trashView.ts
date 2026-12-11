@@ -1,5 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide";
-import type { DeleteOptions, QuKiStore, TrashedQuKiSummary } from "quki-core";
+import type { DeleteOptions, TrashedQuKiSummary } from "quki-core";
+
+import type { RoutedStore } from "../bookRouter";
 
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
@@ -61,7 +63,7 @@ export async function performTrashAction<T>(action: () => Promise<T>, showToast:
  * as permanent single delete - it's irreversible and bulk. The spec is
  * silent on whether this one needs a confirmation at all.
  */
-export function createTrashView(store: QuKiStore, container: HTMLElement, callbacks: TrashViewCallbacks): TrashView {
+export function createTrashView(store: RoutedStore, container: HTMLElement, callbacks: TrashViewCallbacks): TrashView {
   container.innerHTML = `
     <header class="view-header">
       <button type="button" class="back-btn"></button>
