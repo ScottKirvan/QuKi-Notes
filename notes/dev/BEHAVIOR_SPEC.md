@@ -126,9 +126,9 @@ Actions, in this order:
 2. **New QuKi**
 3. **Help** — opens the help/about dialog
 4. **Send**
-5. **Settings**
-6. **More (…)** — the QuKi's menu, which opens as a menu even with one entry. For now it holds only **Properties** (§4); more will be added, and some actions may move into it from the bar. (Scott's decision, 2026-12-10.)
-7. **Delete** — disabled until the QuKi has been saved at least once. It sits last, separated from Send by every other action, so a mistaken tap can't land on it instead of the primary action. **Preserve that ordering.**
+5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
+   - **Delete** is disabled until the QuKi has been saved at least once, and for a locked QuKi. It sits last, below a separator, away from the other entries, so a mistaken tap can't land on it. **Preserve that ordering.**
+   - The list's tray More (…) (§5) opens the same menu with Properties only: the tray already has Delete, and Settings is not a per-QuKi action.
 
 ### Editing surface
 
