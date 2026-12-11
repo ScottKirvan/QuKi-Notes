@@ -1,7 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide";
 import type { DeleteOptions, TrashedQuKiSummary } from "quki-core";
 
-import type { RoutedStore } from "../bookRouter";
+import type { RoutedStore } from "../notebookRouter";
 
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";

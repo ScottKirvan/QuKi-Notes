@@ -1,7 +1,7 @@
 import { afterEach } from 'vitest';
 
 import { OpfsBackend } from '../../src/opfsBackend.js';
-import { describeBooks } from '../booksSuite.js';
+import { describeNotebooks } from '../notebooksSuite.js';
 
 const roots: string[] = [];
 
@@ -10,8 +10,8 @@ afterEach(async () => {
   for (const name of roots.splice(0)) await opfsRoot.removeEntry(name, { recursive: true }).catch(() => undefined);
 });
 
-describeBooks('OPFS', async () => {
-  const name = `opfs-books-${crypto.randomUUID()}`;
+describeNotebooks('OPFS', async () => {
+  const name = `opfs-notebooks-${crypto.randomUUID()}`;
   roots.push(name);
   return new OpfsBackend(name);
 });

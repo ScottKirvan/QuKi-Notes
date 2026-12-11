@@ -1,7 +1,7 @@
-import type { BookInfo, StorageBackend } from "quki-core";
+import type { NotebookInfo, StorageBackend } from "quki-core";
 
-import { uniqueFolderName } from "./bookLogic";
-import type { BookRouter } from "./bookRouter";
+import { uniqueFolderName } from "./notebookLogic";
+import type { NotebookRouter } from "./notebookRouter";
 
 export interface FolderFile {
   /** Relative to the picked folder, with `/`: `a.md` or `media/x.png`. */
@@ -39,13 +39,13 @@ export function importableFiles(files: readonly FolderFile[]): FolderFile[] {
 }
 
 /**
- * Copies a picked folder into the main folder as a new book (BEHAVIOR_SPEC.md
- * section 5 "Books"): a folder named after it, its QuKis and their images
- * copied in, then marked as a book. The original folder is not touched, and
+ * Copies a picked folder into the main folder as a new notebook (BEHAVIOR_SPEC.md
+ * section 5 "Notebooks"): a folder named after it, its QuKis and their images
+ * copied in, then marked as a notebook. The original folder is not touched, and
  * nothing is overwritten (a taken folder name gets a number). Null when the
  * folder holds no QuKi.
  */
-export async function importFolderAsBook(deps: { backend: StorageBackend; router: BookRouter }, picked: FolderFiles): Promise<BookInfo | null> {
+export async function importFolderAsNotebook(deps: { backend: StorageBackend; router: NotebookRouter }, picked: FolderFiles): Promise<NotebookInfo | null> {
   const files = importableFiles(picked.files);
   if (!files.some((file) => !file.path.includes("/"))) return null;
   const folder = uniqueFolderName(folderNameFor(picked.name), await deps.backend.listDir(""));
@@ -53,7 +53,7 @@ export async function importFolderAsBook(deps: { backend: StorageBackend; router
   if (files.some((file) => file.path.startsWith("media/"))) await deps.backend.mkdirp(`${folder}/media`);
   for (const file of files) await deps.backend.writeBinaryAtomic(`${folder}/${file.path}`, file.bytes);
   const name = picked.name.trim();
-  return deps.router.createBook({ folder, name: name === "" ? undefined : name });
+  return deps.router.createNotebook({ folder, name: name === "" ? undefined : name });
 }
 
 /** Reads a flat QuKi folder through a backend rooted at it, for platforms that hand over a path rather than the files. */

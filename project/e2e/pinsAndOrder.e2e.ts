@@ -52,7 +52,7 @@ async function readConfig(page: Page): Promise<Record<string, unknown> | null> {
     const dir = await root.getDirectoryHandle("quki");
     try {
       const folder = await dir.getDirectoryHandle(".quki");
-      return JSON.parse(await (await (await folder.getFileHandle("book.json")).getFile()).text()) as Record<string, unknown>;
+      return JSON.parse(await (await (await folder.getFileHandle("notebook.json")).getFile()).text()) as Record<string, unknown>;
     } catch {
       return null;
     }

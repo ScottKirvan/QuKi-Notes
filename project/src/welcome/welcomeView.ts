@@ -1,4 +1,4 @@
-import type { RoutedStore } from "../bookRouter";
+import type { RoutedStore } from "../notebookRouter";
 
 import { recordFailure } from "../failureLog";
 import { extractPreview } from "../preview";

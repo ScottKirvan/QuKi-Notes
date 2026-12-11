@@ -109,13 +109,13 @@ export interface ElectronExportApi {
 }
 
 /**
- * Codex mode's "Import a folder" (BEHAVIOR_SPEC.md section 5 "Books"): the
+ * Codex mode's "Import a folder" (BEHAVIOR_SPEC.md section 5 "Notebooks"): the
  * renderer can only read inside the QuKi folder, so the native folder picker
  * and the read of the picked folder's .md files and media/ files happen here,
- * and the files come back to be written into a new book by the renderer.
+ * and the files come back to be written into a new notebook by the renderer.
  */
-export const BOOK_CHANNELS = {
-  pickFolder: 'quki:book:pickFolder',
+export const NOTEBOOK_CHANNELS = {
+  pickFolder: 'quki:notebook:pickFolder',
 } as const;
 
 export interface PickedFolderFile {
@@ -129,7 +129,7 @@ export interface PickedFolder {
   files: PickedFolderFile[];
 }
 
-export interface ElectronBookApi {
+export interface ElectronNotebookApi {
   /** Resolves to the picked folder's QuKi files, or null if the dialog was cancelled. */
   pickFolder(): Promise<PickedFolder | null>;
 }

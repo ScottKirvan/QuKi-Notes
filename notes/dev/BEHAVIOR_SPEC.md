@@ -239,7 +239,7 @@ The self-destruct time is set as a **duration**, in the QuKi's Properties (§4):
 
 ### Properties
 
-Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) With Codex mode on it also shows the QuKi's book, with Move to book and Copy to book. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
+Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) With Codex mode on it also shows the QuKi's notebook, with Move to notebook and Copy to notebook. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
 
 It is an entry in the QuKi menu, More (…), in the editor's app bar and in the list's tray.
 
@@ -341,7 +341,7 @@ Each of those lines stays on one line, cut with an ellipsis if it overflows. Wit
 
 ### Rows
 
-Newest first by modification time. Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). The rest follow the list's **order setting** (§7 "Notes"), which each book has for itself, and the main list too: **Newest first** (the default) or **Manual**. In Newest first, a long-press and then a drag on a row puts a QuKi in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes; after that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched. In Manual, the same drag puts the QuKi in a fixed place (`order`, rule 24) that edits don't change, and a QuKi with no place yet, a new one for instance, sits at the top, newest first. (Scott's decision, 2026-12-10.)
+Newest first by modification time. Pinned QuKis come first, the most recently pinned first (`pinnedAt`, rule 24). The rest follow the list's **order setting** (§7 "Notes"), which each notebook has for itself, and the main list too: **Newest first** (the default) or **Manual**. In Newest first, a long-press and then a drag on a row puts a QuKi in its new place by giving it a sort time between its new neighbours' times (`sortAt`, rule 24), which the list uses instead of the QuKi's modification time until the QuKi next changes; after that it goes back to the top like any edited QuKi. (Scott's decision to try this, 2026-12-10.) The file's own modification time is never touched. In Manual, the same drag puts the QuKi in a fixed place (`order`, rule 24) that edits don't change, and a QuKi with no place yet, a new one for instance, sits at the top, newest first. (Scott's decision, 2026-12-10.)
 
 Each row shows a **preview**: the first non-blank line, with any leading heading markers stripped, truncated to 80 characters with an ellipsis. Empty or unreadable QuKis show `(empty)`. The preview is read from the file per row, so opening the list reads every QuKi's body.
 
@@ -357,19 +357,19 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
- The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the same QuKi menu as the editor's More (…) (§4).
+ The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to notebook**, **Copy to notebook**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to notebook** and **Copy to notebook** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the same QuKi menu as the editor's More (…) (§4).
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
  On desktop the tray also opens from a right-click on the row, since a drag-swipe is awkward with a mouse. Touch stays a first-class way in.
 
-### Books
+### Notebooks
 
- Only with Codex mode on (§7). The QuKi list's top bar shows a narrow tab for each book once there is more than one book (with one book it shows only the "+" tab, so a second book can be made), labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
+ Only with Codex mode on (§7). The QuKi list's top bar shows a narrow tab for each notebook once there is more than one notebook (with one notebook it shows only the "+" tab, so a second notebook can be made), labelled with a one or two character **label** (A, B, C …). A notebook keeps its label when notebooks are reordered; a new notebook gets the next free letter, and the label can be changed. A notebook can also have a **name**, shown in menus such as Move to notebook and on a long-press of its tab, never on the tab itself. Each notebook has a **colour**, shown on its tab: assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current notebook's tab is highlighted, and tapping a tab shows that notebook's QuKis. (Scott's decision to try this, 2026-12-10.) A notebook is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current notebook: search, pins, order, the tray, and Trash. New QuKis are created in the current notebook. With Codex mode off, the list is a single list of every notebook's QuKis (§7).
 
- A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
+ A "+" tab at the end of the bar offers **New notebook** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a notebook); the web version, which has no folder picker, offers New notebook only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the notebook's QuKis into the main folder or to leave them where they are, in which case the notebook's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
-**Move to book** and **Copy to book** (the tray and the QuKi's Properties) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
+**Move to notebook** and **Copy to notebook** (the tray and the QuKi's Properties) open a list of the other notebooks, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this notebook and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen notebook and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the notebook it is locked in.
 
 ### Empty states
 
@@ -390,7 +390,7 @@ Titled **Trash**, reached from Settings → Trash. Refreshes on open. Same previ
 
 > The rewrite adds a **30-day hold** purged at app launch, and an **empty-trash** action. The deletion timestamp must be recorded when a QuKi is trashed — it cannot be derived, because moving a file preserves its modification time.
 
-A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). Each book has its own Trash, and with Codex mode off the Trash screen lists every book's trashed QuKis together.
+A QuKi trashed by a self-destruct (§4) is in Trash like any other. A trashed QuKi keeps its marks, and restoring it brings them back except the self-destruct time, which is cleared (STORAGE_CONTRACT.md rule 27). Each notebook has its own Trash, and with Codex mode off the Trash screen lists every notebook's trashed QuKis together.
 
 ---
 
@@ -402,8 +402,8 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
-| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). **List order**, for each book and for the main list: Newest first (default) or Manual (§5 "Rows"). |
-| **Codex mode** | One switch for the book navigation interface (see "Codex mode" below). |
+| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). **List order**, for each notebook and for the main list: Newest first (default) or Manual (§5 "Rows"). |
+| **Codex mode** | One switch for the notebook navigation interface (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |
 
@@ -418,13 +418,13 @@ Sets the editor's text size only; app chrome, the QuKi list and Settings keep th
 
 ### Codex mode
 
-One switch, off by default, turns on the **book navigation interface** (§5 "Books"): the tabs and Move to book. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
+One switch, off by default, turns on the **notebook navigation interface** (§5 "Notebooks"): the tabs and Move to notebook. (Scott's decision, 2026-12-10; "Codex mode" is the working name, picked so it doesn't carry a notebook app's expectations.) The switch carries a short explanation and a link to a help page.
 
 Everything else is always available, with the switch off: **dog-ears** and flipping, **pins**, dragging a QuKi to a new place and the list order setting, **locks**, **self-destruct**, the caret reopening where it was left, the text sizes, and any tap-below-the-text setting. (Scott's decision, 2026-12-10.)
 
-**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
+**With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every notebook. A QuKi from another notebook opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
 
- Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The book tabs only appear once there is more than one book; with one book only the "+" tab shows.
+ Turning it off hides the tabs and shows every notebook's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The notebook tabs only appear once there is more than one notebook; with one notebook only the "+" tab shows.
 
 ### Help dialog
 

@@ -27,79 +27,79 @@ function run(dir: string, args: string[], stdin?: string): RunResult {
   return { status: result.status, json, stderr: result.stderr };
 }
 
-describe('quki CLI with books, marks, locks and self-destruct', () => {
+describe('quki CLI with notebooks, marks, locks and self-destruct', () => {
   let dir: string;
   let store: QuKiStore;
 
   beforeEach(async () => {
-    dir = await fsp.mkdtemp(path.join(tmpdir(), 'quki-cli-books-'));
+    dir = await fsp.mkdtemp(path.join(tmpdir(), 'quki-cli-notebooks-'));
     store = new QuKiStore(new NodeFsBackend(dir));
   });
   afterEach(() => fsp.rm(dir, { recursive: true, force: true }));
 
-  const create = (body: string, book?: string): string => {
-    const r = run(dir, ['save', '--stdin', ...(book ? ['--book', book] : [])], body);
+  const create = (body: string, notebook?: string): string => {
+    const r = run(dir, ['save', '--stdin', ...(notebook ? ['--notebook', notebook] : [])], body);
     expect(r.status).toBe(0);
     return r.json.id as string;
   };
 
-  it('manages books: create, list, update, remove', () => {
-    const created = run(dir, ['book-create', 'Work', '--name', 'Work stuff', '--list-order', 'manual']);
+  it('manages notebooks: create, list, update, remove', () => {
+    const created = run(dir, ['notebook-create', 'Work', '--name', 'Work stuff', '--list-order', 'manual']);
     expect(created.status).toBe(0);
     expect(created.json).toMatchObject({ id: 'Work', name: 'Work stuff', listOrder: 'manual' });
-    const books = run(dir, ['books']).json as Array<{ id: string; label: string; colour: string; name: string | null }>;
-    expect(books.map((b) => b.id)).toEqual(['', 'Work']);
-    expect(books[1]).toMatchObject({ label: expect.any(String), colour: expect.any(String) });
-    const updated = run(dir, ['book-update', 'Work', '--label', 'Q', '--name', '']);
+    const notebooks = run(dir, ['notebooks']).json as Array<{ id: string; label: string; colour: string; name: string | null }>;
+    expect(notebooks.map((b) => b.id)).toEqual(['', 'Work']);
+    expect(notebooks[1]).toMatchObject({ label: expect.any(String), colour: expect.any(String) });
+    const updated = run(dir, ['notebook-update', 'Work', '--label', 'Q', '--name', '']);
     expect(updated.json).toMatchObject({ label: 'Q', name: null });
     const id = create('hello', 'Work');
-    const removed = run(dir, ['book-remove', 'Work', '--move-to-main']);
+    const removed = run(dir, ['notebook-remove', 'Work', '--move-to-main']);
     expect(removed.status).toBe(0);
     expect(removed.json.moved).toHaveLength(1);
     expect((run(dir, ['list']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([removed.json.moved[0].to]);
-    expect(run(dir, ['books']).json).toHaveLength(1);
+    expect(run(dir, ['notebooks']).json).toHaveLength(1);
     expect(id).toBeTruthy();
   });
 
-  it('lists, reads, searches, edits, trashes and restores QuKis in any book, reporting the book', () => {
-    run(dir, ['book-create', 'Work', '--label', 'W']);
+  it('lists, reads, searches, edits, trashes and restores QuKis in any notebook, reporting the notebook', () => {
+    run(dir, ['notebook-create', 'Work', '--label', 'W']);
     const main = create('alpha main');
     const work = create('alpha work', 'Work');
 
-    const listed = run(dir, ['list']).json as Array<{ id: string; bookId: string; bookLabel: string }>;
-    expect(listed.map((q) => [q.id, q.bookId, q.bookLabel]).sort()).toEqual(
+    const listed = run(dir, ['list']).json as Array<{ id: string; notebookId: string; notebookLabel: string }>;
+    expect(listed.map((q) => [q.id, q.notebookId, q.notebookLabel]).sort()).toEqual(
       [
         [main, '', 'A'],
         [work, 'Work', 'W'],
       ].sort(),
     );
-    expect((run(dir, ['list', '--book', 'Work']).json as unknown[]).length).toBe(1);
+    expect((run(dir, ['list', '--notebook', 'Work']).json as unknown[]).length).toBe(1);
     expect((run(dir, ['search', 'alpha']).json as unknown[]).length).toBe(2);
-    expect((run(dir, ['search', 'alpha', '--book', 'main']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([main]);
+    expect((run(dir, ['search', 'alpha', '--notebook', 'main']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([main]);
 
     const read = run(dir, ['read', work]).json;
-    expect(read).toMatchObject({ body: 'alpha work', bookId: 'Work', locked: false });
+    expect(read).toMatchObject({ body: 'alpha work', notebookId: 'Work', locked: false });
     const edit = run(dir, ['save', '--id', work, '--stdin', '--expected-modified-at', read.modifiedAt], 'edited');
-    expect(edit.json).toMatchObject({ status: 'saved', bookId: 'Work' });
-    expect(run(dir, ['trash', work]).json).toMatchObject({ status: 'trashed', bookId: 'Work' });
-    expect((run(dir, ['list', '--trash']).json as Array<{ id: string; bookId: string }>).map((q) => [q.id, q.bookId])).toEqual([
+    expect(edit.json).toMatchObject({ status: 'saved', notebookId: 'Work' });
+    expect(run(dir, ['trash', work]).json).toMatchObject({ status: 'trashed', notebookId: 'Work' });
+    expect((run(dir, ['list', '--trash']).json as Array<{ id: string; notebookId: string }>).map((q) => [q.id, q.notebookId])).toEqual([
       [work, 'Work'],
     ]);
     expect(run(dir, ['read', work, '--trash']).json.body).toBe('edited');
-    expect(run(dir, ['restore', work]).json).toMatchObject({ status: 'restored', bookId: 'Work' });
+    expect(run(dir, ['restore', work]).json).toMatchObject({ status: 'restored', notebookId: 'Work' });
     run(dir, ['trash', work]);
-    expect(run(dir, ['delete', work]).json).toMatchObject({ status: 'deleted', bookId: 'Work' });
+    expect(run(dir, ['delete', work]).json).toMatchObject({ status: 'deleted', notebookId: 'Work' });
     expect(run(dir, ['empty-trash']).status).toBe(1);
-    expect(run(dir, ['empty-trash', '--all-books']).json).toEqual({ deletedCount: 0 });
+    expect(run(dir, ['empty-trash', '--all-notebooks']).json).toEqual({ deletedCount: 0 });
   });
 
-  it('moves and copies between books, and export covers books', async () => {
-    run(dir, ['book-create', 'Work']);
+  it('moves and copies between notebooks, and export covers notebooks', async () => {
+    run(dir, ['notebook-create', 'Work']);
     const id = create('text');
     const moved = run(dir, ['move', id, '--to', 'Work']);
-    expect(moved.json).toMatchObject({ fromBook: '', toBook: 'Work' });
+    expect(moved.json).toMatchObject({ fromNotebook: '', toNotebook: 'Work' });
     const copy = run(dir, ['copy', moved.json.id, '--to', 'main']);
-    expect(copy.json).toMatchObject({ fromBook: 'Work', toBook: '' });
+    expect(copy.json).toMatchObject({ fromNotebook: 'Work', toNotebook: '' });
     expect(run(dir, ['move', id, '--to', 'Nowhere']).status).toBe(1);
     const out = path.join(dir, '..', `quki-cli-export-${Date.now()}.tar.gz`);
     const exported = run(dir, ['export', out]);
@@ -125,17 +125,17 @@ describe('quki CLI with books, marks, locks and self-destruct', () => {
     expect(b).toBeTruthy();
   });
 
-  it('lists a Manual book in its manual order', () => {
-    run(dir, ['book-create', 'Work', '--list-order', 'manual']);
+  it('lists a Manual notebook in its manual order', () => {
+    run(dir, ['notebook-create', 'Work', '--list-order', 'manual']);
     const x = create('x', 'Work');
     const y = create('y', 'Work');
     run(dir, ['set-marks', x, '--order', '2']);
     run(dir, ['set-marks', y, '--order', '1']);
-    expect((run(dir, ['list', '--book', 'Work']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([y, x]);
+    expect((run(dir, ['list', '--notebook', 'Work']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([y, x]);
   });
 
   it('refuses to edit, trash or move a locked QuKi, allows copy, and unlocks only on request', async () => {
-    run(dir, ['book-create', 'Work']);
+    run(dir, ['notebook-create', 'Work']);
     const id = create('keep', 'Work');
     const locked = run(dir, ['set-marks', id, '--lock', 'on']);
     expect(locked.json.locked).toBe(true);
@@ -155,13 +155,13 @@ describe('quki CLI with books, marks, locks and self-destruct', () => {
   });
 
   it('sends expired QuKis to Trash at the start of any command, a locked one too', async () => {
-    run(dir, ['book-create', 'Work']);
+    run(dir, ['notebook-create', 'Work']);
     const a = create('a');
     const b = create('b', 'Work');
     const c = create('c');
     const past = new Date(Date.now() - 1000).toISOString();
     await store.setMarks(a, { expiresAt: past });
-    await (await store.book('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
+    await (await store.notebook('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
     const listed = run(dir, ['list']);
     expect((listed.json as Array<{ id: string }>).map((q) => q.id)).toEqual([c]);
     expect(listed.stderr).toMatch(/Self-destructed 2/);

@@ -1,4 +1,4 @@
-import { InvalidBookError, LockedError, type BookInfo } from './books.js';
+import { InvalidNotebookError, LockedError, type NotebookInfo } from './notebooks.js';
 import type { ListOrder } from './folderConfig.js';
 import { listSortTime, type MarksPatch, type QuKiMarks } from './marks.js';
 import type { QuKiStore } from './quKiStore.js';
@@ -11,52 +11,52 @@ import {
 } from './types.js';
 
 /**
- * The book-aware operations the CLI and the MCP server share. Everything goes
+ * The notebook-aware operations the CLI and the MCP server share. Everything goes
  * through QuKiStore, so marks and unknown sidecar fields are only ever
  * changed by its read-modify-write, and the rules the app enforces (a lock
  * makes a QuKi read-only, a passed self-destruct time sends it to Trash)
  * hold for every front end.
  */
 
-export interface BookTag {
-  bookId: string;
-  bookLabel: string;
-  bookName: string | null;
+export interface NotebookTag {
+  notebookId: string;
+  notebookLabel: string;
+  notebookName: string | null;
 }
 
-export type InBook<T> = T & BookTag & { locked: boolean };
+export type InNotebook<T> = T & NotebookTag & { locked: boolean };
 
-function tagBook<T extends QuKiSummary | QuKiDetail>(item: T, book: BookInfo): InBook<T> {
-  const tag: BookTag & { locked: boolean } = {
-    bookId: book.id,
-    bookLabel: book.label,
-    bookName: book.name,
+function tagNotebook<T extends QuKiSummary | QuKiDetail>(item: T, notebook: NotebookInfo): InNotebook<T> {
+  const tag: NotebookTag & { locked: boolean } = {
+    notebookId: notebook.id,
+    notebookLabel: notebook.label,
+    notebookName: notebook.name,
     locked: item.marks.lockedAt !== undefined,
   };
   return Object.assign({}, item, tag);
 }
 
 /**
- * A book named by the user: its folder name, or `main` (or an empty string)
+ * A notebook named by the user: its folder name, or `main` (or an empty string)
  * for the QuKi folder itself. A folder really named `main` wins over the alias.
  */
-export async function resolveBook(store: QuKiStore, book: string | undefined): Promise<BookInfo> {
-  const books = await store.listBooks();
-  if (book === undefined || book === '') return books[0]!;
-  const found = books.find((b) => b.id === book);
+export async function resolveNotebook(store: QuKiStore, notebook: string | undefined): Promise<NotebookInfo> {
+  const notebooks = await store.listNotebooks();
+  if (notebook === undefined || notebook === '') return notebooks[0]!;
+  const found = notebooks.find((b) => b.id === notebook);
   if (found) return found;
-  if (book.toLowerCase() === 'main') return books[0]!;
+  if (notebook.toLowerCase() === 'main') return notebooks[0]!;
   throw new NotFoundError(
-    `Book not found: ${book}. Books: ${books.map((b) => JSON.stringify(b.id === '' ? 'main' : b.id)).join(', ')}`,
+    `Notebook not found: ${notebook}. Notebooks: ${notebooks.map((b) => JSON.stringify(b.id === '' ? 'main' : b.id)).join(', ')}`,
   );
 }
 
-async function booksFor(store: QuKiStore, book: string | undefined): Promise<BookInfo[]> {
-  return book === undefined ? store.listBooks() : [await resolveBook(store, book)];
+async function notebooksFor(store: QuKiStore, notebook: string | undefined): Promise<NotebookInfo[]> {
+  return notebook === undefined ? store.listNotebooks() : [await resolveNotebook(store, notebook)];
 }
 
 /** The self-destruct sweep (rule 27), to run before anything is presented or edited. */
-export async function sweepExpired(store: QuKiStore, now?: Date): Promise<{ bookId: string; id: string }[]> {
+export async function sweepExpired(store: QuKiStore, now?: Date): Promise<{ notebookId: string; id: string }[]> {
   return (await store.trashExpiredAll({ now })).trashed;
 }
 
@@ -79,7 +79,7 @@ const hasOrder = (item: OrderItem): boolean => typeof item.marks.order === 'numb
 const byPinTime = (a: OrderItem, b: OrderItem): number => ms(b.marks.pinnedAt) - ms(a.marks.pinnedAt) || newestFirst(a, b);
 
 /**
- * One book's list as the app shows it: pinned first (most recently pinned
+ * One notebook's list as the app shows it: pinned first (most recently pinned
  * first), then Newest first (by sort time) or Manual (unplaced QuKis on top,
  * newest first, then by `order`).
  */
@@ -96,27 +96,27 @@ export function orderItems<T extends OrderItem>(items: readonly T[], mode: ListO
 }
 
 /**
- * The QuKis of one book, or of every book, in the app's order. Across books
- * the pinned come first (most recently pinned first), then each book's other
- * QuKis in that book's own order, books in the order listBooks gives; a
- * Manual `order` only means something inside its own book.
+ * The QuKis of one notebook, or of every notebook, in the app's order. Across notebooks
+ * the pinned come first (most recently pinned first), then each notebook's other
+ * QuKis in that notebook's own order, notebooks in the order listNotebooks gives; a
+ * Manual `order` only means something inside its own notebook.
  */
-export async function listLibrary(store: QuKiStore, options: { book?: string } = {}): Promise<InBook<QuKiSummary>[]> {
-  const perBook: InBook<QuKiSummary>[][] = [];
-  for (const book of await booksFor(store, options.book)) {
-    const items = await (await store.book(book.id)).list();
-    perBook.push(orderItems(items, book.listOrder).map((item) => tagBook(item, book)));
+export async function listLibrary(store: QuKiStore, options: { notebook?: string } = {}): Promise<InNotebook<QuKiSummary>[]> {
+  const perNotebook: InNotebook<QuKiSummary>[][] = [];
+  for (const notebook of await notebooksFor(store, options.notebook)) {
+    const items = await (await store.notebook(notebook.id)).list();
+    perNotebook.push(orderItems(items, notebook.listOrder).map((item) => tagNotebook(item, notebook)));
   }
-  if (perBook.length === 1) return perBook[0]!;
-  const all = perBook.flat();
+  if (perNotebook.length === 1) return perNotebook[0]!;
+  const all = perNotebook.flat();
   return [...all.filter(isPinned).sort(byPinTime), ...all.filter((item) => !isPinned(item))];
 }
 
-/** Trashed QuKis of one book or every book, most recently trashed first (unknown times last). */
-export async function listLibraryTrash(store: QuKiStore, options: { book?: string } = {}): Promise<InBook<TrashedQuKiSummary>[]> {
-  const out: InBook<TrashedQuKiSummary>[] = [];
-  for (const book of await booksFor(store, options.book)) {
-    for (const item of await (await store.book(book.id)).listTrash()) out.push(tagBook(item, book));
+/** Trashed QuKis of one notebook or every notebook, most recently trashed first (unknown times last). */
+export async function listLibraryTrash(store: QuKiStore, options: { notebook?: string } = {}): Promise<InNotebook<TrashedQuKiSummary>[]> {
+  const out: InNotebook<TrashedQuKiSummary>[] = [];
+  for (const notebook of await notebooksFor(store, options.notebook)) {
+    for (const item of await (await store.notebook(notebook.id)).listTrash()) out.push(tagNotebook(item, notebook));
   }
   return out.sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? '') || newestFirst(a, b));
 }
@@ -124,12 +124,12 @@ export async function listLibraryTrash(store: QuKiStore, options: { book?: strin
 export async function searchLibrary(
   store: QuKiStore,
   query: string,
-  options: { book?: string; includeTrash?: boolean } = {},
-): Promise<SearchMatch<InBook<QuKiSummary>>[]> {
-  const out: SearchMatch<InBook<QuKiSummary>>[] = [];
-  for (const book of await booksFor(store, options.book)) {
-    const matches = await (await store.book(book.id)).searchWithSnippets(query, { includeTrash: options.includeTrash });
-    for (const m of matches) out.push({ item: tagBook(m.item, book), snippet: m.snippet });
+  options: { notebook?: string; includeTrash?: boolean } = {},
+): Promise<SearchMatch<InNotebook<QuKiSummary>>[]> {
+  const out: SearchMatch<InNotebook<QuKiSummary>>[] = [];
+  for (const notebook of await notebooksFor(store, options.notebook)) {
+    const matches = await (await store.notebook(notebook.id)).searchWithSnippets(query, { includeTrash: options.includeTrash });
+    for (const m of matches) out.push({ item: tagNotebook(m.item, notebook), snippet: m.snippet });
   }
   return out.sort((a, b) => b.item.modifiedAt.localeCompare(a.item.modifiedAt));
 }
@@ -137,34 +137,34 @@ export async function searchLibrary(
 // ---- Finding a QuKi by id ------------------------------------------------
 
 export interface Located {
-  book: BookInfo;
+  notebook: NotebookInfo;
   store: QuKiStore;
 }
 
 /**
- * The book holding `id`. With `book` given that book is used (and the QuKi
- * must be in it); without it every book is searched, and a name found in
- * more than one is an error that asks for the book.
+ * The notebook holding `id`. With `notebook` given that notebook is used (and the QuKi
+ * must be in it); without it every notebook is searched, and a name found in
+ * more than one is an error that asks for the notebook.
  */
 export async function locate(
   store: QuKiStore,
   id: string,
-  options: { book?: string; trash?: boolean } = {},
+  options: { notebook?: string; trash?: boolean } = {},
 ): Promise<Located> {
   const hits: Located[] = [];
-  for (const book of await booksFor(store, options.book)) {
-    const bookStore = await store.book(book.id);
+  for (const notebook of await notebooksFor(store, options.notebook)) {
+    const notebookStore = await store.notebook(notebook.id);
     try {
-      await (options.trash ? bookStore.readTrash(id) : bookStore.read(id));
-      hits.push({ book, store: bookStore });
+      await (options.trash ? notebookStore.readTrash(id) : notebookStore.read(id));
+      hits.push({ notebook, store: notebookStore });
     } catch (err) {
       if (!(err instanceof NotFoundError)) throw err;
     }
   }
   if (hits.length === 0) throw new NotFoundError(`${options.trash ? 'Trashed QuKi' : 'QuKi'} not found: ${id}`);
   if (hits.length > 1) {
-    const names = hits.map((h) => JSON.stringify(h.book.id === '' ? 'main' : h.book.id)).join(', ');
-    throw new InvalidBookError(`More than one book has "${id}" (${names}); name the book`);
+    const names = hits.map((h) => JSON.stringify(h.notebook.id === '' ? 'main' : h.notebook.id)).join(', ');
+    throw new InvalidNotebookError(`More than one notebook has "${id}" (${names}); name the notebook`);
   }
   return hits[0]!;
 }
@@ -172,10 +172,10 @@ export async function locate(
 export async function readInLibrary(
   store: QuKiStore,
   id: string,
-  options: { book?: string; trash?: boolean } = {},
-): Promise<InBook<QuKiDetail>> {
-  const { book, store: bookStore } = await locate(store, id, options);
-  return tagBook(options.trash ? await bookStore.readTrash(id) : await bookStore.read(id), book);
+  options: { notebook?: string; trash?: boolean } = {},
+): Promise<InNotebook<QuKiDetail>> {
+  const { notebook, store: notebookStore } = await locate(store, id, options);
+  return tagNotebook(options.trash ? await notebookStore.readTrash(id) : await notebookStore.read(id), notebook);
 }
 
 // ---- The lock ------------------------------------------------------------
@@ -186,8 +186,8 @@ export async function readInLibrary(
  * refuse the same. Copying is allowed. Checkbox taps (`lockAllowsChecks`)
  * are an editor gesture; a text write is always a full edit and is refused.
  */
-export async function assertUnlocked(bookStore: QuKiStore, id: string): Promise<void> {
-  const { marks } = await bookStore.read(id);
+export async function assertUnlocked(notebookStore: QuKiStore, id: string): Promise<void> {
+  const { marks } = await notebookStore.read(id);
   if (marks.lockedAt !== undefined) {
     throw new LockedError(`QuKi "${id}" is locked (since ${marks.lockedAt}) and read-only. Unlock it first.`);
   }
@@ -264,85 +264,85 @@ export async function changeMarks(
   store: QuKiStore,
   id: string,
   changes: MarkChanges,
-  options: { book?: string; now?: Date } = {},
-): Promise<InBook<QuKiDetail>> {
-  const { book, store: bookStore } = await locate(store, id, { book: options.book });
-  const current = (await bookStore.read(id)).marks;
+  options: { notebook?: string; now?: Date } = {},
+): Promise<InNotebook<QuKiDetail>> {
+  const { notebook, store: notebookStore } = await locate(store, id, { notebook: options.notebook });
+  const current = (await notebookStore.read(id)).marks;
   const patch = marksPatchFor(changes, current, options.now ?? new Date());
-  if (Object.keys(patch).length > 0) await bookStore.setMarks(id, patch);
-  return tagBook(await bookStore.read(id), book);
+  if (Object.keys(patch).length > 0) await notebookStore.setMarks(id, patch);
+  return tagNotebook(await notebookStore.read(id), notebook);
 }
 
 // ---- Writing -------------------------------------------------------------
 
-type SaveOutcome = Awaited<ReturnType<QuKiStore['save']>> & { bookId: string };
+type SaveOutcome = Awaited<ReturnType<QuKiStore['save']>> & { notebookId: string };
 
-/** Editing an existing QuKi is refused while it is locked. Creating (no id) goes to `book`, the main folder by default. */
+/** Editing an existing QuKi is refused while it is locked. Creating (no id) goes to `notebook`, the main folder by default. */
 export async function saveInLibrary(
   store: QuKiStore,
-  params: { id?: string | null; body: string; expectedModifiedAt?: string; book?: string },
+  params: { id?: string | null; body: string; expectedModifiedAt?: string; notebook?: string },
 ): Promise<SaveOutcome> {
   if (params.id === undefined || params.id === null) {
-    const book = await resolveBook(store, params.book);
-    const result = await (await store.book(book.id)).save({ id: null, body: params.body });
-    return { ...result, bookId: book.id };
+    const notebook = await resolveNotebook(store, params.notebook);
+    const result = await (await store.notebook(notebook.id)).save({ id: null, body: params.body });
+    return { ...result, notebookId: notebook.id };
   }
-  const { book, store: bookStore } = await locate(store, params.id, { book: params.book });
-  await assertUnlocked(bookStore, params.id);
-  const result = await bookStore.save({ id: params.id, body: params.body, expectedModifiedAt: params.expectedModifiedAt });
-  return { ...result, bookId: book.id };
+  const { notebook, store: notebookStore } = await locate(store, params.id, { notebook: params.notebook });
+  await assertUnlocked(notebookStore, params.id);
+  const result = await notebookStore.save({ id: params.id, body: params.body, expectedModifiedAt: params.expectedModifiedAt });
+  return { ...result, notebookId: notebook.id };
 }
 
-/** Delete (to Trash): refused while the QuKi is locked. Returns the book it was in. */
-export async function trashInLibrary(store: QuKiStore, id: string, options: { book?: string } = {}): Promise<string> {
-  const { book, store: bookStore } = await locate(store, id, options);
-  await assertUnlocked(bookStore, id);
-  await bookStore.moveToTrash(id);
-  return book.id;
+/** Delete (to Trash): refused while the QuKi is locked. Returns the notebook it was in. */
+export async function trashInLibrary(store: QuKiStore, id: string, options: { notebook?: string } = {}): Promise<string> {
+  const { notebook, store: notebookStore } = await locate(store, id, options);
+  await assertUnlocked(notebookStore, id);
+  await notebookStore.moveToTrash(id);
+  return notebook.id;
 }
 
 export async function restoreInLibrary(
   store: QuKiStore,
   id: string,
-  options: { book?: string } = {},
-): Promise<{ id: string; renamed: boolean; bookId: string }> {
-  const { book, store: bookStore } = await locate(store, id, { ...options, trash: true });
-  return { ...(await bookStore.restore(id)), bookId: book.id };
+  options: { notebook?: string } = {},
+): Promise<{ id: string; renamed: boolean; notebookId: string }> {
+  const { notebook, store: notebookStore } = await locate(store, id, { ...options, trash: true });
+  return { ...(await notebookStore.restore(id)), notebookId: notebook.id };
 }
 
-/** Permanently deletes a QuKi already in a Trash; returns the book it was in. */
+/** Permanently deletes a QuKi already in a Trash; returns the notebook it was in. */
 export async function deleteTrashedInLibrary(
   store: QuKiStore,
   id: string,
-  options: { book?: string; deleteOrphanedImages?: boolean } = {},
+  options: { notebook?: string; deleteOrphanedImages?: boolean } = {},
 ): Promise<string> {
-  const { book, store: bookStore } = await locate(store, id, { book: options.book, trash: true });
-  await bookStore.permanentlyDelete(id, { deleteOrphanedImages: options.deleteOrphanedImages });
-  return book.id;
+  const { notebook, store: notebookStore } = await locate(store, id, { notebook: options.notebook, trash: true });
+  await notebookStore.permanentlyDelete(id, { deleteOrphanedImages: options.deleteOrphanedImages });
+  return notebook.id;
 }
 
-/** Move to another book: refused while locked (core's LockedError). */
+/** Move to another notebook: refused while locked (core's LockedError). */
 export async function moveInLibrary(
   store: QuKiStore,
   id: string,
-  toBook: string,
-  options: { book?: string; deleteOrphanedImages?: boolean } = {},
-): Promise<{ id: string; renamed: boolean; fromBook: string; toBook: string }> {
-  const { book } = await locate(store, id, { book: options.book });
-  const to = await resolveBook(store, toBook);
-  const result = await store.moveToBook(id, book.id, to.id, { deleteOrphanedImages: options.deleteOrphanedImages });
-  return { ...result, fromBook: book.id, toBook: to.id };
+  toNotebook: string,
+  options: { notebook?: string; deleteOrphanedImages?: boolean } = {},
+): Promise<{ id: string; renamed: boolean; fromNotebook: string; toNotebook: string }> {
+  const { notebook } = await locate(store, id, { notebook: options.notebook });
+  const to = await resolveNotebook(store, toNotebook);
+  const result = await store.moveToNotebook(id, notebook.id, to.id, { deleteOrphanedImages: options.deleteOrphanedImages });
+  return { ...result, fromNotebook: notebook.id, toNotebook: to.id };
 }
 
-/** Copy to another book: allowed for a locked QuKi. The copy has a new name and no marks. */
+/** Copy to another notebook: allowed for a locked QuKi. The copy has a new name and no marks. */
 export async function copyInLibrary(
   store: QuKiStore,
   id: string,
-  toBook: string,
-  options: { book?: string } = {},
-): Promise<{ id: string; fromBook: string; toBook: string }> {
-  const { book } = await locate(store, id, { book: options.book });
-  const to = await resolveBook(store, toBook);
-  const result = await store.copyToBook(id, book.id, to.id);
-  return { ...result, fromBook: book.id, toBook: to.id };
+  toNotebook: string,
+  options: { notebook?: string } = {},
+): Promise<{ id: string; fromNotebook: string; toNotebook: string }> {
+  const { notebook } = await locate(store, id, { notebook: options.notebook });
+  const to = await resolveNotebook(store, toNotebook);
+  const result = await store.copyToNotebook(id, notebook.id, to.id);
+  return { ...result, fromNotebook: notebook.id, toNotebook: to.id };
 }

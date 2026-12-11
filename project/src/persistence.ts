@@ -1,4 +1,4 @@
-import type { RoutedStore } from "./bookRouter";
+import type { RoutedStore } from "./notebookRouter";
 
 import { recordSaveConflict, recordSaveFailure } from "./failureLog";
 

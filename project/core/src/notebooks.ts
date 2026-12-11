@@ -1,23 +1,23 @@
 import { FOLDER_CONFIG_PATH, parseListOrder, type ListOrder, type RawConfig } from './folderConfig.js';
 import type { StorageBackend } from './storageBackend.js';
 
-/** The id of the main folder, the first book. Any other book's id is its folder name. */
-export const MAIN_BOOK_ID = '';
+/** The id of the main folder, the first notebook. Any other notebook's id is its folder name. */
+export const MAIN_NOTEBOOK_ID = '';
 
-export interface BookInfo {
-  /** `''` for the main folder, otherwise the book's folder name inside it. */
+export interface NotebookInfo {
+  /** `''` for the main folder, otherwise the notebook's folder name inside it. */
   id: string;
   /** One or two characters. */
   label: string;
   name: string | null;
   colour: string;
   listOrder: ListOrder;
-  /** Where the book's tab sits; null until the books are first reordered, when the default order applies. */
+  /** Where the notebook's tab sits; null until the notebooks are first reordered, when the default order applies. */
   position: number | null;
 }
 
 /** Rainbow order, mid-tones that read in both the light and the dark theme. */
-export const BOOK_COLOURS: readonly string[] = [
+export const NOTEBOOK_COLOURS: readonly string[] = [
   '#e5534b',
   '#e08b2c',
   '#d4a72c',
@@ -27,10 +27,10 @@ export const BOOK_COLOURS: readonly string[] = [
   '#a371f7',
 ];
 
-export class InvalidBookError extends Error {
+export class InvalidNotebookError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'InvalidBookError';
+    this.name = 'InvalidNotebookError';
   }
 }
 
@@ -44,8 +44,8 @@ export class LockedError extends Error {
 
 const isReserved = (folder: string): boolean => folder.toLowerCase() === 'media';
 
-/** A folder name that can hold a book: not structural, not a QuKi's name, safe on every platform. */
-export function assertValidBookFolder(folder: string): void {
+/** A folder name that can hold a notebook: not structural, not a QuKi's name, safe on every platform. */
+export function assertValidNotebookFolder(folder: string): void {
   const bad =
     folder === '' ||
     folder.length > 100 ||
@@ -56,7 +56,7 @@ export function assertValidBookFolder(folder: string): void {
     /^\s/.test(folder) ||
     folder.toLowerCase().endsWith('.md') ||
     isReserved(folder);
-  if (bad) throw new InvalidBookError(`Invalid book folder name: ${JSON.stringify(folder)}`);
+  if (bad) throw new InvalidNotebookError(`Invalid notebook folder name: ${JSON.stringify(folder)}`);
 }
 
 const codePoints = (s: string): string[] => [...s];
@@ -66,23 +66,23 @@ export function isValidLabel(label: unknown): label is string {
 }
 
 export function assertValidLabel(label: unknown): void {
-  if (!isValidLabel(label)) throw new InvalidBookError(`A book label is one or two characters: ${JSON.stringify(label)}`);
+  if (!isValidLabel(label)) throw new InvalidNotebookError(`A notebook label is one or two characters: ${JSON.stringify(label)}`);
 }
 
 export function assertValidColour(colour: unknown): void {
   if (typeof colour !== 'string' || colour.trim() === '' || colour.length > 64) {
-    throw new InvalidBookError(`Invalid book colour: ${JSON.stringify(colour)}`);
+    throw new InvalidNotebookError(`Invalid notebook colour: ${JSON.stringify(colour)}`);
   }
 }
 
 export function assertValidPosition(position: unknown): void {
   if (typeof position !== 'number' || !Number.isFinite(position)) {
-    throw new InvalidBookError(`Invalid book position: ${JSON.stringify(position)}`);
+    throw new InvalidNotebookError(`Invalid notebook position: ${JSON.stringify(position)}`);
   }
 }
 
 export function assertValidName(name: unknown): void {
-  if (typeof name !== 'string' || name.trim() === '') throw new InvalidBookError(`Invalid book name: ${JSON.stringify(name)}`);
+  if (typeof name !== 'string' || name.trim() === '') throw new InvalidNotebookError(`Invalid notebook name: ${JSON.stringify(name)}`);
 }
 
 /**
@@ -90,7 +90,7 @@ export function assertValidName(name: unknown): void {
  * Only the marker's existence is checked, never its content (rules 21 and
  * 28), and nothing deeper than one level is looked at.
  */
-export async function discoverBookFolders(backend: StorageBackend): Promise<string[]> {
+export async function discoverNotebookFolders(backend: StorageBackend): Promise<string[]> {
   const names = await backend.listDir('');
   const candidates = names.filter((n) => !n.startsWith('.') && !isReserved(n) && !n.toLowerCase().endsWith('.md'));
   const marked = await Promise.all(
@@ -107,33 +107,33 @@ export async function discoverBookFolders(backend: StorageBackend): Promise<stri
 
 /**
  * A bad or missing field is the default (rule 21). A missing label is the
- * folder's first character and a missing colour follows the book's place in
+ * folder's first character and a missing colour follows the notebook's place in
  * the rainbow; neither is written back.
  */
-export function parseBookConfig(raw: RawConfig, id: string, position: number): BookInfo {
-  const fallbackLabel = id === MAIN_BOOK_ID ? 'A' : (codePoints(id.trim())[0] ?? '?').toUpperCase();
+export function parseNotebookConfig(raw: RawConfig, id: string, position: number): NotebookInfo {
+  const fallbackLabel = id === MAIN_NOTEBOOK_ID ? 'A' : (codePoints(id.trim())[0] ?? '?').toUpperCase();
   const name = typeof raw.name === 'string' && raw.name.trim() !== '' ? raw.name : null;
   return {
     id,
     label: isValidLabel(raw.label) ? raw.label : fallbackLabel,
     name,
     colour:
-      typeof raw.colour === 'string' && raw.colour.trim() !== '' ? raw.colour : BOOK_COLOURS[position % BOOK_COLOURS.length]!,
+      typeof raw.colour === 'string' && raw.colour.trim() !== '' ? raw.colour : NOTEBOOK_COLOURS[position % NOTEBOOK_COLOURS.length]!,
     listOrder: parseListOrder(raw.listOrder),
     position: typeof raw.position === 'number' && Number.isFinite(raw.position) ? raw.position : null,
   };
 }
 
 /**
- * The books as the tabs show them: those with a stored position by position,
+ * The notebooks as the tabs show them: those with a stored position by position,
  * then the rest in the order given (the main folder, then folder name).
  */
-export function orderBooks(books: readonly BookInfo[]): BookInfo[] {
-  const placed = books.filter((b) => b.position !== null).sort((a, b) => a.position! - b.position!);
-  return [...placed, ...books.filter((b) => b.position === null)];
+export function orderNotebooks(notebooks: readonly NotebookInfo[]): NotebookInfo[] {
+  const placed = notebooks.filter((b) => b.position !== null).sort((a, b) => a.position! - b.position!);
+  return [...placed, ...notebooks.filter((b) => b.position === null)];
 }
 
-/** The first of A to Z no book uses, then AA, AB, and so on. */
+/** The first of A to Z no notebook uses, then AA, AB, and so on. */
 export function nextFreeLabel(used: readonly string[]): string {
   const taken = new Set(used.map((l) => l.toUpperCase()));
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -142,8 +142,8 @@ export function nextFreeLabel(used: readonly string[]): string {
   return '?';
 }
 
-/** The first rainbow colour no book uses; once all are used, the rainbow starts over. */
+/** The first rainbow colour no notebook uses; once all are used, the rainbow starts over. */
 export function nextColour(used: readonly string[]): string {
   const taken = new Set(used.map((c) => c.toLowerCase()));
-  return BOOK_COLOURS.find((c) => !taken.has(c)) ?? BOOK_COLOURS[used.length % BOOK_COLOURS.length]!;
+  return NOTEBOOK_COLOURS.find((c) => !taken.has(c)) ?? NOTEBOOK_COLOURS[used.length % NOTEBOOK_COLOURS.length]!;
 }

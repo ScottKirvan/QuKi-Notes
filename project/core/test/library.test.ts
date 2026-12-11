@@ -32,63 +32,63 @@ let store: QuKiStore;
 beforeEach(async () => {
   dir = await makeTempQuKiDir();
   store = new QuKiStore(new NodeFsBackend(dir));
-  await store.createBook({ folder: 'Work', label: 'W' });
+  await store.createNotebook({ folder: 'Work', label: 'W' });
 });
 afterEach(() => cleanupTempDir(dir));
 
-async function create(body: string, book?: string): Promise<string> {
-  const r = await saveInLibrary(store, { body, book });
+async function create(body: string, notebook?: string): Promise<string> {
+  const r = await saveInLibrary(store, { body, notebook });
   if (r.status !== 'saved') throw new Error('not saved');
   return r.id;
 }
 
-describe('library: books', () => {
-  it('lists, searches and reads QuKis of every book, tagged with their book', async () => {
+describe('library: notebooks', () => {
+  it('lists, searches and reads QuKis of every notebook, tagged with their notebook', async () => {
     const a = await create('alpha note');
     const b = await create('alpha in work', 'Work');
     const all = await listLibrary(store);
-    expect(all.map((q) => [q.id, q.bookId, q.bookLabel]).sort()).toEqual(
+    expect(all.map((q) => [q.id, q.notebookId, q.notebookLabel]).sort()).toEqual(
       [
         [a, '', 'A'],
         [b, 'Work', 'W'],
       ].sort(),
     );
     expect((await searchLibrary(store, 'alpha')).map((m) => m.item.id).sort()).toEqual([a, b].sort());
-    expect((await searchLibrary(store, 'alpha', { book: 'Work' })).map((m) => m.item.id)).toEqual([b]);
-    expect((await readInLibrary(store, b)).bookId).toBe('Work');
-    expect((await listLibrary(store, { book: 'main' })).map((q) => q.id)).toEqual([a]);
+    expect((await searchLibrary(store, 'alpha', { notebook: 'Work' })).map((m) => m.item.id)).toEqual([b]);
+    expect((await readInLibrary(store, b)).notebookId).toBe('Work');
+    expect((await listLibrary(store, { notebook: 'main' })).map((q) => q.id)).toEqual([a]);
   });
 
-  it('edits, trashes, restores and deletes a QuKi in a book, using its own trash', async () => {
+  it('edits, trashes, restores and deletes a QuKi in a notebook, using its own trash', async () => {
     const id = await create('v1', 'Work');
     const read = await readInLibrary(store, id);
     const saved = await saveInLibrary(store, { id, body: 'v2', expectedModifiedAt: read.modifiedAt });
     expect(saved.status).toBe('saved');
     expect(await fsp.readFile(path.join(dir, 'Work', `${id}.md`), 'utf8')).toBe('v2');
     expect(await trashInLibrary(store, id)).toBe('Work');
-    expect((await listLibraryTrash(store)).map((q) => [q.id, q.bookId])).toEqual([[id, 'Work']]);
+    expect((await listLibraryTrash(store)).map((q) => [q.id, q.notebookId])).toEqual([[id, 'Work']]);
     expect(await fsp.readdir(path.join(dir, 'Work', '.trash'))).toContain(`${id}.md`);
-    expect((await restoreInLibrary(store, id)).bookId).toBe('Work');
+    expect((await restoreInLibrary(store, id)).notebookId).toBe('Work');
     await trashInLibrary(store, id);
     await deleteTrashedInLibrary(store, id);
     expect(await listLibraryTrash(store)).toEqual([]);
   });
 
-  it('refuses an ambiguous id until the book is named', async () => {
+  it('refuses an ambiguous id until the notebook is named', async () => {
     const backend = new NodeFsBackend(dir);
     await backend.writeTextAtomic('same.md', 'x');
     await backend.writeTextAtomic('Work/same.md', 'y');
-    await expect(locate(store, 'same')).rejects.toThrow(/name the book/);
-    expect((await locate(store, 'same', { book: 'Work' })).book.id).toBe('Work');
-    expect((await locate(store, 'same', { book: 'main' })).book.id).toBe('');
+    await expect(locate(store, 'same')).rejects.toThrow(/name the notebook/);
+    expect((await locate(store, 'same', { notebook: 'Work' })).notebook.id).toBe('Work');
+    expect((await locate(store, 'same', { notebook: 'main' })).notebook.id).toBe('');
   });
 
-  it('moves and copies between books through the store', async () => {
+  it('moves and copies between notebooks through the store', async () => {
     const id = await create('text');
     const moved = await moveInLibrary(store, id, 'Work');
-    expect(moved.toBook).toBe('Work');
+    expect(moved.toNotebook).toBe('Work');
     const copy = await copyInLibrary(store, moved.id, 'main');
-    expect((await listLibrary(store)).map((q) => q.bookId).sort()).toEqual(['', 'Work']);
+    expect((await listLibrary(store)).map((q) => q.notebookId).sort()).toEqual(['', 'Work']);
     expect(copy.id).not.toBe(moved.id);
   });
 });
@@ -170,29 +170,29 @@ describe('library: order', () => {
     expect(orderItems(items, 'manual').map((i) => i.id)).toEqual(['p', 'u2', 'u1', 'a', 'b']);
   });
 
-  it('lists a Manual book in its order and pinned QuKis of every book first', async () => {
-    await store.updateBook('Work', { listOrder: 'manual' });
+  it('lists a Manual notebook in its order and pinned QuKis of every notebook first', async () => {
+    await store.updateNotebook('Work', { listOrder: 'manual' });
     const w1 = await create('w1', 'Work');
     const w2 = await create('w2', 'Work');
     const m = await create('m');
     await changeMarks(store, w1, { order: 2 });
     await changeMarks(store, w2, { order: 1 });
-    expect((await listLibrary(store, { book: 'Work' })).map((q) => q.id)).toEqual([w2, w1]);
+    expect((await listLibrary(store, { notebook: 'Work' })).map((q) => q.id)).toEqual([w2, w1]);
     await changeMarks(store, w1, { pin: true });
     expect((await listLibrary(store)).map((q) => q.id)).toEqual([w1, m, w2]);
   });
 });
 
 describe('library: self-destruct sweep', () => {
-  it('sends expired QuKis of every book to their Trash, even when locked, and keeps the rest', async () => {
+  it('sends expired QuKis of every notebook to their Trash, even when locked, and keeps the rest', async () => {
     const a = await create('a');
     const b = await create('b', 'Work');
     const c = await create('c', 'Work');
     const backend = new NodeFsBackend(dir);
     const past = new Date(Date.now() - 1000).toISOString();
-    await (await store.book('')).setMarks(a, { expiresAt: past });
-    await (await store.book('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
-    await (await store.book('Work')).setMarks(c, { expiresAt: new Date(Date.now() + 3_600_000).toISOString() });
+    await (await store.notebook('')).setMarks(a, { expiresAt: past });
+    await (await store.notebook('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
+    await (await store.notebook('Work')).setMarks(c, { expiresAt: new Date(Date.now() + 3_600_000).toISOString() });
     const trashed = await sweepExpired(store);
     expect(trashed.map((t) => t.id).sort()).toEqual([a, b].sort());
     expect((await listLibrary(store)).map((q) => q.id)).toEqual([c]);

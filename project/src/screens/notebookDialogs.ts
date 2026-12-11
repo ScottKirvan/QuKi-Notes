@@ -1,11 +1,11 @@
-import type { BookInfo } from "quki-core";
+import type { NotebookInfo } from "quki-core";
 
 import type { BackDismissStack } from "../backDismissStack";
-import { bookTitle, readableTextOn } from "../bookLogic";
+import { notebookTitle, readableTextOn } from "../notebookLogic";
 
 export type RemoveChoice = "move" | "leave";
 
-export interface BookDialogs {
+export interface NotebookDialogs {
   /** A one-line text prompt; null when cancelled. */
   promptText: (options: {
     title: string;
@@ -16,29 +16,29 @@ export interface BookDialogs {
     allowEmpty?: boolean;
     message?: string;
   }) => Promise<string | null>;
-  /** Pick one of `books`, each shown with its label, colour and name; null when cancelled. */
-  pickBook: (options: { title: string; books: readonly BookInfo[] }) => Promise<BookInfo | null>;
+  /** Pick one of `notebooks`, each shown with its label, colour and name; null when cancelled. */
+  pickNotebook: (options: { title: string; notebooks: readonly NotebookInfo[] }) => Promise<NotebookInfo | null>;
   /** Pick a colour from `colours`; null when cancelled. */
   pickColour: (options: { title: string; colours: readonly string[]; current: string }) => Promise<string | null>;
-  /** What to do with a removed book's QuKis; null when cancelled. */
-  askRemove: (book: BookInfo) => Promise<RemoveChoice | null>;
+  /** What to do with a removed notebook's QuKis; null when cancelled. */
+  askRemove: (notebook: NotebookInfo) => Promise<RemoveChoice | null>;
   /** A choice between a short list of actions, for the "+" tab on a platform with more than one. */
   pickAction: (options: { title: string; actions: readonly { id: string; label: string }[] }) => Promise<string | null>;
 }
 
-export function paintBookChip(chip: HTMLElement, book: Pick<BookInfo, "label" | "colour">): void {
-  chip.textContent = book.label;
-  chip.style.backgroundColor = book.colour;
-  const text = readableTextOn(book.colour);
+export function paintNotebookChip(chip: HTMLElement, notebook: Pick<NotebookInfo, "label" | "colour">): void {
+  chip.textContent = notebook.label;
+  chip.style.backgroundColor = notebook.colour;
+  const text = readableTextOn(notebook.colour);
   if (text !== null) chip.style.color = text;
 }
 
 /**
- * The dialogs the book tabs and Move/Copy to book use. Each is a modal in the
+ * The dialogs the notebook tabs and Move/Copy to notebook use. Each is a modal in the
  * same overlay as the confirmation dialog, closed by its Cancel button, a tap
  * outside, Escape or Back.
  */
-export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissStack): BookDialogs {
+export function createNotebookDialogs(host: HTMLElement, backDismiss?: BackDismissStack): NotebookDialogs {
   function open<T>(
     build: (finish: (value: T) => void, dialog: HTMLElement) => HTMLElement | void,
     cancelled: T,
@@ -48,7 +48,7 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
       const overlay = document.createElement("div");
       overlay.className = "confirm-overlay";
       const dialog = document.createElement("div");
-      dialog.className = "confirm-dialog book-dialog";
+      dialog.className = "confirm-dialog notebook-dialog";
       dialog.setAttribute("role", role);
       dialog.setAttribute("aria-modal", "true");
       overlay.append(dialog);
@@ -99,21 +99,21 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
     promptText: (options) =>
       open<string | null>((finish, dialog) => {
         const form = document.createElement("form");
-        form.className = "book-dialog-form";
+        form.className = "notebook-dialog-form";
         const label = document.createElement("label");
-        label.className = "book-dialog-field";
+        label.className = "notebook-dialog-field";
         const caption = document.createElement("span");
         caption.textContent = options.label;
         const input = document.createElement("input");
         input.type = "text";
-        input.className = "book-dialog-input";
+        input.className = "notebook-dialog-input";
         input.value = options.value ?? "";
         input.maxLength = options.maxLength ?? 100;
         input.autocomplete = "off";
         input.spellcheck = false;
         label.append(caption, input);
-        const cancel = button("Cancel", "book-dialog-cancel");
-        const ok = button(options.confirmLabel, "book-dialog-ok");
+        const cancel = button("Cancel", "notebook-dialog-cancel");
+        const ok = button(options.confirmLabel, "notebook-dialog-ok");
         ok.type = "submit";
         const sync = (): void => {
           ok.disabled = !options.allowEmpty && input.value.trim() === "";
@@ -137,25 +137,25 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
         return input;
       }, null),
 
-    pickBook: (options) =>
-      open<BookInfo | null>((finish, dialog) => {
+    pickNotebook: (options) =>
+      open<NotebookInfo | null>((finish, dialog) => {
         const list = document.createElement("div");
-        list.className = "book-dialog-list";
+        list.className = "notebook-dialog-list";
         list.setAttribute("role", "group");
-        for (const book of options.books) {
-          const row = button("", "book-dialog-row");
-          row.dataset.book = book.id;
+        for (const notebook of options.notebooks) {
+          const row = button("", "notebook-dialog-row");
+          row.dataset.notebook = notebook.id;
           const chip = document.createElement("span");
-          chip.className = "book-chip";
-          paintBookChip(chip, book);
+          chip.className = "notebook-chip";
+          paintNotebookChip(chip, notebook);
           const name = document.createElement("span");
-          name.className = "book-dialog-name";
-          name.textContent = bookTitle(book);
+          name.className = "notebook-dialog-name";
+          name.textContent = notebookTitle(notebook);
           row.append(chip, name);
-          row.addEventListener("click", () => finish(book));
+          row.addEventListener("click", () => finish(notebook));
           list.append(row);
         }
-        const cancel = button("Cancel", "book-dialog-cancel");
+        const cancel = button("Cancel", "notebook-dialog-cancel");
         cancel.addEventListener("click", () => finish(null));
         dialog.append(heading(options.title), list, actionsRow(cancel));
       }, null),
@@ -163,9 +163,9 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
     pickColour: (options) =>
       open<string | null>((finish, dialog) => {
         const grid = document.createElement("div");
-        grid.className = "book-dialog-swatches";
+        grid.className = "notebook-dialog-swatches";
         for (const colour of options.colours) {
-          const swatch = button("", "book-swatch");
+          const swatch = button("", "notebook-swatch");
           swatch.dataset.colour = colour;
           swatch.style.backgroundColor = colour;
           swatch.setAttribute("aria-label", colour);
@@ -173,12 +173,12 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
           swatch.addEventListener("click", () => finish(colour));
           grid.append(swatch);
         }
-        const cancel = button("Cancel", "book-dialog-cancel");
+        const cancel = button("Cancel", "notebook-dialog-cancel");
         cancel.addEventListener("click", () => finish(null));
         dialog.append(heading(options.title), grid, actionsRow(cancel));
       }, null),
 
-    askRemove: (book) =>
+    askRemove: (notebook) =>
       open<RemoveChoice | null>(
         (finish, dialog) => {
           const message = document.createElement("p");
@@ -186,15 +186,15 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
           message.textContent =
             "Move its QuKis into the main folder, or leave them where they are? If you leave them, they leave the list, and nothing is deleted.";
           const stack = document.createElement("div");
-          stack.className = "book-dialog-stack";
-          const move = button("Move QuKis to the main folder", "book-remove-move");
-          const leave = button("Leave them", "book-remove-leave");
-          const cancel = button("Cancel", "book-dialog-cancel");
+          stack.className = "notebook-dialog-stack";
+          const move = button("Move QuKis to the main folder", "notebook-remove-move");
+          const leave = button("Leave them", "notebook-remove-leave");
+          const cancel = button("Cancel", "notebook-dialog-cancel");
           move.addEventListener("click", () => finish("move"));
           leave.addEventListener("click", () => finish("leave"));
           cancel.addEventListener("click", () => finish(null));
           stack.append(move, leave, cancel);
-          dialog.append(heading(`Remove ${bookTitle(book)}?`), message, stack);
+          dialog.append(heading(`Remove ${notebookTitle(notebook)}?`), message, stack);
         },
         null,
         "alertdialog",
@@ -203,14 +203,14 @@ export function createBookDialogs(host: HTMLElement, backDismiss?: BackDismissSt
     pickAction: (options) =>
       open<string | null>((finish, dialog) => {
         const stack = document.createElement("div");
-        stack.className = "book-dialog-stack";
+        stack.className = "notebook-dialog-stack";
         for (const action of options.actions) {
-          const b = button(action.label, "book-dialog-action");
+          const b = button(action.label, "notebook-dialog-action");
           b.dataset.action = action.id;
           b.addEventListener("click", () => finish(action.id));
           stack.append(b);
         }
-        const cancel = button("Cancel", "book-dialog-cancel");
+        const cancel = button("Cancel", "notebook-dialog-cancel");
         cancel.addEventListener("click", () => finish(null));
         stack.append(cancel);
         dialog.append(heading(options.title), stack);

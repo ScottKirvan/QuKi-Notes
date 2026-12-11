@@ -21,7 +21,7 @@ export interface TrayAction extends OrderedAction {
   look?: (item: QuKiSummary) => { label: string; icon: IconNode };
   /** Set apart from the others, as Delete is. */
   danger?: boolean;
-  /** True when the action is left out of the tray altogether (Move to book with Codex mode off). */
+  /** True when the action is left out of the tray altogether (Move to notebook with Codex mode off). */
   hidden?: () => boolean;
   disabled?: (item: QuKiSummary) => boolean;
   /** True when running it changes the list, so the list re-reads after it. The tray closes either way. */
@@ -34,8 +34,8 @@ export const TRAY_ORDER = {
   dogEar: 100,
   pin: 200,
   lock: 300,
-  moveToBook: 400,
-  copyToBook: 500,
+  moveToNotebook: 400,
+  copyToNotebook: 500,
   more: 900,
   delete: 1000,
 } as const;

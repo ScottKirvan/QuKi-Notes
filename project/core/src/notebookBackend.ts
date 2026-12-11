@@ -1,9 +1,9 @@
 import type { FileStat, StorageBackend } from './storageBackend.js';
 
 /**
- * A StorageBackend rooted at a subfolder of another one. A book is a flat
+ * A StorageBackend rooted at a subfolder of another one. A notebook is a flat
  * QuKi folder (STORAGE_CONTRACT.md rule 28), so a QuKiStore over this view
- * of its folder applies every rule to the book unchanged, with the book's
+ * of its folder applies every rule to the notebook unchanged, with the notebook's
  * own .meta, .trash, media and .quki.
  */
 export class PrefixedBackend implements StorageBackend {

@@ -6,8 +6,8 @@ import { QuKiStore } from "quki-core";
 import { NodeFsBackend } from "quki-core/node";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { BookRouter } from "./bookRouter";
-import { folderNameFor, importFolderAsBook, importableFiles, readFolderThrough } from "./folderImport";
+import { NotebookRouter } from "./notebookRouter";
+import { folderNameFor, importFolderAsNotebook, importableFiles, readFolderThrough } from "./folderImport";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -45,12 +45,12 @@ describe("importableFiles", () => {
   });
 });
 
-describe("importFolderAsBook", () => {
-  it("copies the QuKis and images into a new marked book and lists them as that book", async () => {
+describe("importFolderAsNotebook", () => {
+  it("copies the QuKis and images into a new marked notebook and lists them as that notebook", async () => {
     const root = await makeDir();
     const store = new QuKiStore(new NodeFsBackend(root));
-    const router = new BookRouter(store);
-    const book = await importFolderAsBook(
+    const router = new NotebookRouter(store);
+    const notebook = await importFolderAsNotebook(
       { backend: new NodeFsBackend(root), router },
       {
         name: "Old notes",
@@ -61,9 +61,9 @@ describe("importFolderAsBook", () => {
         ],
       },
     );
-    expect(book).toMatchObject({ id: "Old notes", name: "Old notes" });
-    expect((await store.listBook("Old notes")).map((q) => q.id)).toEqual(["a"]);
-    expect((await (await store.book("Old notes")).read("a")).body).toContain("alpha");
+    expect(notebook).toMatchObject({ id: "Old notes", name: "Old notes" });
+    expect((await store.listNotebook("Old notes")).map((q) => q.id)).toEqual(["a"]);
+    expect((await (await store.notebook("Old notes")).read("a")).body).toContain("alpha");
     expect([...(await new NodeFsBackend(root).readBinary("Old notes/media/p.png"))]).toEqual([1, 2, 3]);
     await expect(fsp.access(path.join(root, "Old notes", "skip.txt"))).rejects.toThrow();
   });
@@ -71,19 +71,19 @@ describe("importFolderAsBook", () => {
   it("numbers the folder when its name is taken and never overwrites", async () => {
     const root = await makeDir();
     const store = new QuKiStore(new NodeFsBackend(root));
-    const router = new BookRouter(store);
+    const router = new NotebookRouter(store);
     const deps = { backend: new NodeFsBackend(root), router };
-    await importFolderAsBook(deps, { name: "Notes", files: [{ path: "a.md", bytes: bytes("one") }] });
-    const second = await importFolderAsBook(deps, { name: "Notes", files: [{ path: "a.md", bytes: bytes("two") }] });
+    await importFolderAsNotebook(deps, { name: "Notes", files: [{ path: "a.md", bytes: bytes("one") }] });
+    const second = await importFolderAsNotebook(deps, { name: "Notes", files: [{ path: "a.md", bytes: bytes("two") }] });
     expect(second?.id).toBe("Notes 2");
-    expect((await (await store.book("Notes")).read("a")).body).toBe("one");
-    expect((await (await store.book("Notes 2")).read("a")).body).toBe("two");
+    expect((await (await store.notebook("Notes")).read("a")).body).toBe("one");
+    expect((await (await store.notebook("Notes 2")).read("a")).body).toBe("two");
   });
 
   it("does nothing for a folder with no QuKi", async () => {
     const root = await makeDir();
-    const router = new BookRouter(new QuKiStore(new NodeFsBackend(root)));
-    const result = await importFolderAsBook(
+    const router = new NotebookRouter(new QuKiStore(new NodeFsBackend(root)));
+    const result = await importFolderAsNotebook(
       { backend: new NodeFsBackend(root), router },
       { name: "Empty", files: [{ path: "media/p.png", bytes: bytes("x") }] },
     );

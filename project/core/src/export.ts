@@ -1,5 +1,5 @@
-import { PrefixedBackend } from './bookBackend.js';
-import { discoverBookFolders } from './books.js';
+import { PrefixedBackend } from './notebookBackend.js';
+import { discoverNotebookFolders } from './notebooks.js';
 import type { StorageBackend } from './storageBackend.js';
 import { buildTar, type TarEntry } from './tar.js';
 import type { ExportResult } from './types.js';
@@ -88,7 +88,7 @@ async function collectFolder(backend: StorageBackend): Promise<FolderContents> {
 
 /**
  * Produces a gzipped tar mirroring the QuKi folder layout exactly
- * (*.md, .meta/*.json, .trash/, media/, .quki/, and each book as a
+ * (*.md, .meta/*.json, .trash/, media/, .quki/, and each notebook as a
  * subfolder with the same layout) - extracting it recreates a usable QuKi
  * folder with no translation step. This is the "one portable
  * bundle" required by STORAGE_CONTRACT.md; the destination to write it to is
@@ -96,20 +96,20 @@ async function collectFolder(backend: StorageBackend): Promise<FolderContents> {
  * the QuKi folder the core is scoped to. `.quki/` is walked and included
  * whole (rule 20: "included as a whole, not item by item, so export never
  * has to be updated as `.quki/` grows"), not enumerated by known filename
- * patterns the way `.md`/`.meta` are. Books are the marked subfolders
- * (rule 28); the counts cover every book.
+ * patterns the way `.md`/`.meta` are. Notebooks are the marked subfolders
+ * (rule 28); the counts cover every notebook.
  */
 export async function exportLibrary(backend: StorageBackend): Promise<ExportResult> {
   const main = await collectFolder(backend);
   const entries = [...main.entries];
   let { activeCount, trashCount, mediaCount } = main;
 
-  for (const folder of await discoverBookFolders(backend)) {
-    const book = await collectFolder(new PrefixedBackend(backend, folder));
-    entries.push(...book.entries.map((e) => ({ ...e, path: `${folder}/${e.path}` })));
-    activeCount += book.activeCount;
-    trashCount += book.trashCount;
-    mediaCount += book.mediaCount;
+  for (const folder of await discoverNotebookFolders(backend)) {
+    const notebook = await collectFolder(new PrefixedBackend(backend, folder));
+    entries.push(...notebook.entries.map((e) => ({ ...e, path: `${folder}/${e.path}` })));
+    activeCount += notebook.activeCount;
+    trashCount += notebook.trashCount;
+    mediaCount += notebook.mediaCount;
   }
 
   const tar = buildTar(entries);

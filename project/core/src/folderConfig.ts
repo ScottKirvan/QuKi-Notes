@@ -1,16 +1,16 @@
 import type { StorageBackend } from './storageBackend.js';
 
-/** The list orders a book has (STORAGE_CONTRACT.md rule 30). */
+/** The list orders a notebook has (STORAGE_CONTRACT.md rule 30). */
 export type ListOrder = 'newest' | 'manual';
 
 export const DEFAULT_LIST_ORDER: ListOrder = 'newest';
 
 /**
- * A book's own configuration (rules 20, 21, 28 and 30). In a subfolder the
- * file's existence is the book marker; the main folder, the first book, has
+ * A notebook's own configuration (rules 20, 21, 28 and 30). In a subfolder the
+ * file's existence is the notebook marker; the main folder, the first notebook, has
  * one too but needs none.
  */
-export const FOLDER_CONFIG_PATH = '.quki/book.json';
+export const FOLDER_CONFIG_PATH = '.quki/notebook.json';
 
 export type RawConfig = Record<string, unknown>;
 

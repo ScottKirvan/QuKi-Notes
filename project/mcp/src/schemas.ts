@@ -4,7 +4,7 @@ export const marksShape = z
   .object({
     dogEaredAt: z.string().optional().describe('Dog-eared: ISO time it was dog-eared.'),
     pinnedAt: z.string().optional().describe('Pinned: ISO time; pinned QuKis list first, most recently pinned first.'),
-    order: z.number().optional().describe('Place in a Manual-order book.'),
+    order: z.number().optional().describe('Place in a Manual-order notebook.'),
     sortAt: z.string().optional(),
     sortAtFor: z.string().optional(),
     lockedAt: z.string().optional().describe('Locked (read-only) since this ISO time.'),
@@ -14,15 +14,15 @@ export const marksShape = z
   })
   .describe("The QuKi's marks; only the fields that are set.");
 
-export const bookTagShape = {
-  bookId: z.string().describe('The book holding the QuKi: its folder name, or "" for the main QuKi folder.'),
-  bookLabel: z.string(),
-  bookName: z.string().nullable(),
+export const notebookTagShape = {
+  notebookId: z.string().describe('The notebook holding the QuKi: its folder name, or "" for the main QuKi folder.'),
+  notebookLabel: z.string(),
+  notebookName: z.string().nullable(),
   locked: z.boolean().describe('True when the QuKi is locked: it cannot be edited, trashed or moved until unlocked.'),
 };
 
 export const quKiSummaryShape = {
-  ...bookTagShape,
+  ...notebookTagShape,
   marks: marksShape,
   id: z.string(),
   filename: z.string(),
@@ -56,8 +56,8 @@ export const searchOutputShape = {
   ),
 };
 
-export const bookShape = {
-  id: z.string().describe("\"\" for the main QuKi folder, otherwise the book's folder name."),
+export const notebookShape = {
+  id: z.string().describe("\"\" for the main QuKi folder, otherwise the notebook's folder name."),
   label: z.string(),
   name: z.string().nullable(),
   colour: z.string(),
@@ -65,7 +65,7 @@ export const bookShape = {
 };
 
 export const quKiDetailShape = {
-  ...bookTagShape,
+  ...notebookTagShape,
   marks: marksShape,
   id: z.string(),
   filename: z.string(),
@@ -77,7 +77,7 @@ export const quKiDetailShape = {
 export const saveResultShape = {
   status: z.enum(['saved', 'skipped-empty', 'conflict']),
   id: z.string().nullable(),
-  bookId: z.string().describe('The book the QuKi is in.'),
+  notebookId: z.string().describe('The notebook the QuKi is in.'),
   filename: z.string().optional(),
   createdAt: z.string().optional(),
   modifiedAt: z.string().optional(),

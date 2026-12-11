@@ -11,7 +11,7 @@ import {
   moveInLibrary,
   QuKiStore,
   readInLibrary,
-  resolveBook,
+  resolveNotebook,
   restoreInLibrary,
   saveInLibrary,
   searchLibrary,
@@ -40,31 +40,31 @@ async function readStdin(): Promise<string> {
 
 const USAGE =
   'usage: quki --dir <path> <command> [args]\n' +
-  'Every command that lists or searches covers all books unless --book <folder|main> is given; a command that takes an id\n' +
-  'finds it in whichever book holds it (--book names the book when two have the same id).\n' +
-  'commands: list [--trash] [--book <b>] | read <id> [--trash] [--book <b>] | ' +
-  'save [--id <id>] (--file <path> | --stdin) [--expected-modified-at <iso>] [--book <b>] | ' +
-  'trash <id> | restore <id> | delete <id> [--keep-images]  (each with [--book <b>]) | ' +
-  'empty-trash (--book <b> | --all-books) [--keep-images] | purge-expired [--book <b>] [--keep-images] | ' +
-  'search <query> [--trash] [--book <b>] | export <outFile> | write-image <path> [--ext <ext>] [--book <b>] | ' +
+  'Every command that lists or searches covers all notebooks unless --notebook <folder|main> is given; a command that takes an id\n' +
+  'finds it in whichever notebook holds it (--notebook names the notebook when two have the same id).\n' +
+  'commands: list [--trash] [--notebook <b>] | read <id> [--trash] [--notebook <b>] | ' +
+  'save [--id <id>] (--file <path> | --stdin) [--expected-modified-at <iso>] [--notebook <b>] | ' +
+  'trash <id> | restore <id> | delete <id> [--keep-images]  (each with [--notebook <b>]) | ' +
+  'empty-trash (--notebook <b> | --all-notebooks) [--keep-images] | purge-expired [--notebook <b>] [--keep-images] | ' +
+  'search <query> [--trash] [--notebook <b>] | export <outFile> | write-image <path> [--ext <ext>] [--notebook <b>] | ' +
   'set-marks <id> [--dog-ear on|off] [--pin on|off] [--lock on|off] [--lock-allows-checks on|off] ' +
-  '[--self-destruct <1h|3d|2w|never>] [--order <number|none>] [--book <b>] | ' +
-  'move <id> --to <book> [--book <from>] [--keep-images] | copy <id> --to <book> [--book <from>] | ' +
-  'books | book-create <folder> [--label <l>] [--name <n>] [--colour <c>] [--list-order newest|manual] | ' +
-  'book-update <book> [--label <l>] [--name <n|"">] [--colour <c>] [--list-order newest|manual] | ' +
-  'book-remove <book> [--move-to-main] [--keep-images]\n' +
+  '[--self-destruct <1h|3d|2w|never>] [--order <number|none>] [--notebook <b>] | ' +
+  'move <id> --to <notebook> [--notebook <from>] [--keep-images] | copy <id> --to <notebook> [--notebook <from>] | ' +
+  'notebooks | notebook-create <folder> [--label <l>] [--name <n>] [--colour <c>] [--list-order newest|manual] | ' +
+  'notebook-update <notebook> [--label <l>] [--name <n|"">] [--colour <c>] [--list-order newest|manual] | ' +
+  'notebook-remove <notebook> [--move-to-main] [--keep-images]\n' +
   'A locked QuKi cannot be edited, trashed or moved (copy is allowed); unlock it with set-marks --lock off.\n' +
   'Self-destructed QuKis are moved to Trash at the start of every command.';
 
 const ARG_SPEC: ArgSpec = {
-  booleanFlags: ['trash', 'stdin', 'keep-images', 'all-books', 'move-to-main'],
+  booleanFlags: ['trash', 'stdin', 'keep-images', 'all-notebooks', 'move-to-main'],
   valueFlags: [
     'dir',
     'id',
     'file',
     'expected-modified-at',
     'ext',
-    'book',
+    'notebook',
     'to',
     'label',
     'name',
@@ -114,23 +114,23 @@ async function main(): Promise<void> {
   if (!command) fail(USAGE);
 
   const store = new QuKiStore(new NodeFsBackend(dir));
-  const book = stringFlag(flags, 'book');
+  const notebook = stringFlag(flags, 'notebook');
   const deleteOrphanedImages = !flags['keep-images'];
 
   const swept = await sweepExpired(store);
   if (swept.length > 0) {
     process.stderr.write(
-      `Self-destructed ${swept.length} QuKi(s) to Trash: ${swept.map((s) => (s.bookId === '' ? s.id : `${s.bookId}/${s.id}`)).join(', ')}\n`,
+      `Self-destructed ${swept.length} QuKi(s) to Trash: ${swept.map((s) => (s.notebookId === '' ? s.id : `${s.notebookId}/${s.id}`)).join(', ')}\n`,
     );
   }
 
   switch (command) {
     case 'list': {
-      printJson(flags.trash ? await listLibraryTrash(store, { book }) : await listLibrary(store, { book }));
+      printJson(flags.trash ? await listLibraryTrash(store, { notebook }) : await listLibrary(store, { notebook }));
       break;
     }
     case 'read': {
-      printJson(await readInLibrary(store, requireId(positional, 'read'), { book, trash: Boolean(flags.trash) }));
+      printJson(await readInLibrary(store, requireId(positional, 'read'), { notebook, trash: Boolean(flags.trash) }));
       break;
     }
     case 'save': {
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
         id,
         body,
         expectedModifiedAt: stringFlag(flags, 'expected-modified-at'),
-        book,
+        notebook,
       });
       printJson(result);
       if (result.status === 'conflict') process.exitCode = 2;
@@ -156,40 +156,40 @@ async function main(): Promise<void> {
     }
     case 'trash': {
       const id = requireId(positional, 'trash');
-      printJson({ status: 'trashed', id, bookId: await trashInLibrary(store, id, { book }) });
+      printJson({ status: 'trashed', id, notebookId: await trashInLibrary(store, id, { notebook }) });
       break;
     }
     case 'restore': {
       const id = requireId(positional, 'restore');
-      printJson({ status: 'restored', ...(await restoreInLibrary(store, id, { book })) });
+      printJson({ status: 'restored', ...(await restoreInLibrary(store, id, { notebook })) });
       break;
     }
     case 'delete': {
       const id = requireId(positional, 'delete');
-      const bookId = await deleteTrashedInLibrary(store, id, { book, deleteOrphanedImages });
-      printJson({ status: 'deleted', id, bookId });
+      const notebookId = await deleteTrashedInLibrary(store, id, { notebook, deleteOrphanedImages });
+      printJson({ status: 'deleted', id, notebookId });
       break;
     }
     case 'empty-trash': {
-      if (book === undefined && !flags['all-books']) fail('empty-trash needs --book <b> or --all-books');
+      if (notebook === undefined && !flags['all-notebooks']) fail('empty-trash needs --notebook <b> or --all-notebooks');
       let deletedCount = 0;
-      const books = book === undefined ? await store.listBooks() : [await resolveBook(store, book)];
-      for (const b of books) deletedCount += (await (await store.book(b.id)).emptyTrash({ deleteOrphanedImages })).deletedCount;
+      const notebooks = notebook === undefined ? await store.listNotebooks() : [await resolveNotebook(store, notebook)];
+      for (const b of notebooks) deletedCount += (await (await store.notebook(b.id)).emptyTrash({ deleteOrphanedImages })).deletedCount;
       printJson({ deletedCount });
       break;
     }
     case 'purge-expired': {
-      if (book === undefined) {
+      if (notebook === undefined) {
         printJson(await store.purgeExpiredTrashAll({ deleteOrphanedImages }));
       } else {
-        const b = await resolveBook(store, book);
-        const { purgedIds } = await (await store.book(b.id)).purgeExpiredTrash({ deleteOrphanedImages });
-        printJson({ purged: purgedIds.map((id) => ({ bookId: b.id, id })) });
+        const b = await resolveNotebook(store, notebook);
+        const { purgedIds } = await (await store.notebook(b.id)).purgeExpiredTrash({ deleteOrphanedImages });
+        printJson({ purged: purgedIds.map((id) => ({ notebookId: b.id, id })) });
       }
       break;
     }
     case 'search': {
-      const matches = await searchLibrary(store, positional[1] ?? '', { book, includeTrash: Boolean(flags.trash) });
+      const matches = await searchLibrary(store, positional[1] ?? '', { notebook, includeTrash: Boolean(flags.trash) });
       printJson(matches.map((m) => ({ ...m.item, snippet: m.snippet })));
       break;
     }
@@ -210,8 +210,8 @@ async function main(): Promise<void> {
       const filePath = positional[1];
       if (!filePath) fail('write-image requires a source file path');
       const ext = stringFlag(flags, 'ext') ?? filePath.split('.').pop() ?? 'bin';
-      const target = await resolveBook(store, book);
-      printJson({ bookId: target.id, ...(await (await store.book(target.id)).writeImage(readFileSync(filePath), ext)) });
+      const target = await resolveNotebook(store, notebook);
+      printJson({ notebookId: target.id, ...(await (await store.notebook(target.id)).writeImage(readFileSync(filePath), ext)) });
       break;
     }
     case 'set-marks': {
@@ -228,30 +228,30 @@ async function main(): Promise<void> {
         order,
       };
       if (Object.values(changes).every((v) => v === undefined)) fail('set-marks needs at least one mark flag');
-      printJson(await changeMarks(store, id, changes, { book }));
+      printJson(await changeMarks(store, id, changes, { notebook }));
       break;
     }
     case 'move':
     case 'copy': {
       const id = requireId(positional, command);
       const to = stringFlag(flags, 'to');
-      if (to === undefined) fail(`${command} requires --to <book>`);
+      if (to === undefined) fail(`${command} requires --to <notebook>`);
       printJson(
         command === 'move'
-          ? await moveInLibrary(store, id, to, { book, deleteOrphanedImages })
-          : await copyInLibrary(store, id, to, { book }),
+          ? await moveInLibrary(store, id, to, { notebook, deleteOrphanedImages })
+          : await copyInLibrary(store, id, to, { notebook }),
       );
       break;
     }
-    case 'books': {
-      printJson(await store.listBooks());
+    case 'notebooks': {
+      printJson(await store.listNotebooks());
       break;
     }
-    case 'book-create': {
+    case 'notebook-create': {
       const folder = positional[1];
-      if (!folder) fail('book-create requires a folder name');
+      if (!folder) fail('notebook-create requires a folder name');
       printJson(
-        await store.createBook({
+        await store.createNotebook({
           folder,
           label: stringFlag(flags, 'label'),
           name: stringFlag(flags, 'name'),
@@ -261,12 +261,12 @@ async function main(): Promise<void> {
       );
       break;
     }
-    case 'book-update': {
+    case 'notebook-update': {
       const target = positional[1];
-      if (!target) fail('book-update requires a book');
+      if (!target) fail('notebook-update requires a notebook');
       const name = stringFlag(flags, 'name');
       printJson(
-        await store.updateBook((await resolveBook(store, target)).id, {
+        await store.updateNotebook((await resolveNotebook(store, target)).id, {
           label: stringFlag(flags, 'label'),
           name: name === '' ? null : name,
           colour: stringFlag(flags, 'colour'),
@@ -275,14 +275,14 @@ async function main(): Promise<void> {
       );
       break;
     }
-    case 'book-remove': {
+    case 'notebook-remove': {
       const target = positional[1];
-      if (!target) fail('book-remove requires a book');
-      const id = (await resolveBook(store, target)).id;
+      if (!target) fail('notebook-remove requires a notebook');
+      const id = (await resolveNotebook(store, target)).id;
       printJson({
         status: 'removed',
-        book: id,
-        ...(await store.removeBook(id, { moveQuKisToMain: Boolean(flags['move-to-main']), deleteOrphanedImages })),
+        notebook: id,
+        ...(await store.removeNotebook(id, { moveQuKisToMain: Boolean(flags['move-to-main']), deleteOrphanedImages })),
       });
       break;
     }

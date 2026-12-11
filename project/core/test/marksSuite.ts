@@ -350,14 +350,14 @@ export function describeMarks(label: string, makeBackend: () => Promise<StorageB
 
       it('keeps the other fields of the file', async () => {
         await backend.mkdirp('.quki');
-        await backend.writeTextAtomic('.quki/book.json', JSON.stringify({ label: 'A', colour: 'red' }));
+        await backend.writeTextAtomic('.quki/notebook.json', JSON.stringify({ label: 'A', colour: 'red' }));
         await store.setListOrder('manual');
-        expect(JSON.parse(await backend.readText('.quki/book.json'))).toEqual({ label: 'A', colour: 'red', listOrder: 'manual' });
+        expect(JSON.parse(await backend.readText('.quki/notebook.json'))).toEqual({ label: 'A', colour: 'red', listOrder: 'manual' });
       });
 
       it.each(['not json', '[]', '{"listOrder":"sideways"}', '{"listOrder":3}'])('falls back to Newest first for %s', async (raw) => {
         await backend.mkdirp('.quki');
-        await backend.writeTextAtomic('.quki/book.json', raw);
+        await backend.writeTextAtomic('.quki/notebook.json', raw);
         expect(await store.getListOrder()).toBe('newest');
         const id = await create('still here');
         expect((await store.list()).map((q) => q.id)).toEqual([id]);
