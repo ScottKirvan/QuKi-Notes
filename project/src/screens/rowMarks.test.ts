@@ -11,6 +11,11 @@ describe("rowMarkIds", () => {
     expect(rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z" })).toEqual(["lock"]);
   });
 
+  it("shows the dog-ear icon for a dog-eared QuKi, before the lock icon", () => {
+    expect(rowMarkIds({ dogEaredAt: "2026-12-10T00:00:00.000Z" })).toEqual(["dog-ear"]);
+    expect(rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z", dogEaredAt: "2026-12-10T00:00:00.000Z" })).toEqual(["dog-ear", "lock"]);
+  });
+
   it("ignores marks that have no icon yet", () => {
     expect(rowMarkIds({ caret: 4, lockAllowsChecks: true })).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleHelp, Plus, Settings } from "lucide";
+import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
 import { findMatches, type QuKiStore, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
@@ -21,6 +21,8 @@ export interface ListViewCallbacks {
   /** The buttons in a row's swipe tray (BEHAVIOR_SPEC.md §5), drawn in order; later features register theirs. */
   trayActions: ActionRegistry<TrayAction>;
   onBack: () => void;
+  /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
+  onUnfoldAll: () => Promise<void>;
 }
 
 export interface ListView {
@@ -53,6 +55,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       <button type="button" class="back-btn"></button>
       <h1>QuKis</h1>
       <div class="view-actions">
+        <button type="button" class="unfold-all-btn" hidden></button>
         <button type="button" class="new-btn"></button>
         <button type="button" class="help-btn"></button>
         <button type="button" class="settings-btn"></button>
@@ -65,6 +68,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
   `;
 
   const backBtn = container.querySelector<HTMLButtonElement>(".back-btn")!;
+  const unfoldAllBtn = container.querySelector<HTMLButtonElement>(".unfold-all-btn")!;
   const newBtn = container.querySelector<HTMLButtonElement>(".new-btn")!;
   const helpBtn = container.querySelector<HTMLButtonElement>(".help-btn")!;
   const settingsBtn = container.querySelector<HTMLButtonElement>(".settings-btn")!;
@@ -72,6 +76,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
   const listBody = container.querySelector<HTMLDivElement>(".list-body")!;
 
   setIconButton(backBtn, ArrowLeft, "Back to editor");
+  setIconButton(unfoldAllBtn, BookmarkX, "Unfold all");
   setIconButton(newBtn, Plus, "New");
   setIconButton(helpBtn, CircleHelp, "Help");
   setIconButton(settingsBtn, Settings, "Settings");
@@ -111,6 +116,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
   }
 
   function renderRows(entries: ListEntry[], query: string): void {
+    if (query === "") unfoldAllBtn.hidden = !entries.some((entry) => entry.item.marks.dogEaredAt !== undefined);
     if (entries.length === 0) {
       const empty = document.createElement("p");
       empty.className = "empty-state";
@@ -206,6 +212,9 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     void callbacks.onNewQuKi();
   });
   settingsBtn.addEventListener("click", () => callbacks.onOpenSettings());
+  unfoldAllBtn.addEventListener("click", () => {
+    void callbacks.onUnfoldAll().then(refresh);
+  });
 
   return {
     element: container,

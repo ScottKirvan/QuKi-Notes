@@ -75,6 +75,10 @@ import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMe
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
+import { flipSet, flipTarget, isDogEared, toggleDogEarPatch, unfoldPatch, type FlipDirection } from "./dogEar";
+import { createDogEarCorner } from "./dogEarCorner";
+import { attachFlipGesture } from "./flipGesture";
+import { createDogEarSection, createDogEarTrayAction } from "./screens/dogEarActions";
 import { createSettingsView } from "./screens/settingsView";
 import { createSetupView } from "./screens/setupView";
 import { createAndroidPermissionView } from "./screens/androidPermissionView";
@@ -803,6 +807,8 @@ async function init(): Promise<void> {
   lockIndicator.hidden = true;
   lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
   host.append(lockIndicator);
+  let openDogEared = false;
+  const dogEarCorner = createDogEarCorner(host, () => void toggleDogEarOfOpenQuKi());
   wordCount = createWordCountReadout(
     host,
     view.scrollDOM,
@@ -1039,6 +1045,7 @@ async function init(): Promise<void> {
 
   function updateDeleteButtonState(): void {
     deleteBtn.disabled = autoSave.currentId === null || isLocked(view.state);
+    dogEarCorner.show({ dogEared: openDogEared, enabled: autoSave.currentId !== null });
   }
   updateDeleteButtonState();
 
@@ -1071,7 +1078,71 @@ async function init(): Promise<void> {
     } finally {
       suppressAutoSaveNotify = false;
     }
+    openDogEared = isDogEared(marks);
     applyLock(marks);
+  }
+
+  /** The editor's corner follows the open QuKi's dog-ear mark (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"). */
+  function applyDogEar(marks: QuKiMarks): void {
+    openDogEared = isDogEared(marks);
+    updateDeleteButtonState();
+  }
+
+  async function toggleDogEarOfOpenQuKi(): Promise<void> {
+    const id = autoSave.currentId;
+    if (id === null) return;
+    try {
+      const marks = await store.setMarks(id, toggleDogEarPatch({ dogEaredAt: openDogEared ? "open" : undefined }, new Date()));
+      if (id === autoSave.currentId) applyDogEar(marks);
+    } catch (error) {
+      dogEarDeps.onError(error);
+    }
+  }
+
+  async function unfoldAll(): Promise<void> {
+    try {
+      for (const item of await store.list()) {
+        if (!isDogEared(item.marks)) continue;
+        const marks = await store.setMarks(item.id, unfoldPatch());
+        if (item.id === autoSave.currentId) applyDogEar(marks);
+      }
+    } catch (error) {
+      dogEarDeps.onError(error);
+    }
+  }
+
+  const rememberedSelections = new Map<string, { anchor: number; head: number }>();
+  let flipping = false;
+
+  /** BEHAVIOR_SPEC.md §4 "Dog-ear and flipping": same editor, no new stop, saved first, selections kept per QuKi. */
+  async function flip(direction: FlipDirection, before: { anchor: number; head: number }): Promise<void> {
+    if (flipping) return;
+    flipping = true;
+    try {
+      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before flipping."))) return;
+      const fromId = autoSave.currentId;
+      let items;
+      try {
+        items = await store.list();
+      } catch (error) {
+        console.error("Flip could not read the list:", error);
+        recordFailure("flip-list", error);
+        showToast("Could not flip to another QuKi.", 2000);
+        return;
+      }
+      const target = flipTarget(flipSet(items), fromId, direction);
+      if (target === null) return;
+      if (!(await switchEditorToQuKi(target))) return;
+      if (fromId !== null) rememberedSelections.set(fromId, before);
+      const remembered = rememberedSelections.get(target);
+      if (remembered) {
+        const length = view.state.doc.length;
+        view.dispatch({ selection: { anchor: Math.min(remembered.anchor, length), head: Math.min(remembered.head, length) } });
+      }
+      void refreshQuKisButton();
+    } finally {
+      flipping = false;
+    }
   }
 
   /** Makes the editor follow the open QuKi's lock marks (BEHAVIOR_SPEC.md §4 "Lock"). */
@@ -1508,6 +1579,17 @@ async function init(): Promise<void> {
   // The QuKi menu, Properties and the list's tray are each a registry that
   // later features add to (BEHAVIOR_SPEC.md §4, §5); this is the only place
   // that knows what is registered today.
+  const dogEarDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onChanged: (id: string, marks: QuKiMarks): void => {
+      if (id === autoSave.currentId) applyDogEar(marks);
+    },
+    onError: (error: unknown): void => {
+      console.error("Dog-ear could not be changed:", error);
+      recordFailure("dog-ear-set-marks", error);
+      showToast("Could not change the dog-ear.", 2000);
+    },
+  };
   const lockDeps = {
     setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
     onChanged: (id: string, marks: QuKiMarks): void => {
@@ -1520,6 +1602,7 @@ async function init(): Promise<void> {
     },
   };
   const propertiesSections = createActionRegistry<PropertiesSection>();
+  propertiesSections.register(createDogEarSection(dogEarDeps));
   propertiesSections.register(createLockSection(lockDeps));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
@@ -1549,6 +1632,7 @@ async function init(): Promise<void> {
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
   const trayActions = createActionRegistry<TrayAction>();
+  trayActions.register(createDogEarTrayAction(dogEarDeps));
   trayActions.register(createLockTrayAction(lockDeps));
   trayActions.register({
     id: "more",
@@ -1570,11 +1654,22 @@ async function init(): Promise<void> {
 
   const listView = createListView(store, viewElements.list, {
     onOpenQuKi: openQuKiInEditor,
+    onUnfoldAll: unfoldAll,
     onNewQuKi: startNewQuKi,
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
     trayActions,
     onBack: popView,
+  });
+
+  attachFlipGesture(view.scrollDOM, {
+    snapshot: () => {
+      const { anchor, head } = view.state.selection.main;
+      return { anchor, head };
+    },
+    hasSelection: () => !view.state.selection.main.empty,
+    enabled: () => navigator_.current === "editor" && !flipping,
+    onFlip: (direction, before) => void flip(direction, before),
   });
 
   createSettingsView(viewElements.settings, {
