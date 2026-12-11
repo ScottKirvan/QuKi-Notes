@@ -4,6 +4,8 @@ import { bodyMatches, buildSearchSnippet } from './searchSnippet.js';
 import { PrefixedBackend } from './bookBackend.js';
 import {
   assertValidBookFolder,
+  assertValidPosition,
+  orderBooks,
   assertValidColour,
   assertValidLabel,
   assertValidName,
@@ -729,7 +731,7 @@ export class QuKiStore {
       readFolderConfig(this.backend),
       ...folders.map((f) => readFolderConfig(new PrefixedBackend(this.backend, f))),
     ]);
-    return [MAIN_BOOK_ID, ...folders].map((id, i) => parseBookConfig(configs[i]!, id, i));
+    return orderBooks([MAIN_BOOK_ID, ...folders].map((id, i) => parseBookConfig(configs[i]!, id, i)));
   }
 
   async getBook(bookId: string): Promise<BookInfo> {
@@ -789,24 +791,20 @@ export class QuKiStore {
   /** Changes only the fields named; `name: null` clears the name. Every other field of the book's configuration is kept. */
   async updateBook(
     bookId: string,
-    patch: { label?: string; name?: string | null; colour?: string; listOrder?: ListOrder },
+    patch: { label?: string; name?: string | null; colour?: string; listOrder?: ListOrder; position?: number },
   ): Promise<BookInfo> {
     this.assertMainFolder();
     if (patch.label !== undefined) assertValidLabel(patch.label);
     if (patch.colour !== undefined) assertValidColour(patch.colour);
     if (patch.name !== undefined && patch.name !== null) assertValidName(patch.name);
+    if (patch.position !== undefined) assertValidPosition(patch.position);
     if (patch.listOrder !== undefined && patch.listOrder !== 'newest' && patch.listOrder !== 'manual') {
       throw new InvalidBookError(`Invalid list order: ${JSON.stringify(patch.listOrder)}`);
     }
     const target = await this.book(bookId);
-    await target.runExclusive('.quki', () =>
-      updateFolderConfig(target.backend, {
-        label: patch.label,
-        name: patch.name,
-        colour: patch.colour,
-        listOrder: patch.listOrder,
-      }),
-    );
+    // updateFolderConfig removes a field whose value is undefined, so only the fields named go in.
+    const named = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
+    await target.runExclusive('.quki', () => updateFolderConfig(target.backend, named));
     return this.getBook(bookId);
   }
 

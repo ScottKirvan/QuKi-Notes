@@ -60,7 +60,9 @@ export interface SettingsViewCallbacks {
   showWordCount: { get: () => boolean; set: (value: boolean) => void };
   /** How long the app must be out of sight before coming back starts a new QuKi. */
   newQuKiAfterAway: { get: () => AwayMinutes; set: (value: AwayMinutes) => void };
-  /** The QuKi list's order, kept in the folder's `.quki/` configuration rather than on this device. */
+  /** Codex mode (BEHAVIOR_SPEC.md section 7): the book tabs and Move/Copy to book. Kept on this device. */
+  codexMode: { get: () => boolean; set: (value: boolean) => void };
+  /** The list order of the current book (the main list with Codex mode off), kept in that folder's `.quki/` configuration rather than on this device. */
   listOrder: { get: () => Promise<ListOrder>; set: (value: ListOrder) => Promise<void> };
   /**
    * Settings -> Export (STORAGE_CONTRACT.md "The core API": "a single call
@@ -112,6 +114,8 @@ const STORAGE_NOTE =
 const FILESYSTEM_STORAGE_TITLE = "Filesystem storage";
 const APP_STORAGE_TITLE = "App storage (private)";
 const APP_STORAGE_SUBTITLE = "Files will be removed on uninstall. Change location.";
+
+const CODEX_HELP_URL = "https://www.scottkirvan.com/QuKi-Notes/user-guide/settings";
 
 export function createSettingsView(container: HTMLElement, callbacks: SettingsViewCallbacks): SettingsView {
   const storageSectionHtml = callbacks.storage
@@ -188,6 +192,18 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
         </label>
       </section>
       <section class="settings-section">
+        <h2>Codex mode</h2>
+        <label class="settings-row">
+          <span>Codex mode</span>
+          <input type="checkbox" class="codex-mode-toggle" />
+        </label>
+        <p class="settings-note codex-mode-note">
+          Group your QuKis into books, each with its own tab along the top of the QuKi list, and move or copy a QuKi between them.
+          With it off, the list shows every QuKi from every book, and nothing is hidden or deleted.
+          <a class="codex-mode-help" href="${CODEX_HELP_URL}" target="_blank" rel="noopener noreferrer">Learn more</a>
+        </p>
+      </section>
+      <section class="settings-section">
         <h2>Diagnostics</h2>
         ${
           callbacks.failureLog
@@ -243,6 +259,13 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
   wordCountToggle.checked = callbacks.showWordCount.get();
   wordCountToggle.addEventListener("change", () => {
     callbacks.showWordCount.set(wordCountToggle.checked);
+  });
+
+  const codexModeToggle = container.querySelector<HTMLInputElement>(".codex-mode-toggle")!;
+  codexModeToggle.checked = callbacks.codexMode.get();
+  codexModeToggle.addEventListener("change", () => {
+    callbacks.codexMode.set(codexModeToggle.checked);
+    loadListOrder();
   });
 
   const awaySelect = container.querySelector<HTMLSelectElement>(".away-select")!;

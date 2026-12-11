@@ -1,7 +1,8 @@
 import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
-import { findMatches, type ListOrder, type QuKiStore, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
+import { findMatches, type ListOrder, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
+import type { RoutedStore } from "../bookRouter";
 import { orderItems, planMove } from "../listOrder";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
@@ -25,6 +26,8 @@ export interface ListViewCallbacks {
   onBack: () => void;
   /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
   onUnfoldAll: () => Promise<void>;
+  /** The book tabs (BEHAVIOR_SPEC.md section 5 "Books"), drawn under the header; they decide for themselves when to show. */
+  bookTabs?: { element: HTMLElement; refresh: () => Promise<void> };
   /** Runs each time the list opens, before it reads the folder (the self-destruct check, STORAGE_CONTRACT.md rule 27). */
   beforeOpen?: () => Promise<void>;
   /** A drag could not be saved. */
@@ -57,7 +60,7 @@ interface ListEntry extends SearchMatch {
   preview: string | null;
 }
 
-export function createListView(store: QuKiStore, container: HTMLElement, callbacks: ListViewCallbacks): ListView {
+export function createListView(store: RoutedStore, container: HTMLElement, callbacks: ListViewCallbacks): ListView {
   container.innerHTML = `
     <header class="view-header">
       <button type="button" class="back-btn"></button>
@@ -69,6 +72,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
         <button type="button" class="settings-btn"></button>
       </div>
     </header>
+    <div class="book-tabs-slot"></div>
     <div class="search-bar">
       <input type="search" class="search-input" placeholder="Search QuKis" aria-label="Search QuKis" />
     </div>
@@ -82,6 +86,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
   const settingsBtn = container.querySelector<HTMLButtonElement>(".settings-btn")!;
   const searchInput = container.querySelector<HTMLInputElement>(".search-input")!;
   const listBody = container.querySelector<HTMLDivElement>(".list-body")!;
+  if (callbacks.bookTabs) container.querySelector(".book-tabs-slot")!.append(callbacks.bookTabs.element);
 
   setIconButton(backBtn, ArrowLeft, "Back to editor");
   setIconButton(unfoldAllBtn, BookmarkX, "Unfold all");
@@ -220,6 +225,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     });
 
     for (const action of callbacks.trayActions.list()) {
+      if (action.hidden?.() === true) continue;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "list-row-tray-btn";
@@ -263,6 +269,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       searchInput.value = "";
       currentQuery = "";
       await callbacks.beforeOpen?.();
+      await callbacks.bookTabs?.refresh();
       await refresh();
     },
     reload: refresh,

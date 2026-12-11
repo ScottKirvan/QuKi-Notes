@@ -1,10 +1,12 @@
 package com.quki.quki_notes
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Base64
 import com.getcapacitor.JSArray
@@ -13,6 +15,8 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PermissionState
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
@@ -282,6 +286,44 @@ class StoragePlugin : Plugin() {
         val ret = JSObject()
         ret.put("outcome", if (granted) "granted" else "denied")
         call.resolve(ret)
+    }
+
+    /**
+     * Codex mode's "Import a folder": the system folder picker, resolved to the
+     * folder's real path so the web layer can read it with the same all-files
+     * access it already has. Resolves `{ path: null }` when the picker is
+     * dismissed, and rejects for a folder that is not on shared storage (a
+     * cloud provider's, say), which has no path to read.
+     */
+    @PluginMethod
+    fun pickFolder(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        startActivityForResult(call, intent, "onPickFolderResult")
+    }
+
+    @ActivityCallback
+    private fun onPickFolderResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val uri = result.data?.data
+        val ret = JSObject()
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            ret.put("path", JSObject.NULL)
+            call.resolve(ret)
+            return
+        }
+        val path = treeUriToPath(uri) ?: return call.reject("That folder is not on this device's shared storage.")
+        ret.put("path", path)
+        call.resolve(ret)
+    }
+
+    /** `content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FFoo` -> `/storage/emulated/0/Documents/Foo`. */
+    private fun treeUriToPath(uri: Uri): String? {
+        if (uri.authority != "com.android.externalstorage.documents") return null
+        val parts = DocumentsContract.getTreeDocumentId(uri).split(":", limit = 2)
+        val volume = parts[0]
+        val relative = parts.getOrElse(1) { "" }
+        val base = if (volume == "primary") Environment.getExternalStorageDirectory().path else "/storage/${volume}"
+        return if (relative.isEmpty()) base else "${base}/${relative}"
     }
 
     // --- Flutter-to-Capacitor migration detection, Android side. Mirrors

@@ -153,4 +153,26 @@ describe("AppSettingsStore font size", () => {
     expect(store.getFontSize()).toBe("normal");
     expect(() => store.setFontSize("large")).not.toThrow();
   });
+
+  it("keeps Codex mode off until it is switched on, and remembers the choice", () => {
+    const storage = new FakeStorage();
+    expect(new AppSettingsStore(storage).getCodexMode()).toBe(false);
+    new AppSettingsStore(storage).setCodexMode(true);
+    expect(new AppSettingsStore(storage).getCodexMode()).toBe(true);
+    new AppSettingsStore(storage).setCodexMode(false);
+    expect(new AppSettingsStore(storage).getCodexMode()).toBe(false);
+  });
+
+  it("reads Codex mode as off when the storage throws", () => {
+    const throwing: AppSettingsStorage = {
+      getItem(): string {
+        throw new Error("boom");
+      },
+      setItem(): void {
+        throw new Error("boom");
+      },
+    };
+    expect(new AppSettingsStore(throwing).getCodexMode()).toBe(false);
+    expect(() => new AppSettingsStore(throwing).setCodexMode(true)).not.toThrow();
+  });
 });
