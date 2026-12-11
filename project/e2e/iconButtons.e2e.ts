@@ -282,7 +282,7 @@ async function runWebScenario(browser: Browser, url: string, scheme: "light" | "
   // --- Editor: app bar and formatting toolbar ---
   const appBarButtons = page.locator("#view-editor .app-bar-btn");
   const appBarCount = await appBarButtons.count();
-  assert(appBarCount === 8, `expected 8 app bar buttons, got ${appBarCount}`);
+  assert(appBarCount === 6, `expected 6 app bar buttons, got ${appBarCount}`);
   for (let i = 0; i < appBarCount; i++) {
     const f = await assertIconButton(appBarButtons.nth(i), `app bar button ${i}`);
     assertSizes(f, `app bar button ${i}`, ICON_BUTTON_SIZE, ICON_SIZE);
@@ -301,9 +301,9 @@ async function runWebScenario(browser: Browser, url: string, scheme: "light" | "
     assertSizes(f, `toolbar button ${i}`, TOOLBAR_BUTTON_SIZE, TOOLBAR_ICON_SIZE);
   }
   await assertHoverAndFocusFeedback(page, page.locator('#view-editor .toolbar-btn[aria-label="Bold"]'), "toolbar Bold button");
-  await assertHoverAndFocusFeedback(page, page.locator("#btn-settings"), "editor app bar Settings button");
-  await assertKeyboardFocusRing(page, "#btn-settings", "editor app bar Settings button");
-  console.log(`${tag} PASS: editor app bar (7) and formatting toolbar (12) buttons are icon-only SVG, labelled, borderless, with hover tint`);
+  await assertHoverAndFocusFeedback(page, page.locator("#btn-more"), "editor app bar More button");
+  await assertKeyboardFocusRing(page, "#btn-more", "editor app bar More button");
+  console.log(`${tag} PASS: editor app bar (6) and formatting toolbar (12) buttons are icon-only SVG, labelled, borderless, with hover tint`);
 
   // --- List screen ---
   await page.click("#btn-quki-list");

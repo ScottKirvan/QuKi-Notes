@@ -1,6 +1,7 @@
 import { chromium, type Page } from "playwright";
 
 import { assert, serveDist } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const SENTINEL_TEXT = "SENTINEL-BODY-TEXT-e2e-4417";
 const SENTINEL_FILE = "sentinel-private-name";
@@ -9,7 +10,7 @@ const SHOT_DIR = process.env.QUKI_FAILURELOG_SHOT_DIR;
 const SHOT_SCHEME = process.env.QUKI_FAILURELOG_SCHEME === "light" ? "light" : "dark";
 
 async function openFailureLog(page: Page): Promise<string> {
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.locator(".view:not([hidden]) .failure-log-btn").click();
   await page.locator(".failure-log-panel:not([hidden])").waitFor();
   await page.waitForFunction(() => (document.querySelector(".failure-log-text")?.textContent ?? "") !== "");

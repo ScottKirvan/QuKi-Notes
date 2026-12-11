@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -51,7 +52,7 @@ async function typeInEditor(page: Page, text: string): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.locator(".view:not([hidden]) .export-btn").waitFor();
 }
 

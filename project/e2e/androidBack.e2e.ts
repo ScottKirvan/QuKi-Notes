@@ -1,5 +1,6 @@
 import { chromium, type Browser, type Page } from "playwright";
 
+import { clickMenuEntry, menuEntryDisabled, waitMenuEntryEnabled } from "./menu.ts";
 import { assert, serveDist } from "./serveDist.ts";
 
 type QukiWindow = typeof window & {
@@ -107,12 +108,12 @@ async function backSkipsSettingsTrashAndDeletedQuKis(browser: Browser, url: stri
   await page.click("#btn-new-quki");
   await waitForBody(page, "");
   await typeQuKi(page, bodyY);
-  await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>("#btn-delete")!.disabled, undefined, { timeout: 5000 });
-  await page.click("#btn-delete");
+  await waitMenuEntryEnabled(page, "delete");
+  await clickMenuEntry(page, "delete");
   await waitForBody(page, "");
   await typeQuKi(page, bodyZ);
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.click("#view-settings .trash-btn");
   const trash = page.locator("#view-trash");
   await trash.locator(".list-row-preview", { hasText: bodyY }).waitFor({ timeout: 5000 });
@@ -182,7 +183,7 @@ async function backReturnsToTheBlankLaunchQuKiThenExits(browser: Browser, url: s
   await page.goto(url);
   await page.waitForSelector(".cm-content");
   await typeQuKi(page, bodyA);
-  await page.waitForFunction(() => !document.querySelector<HTMLButtonElement>("#btn-delete")!.disabled, undefined, { timeout: 5000 });
+  await waitMenuEntryEnabled(page, "delete");
 
   // A new session: the app launches on a blank QuKi again, with A on disk.
   await page.reload();
@@ -219,7 +220,7 @@ async function backReturnsToTheBlankLaunchQuKiThenExits(browser: Browser, url: s
   assert(exitWarnings.length === 0, `${tag} reaching the blank launch QuKi must not exit`);
   const focused = await page.evaluate(() => document.activeElement === (window as QukiWindow).qukiView.contentDOM);
   assert(focused, `${tag} the blank launch QuKi comes back ready for typing, like New`);
-  const deleteDisabled = await page.evaluate(() => document.querySelector<HTMLButtonElement>("#btn-delete")!.disabled);
+  const deleteDisabled = await menuEntryDisabled(page, "delete");
   assert(deleteDisabled, `${tag} the blank QuKi must be unsaved (Delete greyed out), not A`);
   console.log(`${tag} PASS: launch -> list -> A -> Back -> list -> Back reloads the blank launch QuKi`);
 
