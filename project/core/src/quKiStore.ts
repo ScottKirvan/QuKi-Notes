@@ -1,7 +1,16 @@
 import { exportLibrary as buildExport } from './export.js';
 import { findImageReferences, isOrphanCandidate, isReadableFile, writeImage as writeImageFile } from './media.js';
 import { bodyMatches, buildSearchSnippet } from './searchSnippet.js';
-import { readSidecar, writeSidecar, type SidecarData } from './sidecar.js';
+import { assertValidPatch, MARK_NAMES, type MarkName, type MarksPatch, type QuKiMarks } from './marks.js';
+import {
+  parseSidecar,
+  readRawSidecar,
+  readSidecar,
+  TRASH_ONLY_FIELDS,
+  updateSidecar,
+  writeRawSidecar,
+  type SidecarData,
+} from './sidecar.js';
 import type { FileStat, StorageBackend } from './storageBackend.js';
 import {
   InvalidIdError,
@@ -23,6 +32,12 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function toIso(ms: number): string {
   return new Date(ms).toISOString();
+}
+
+function marksOf(sidecar: SidecarData): QuKiMarks {
+  const marks: Record<string, unknown> = {};
+  for (const name of MARK_NAMES) if (sidecar[name] !== undefined) marks[name] = sidecar[name];
+  return marks as QuKiMarks;
 }
 
 function describeError(err: unknown): string {
@@ -129,6 +144,7 @@ export class QuKiStore {
       filename: `${id}.md`,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -150,6 +166,7 @@ export class QuKiStore {
       originalId: sidecar.originalId ?? id,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
       deletedAt: sidecar.deletedAt ?? null,
     };
   }
@@ -169,6 +186,7 @@ export class QuKiStore {
       body,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -187,6 +205,7 @@ export class QuKiStore {
       body,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -210,7 +229,7 @@ export class QuKiStore {
     const createdAt = new Date().toISOString();
     await this.backend.writeTextAtomic(mdPath, body);
     try {
-      await writeSidecar(this.backend, `.meta/${id}.json`, { createdAt });
+      await updateSidecar(this.backend, `.meta/${id}.json`, { createdAt });
     } catch (err) {
       // The .md file above already landed - a failed sidecar write must not
       // leave it behind as an orphan with a fresh random id, since id is a
@@ -289,6 +308,29 @@ export class QuKiStore {
     };
   }
 
+  /**
+   * Changes only the marks named in `patch`; `null` clears one. Every other
+   * sidecar field, known or not, is kept, and the .md file is not touched.
+   * Returns the QuKi's marks afterwards. Throws NotFoundError when the QuKi
+   * does not exist and TypeError for a value a mark cannot hold.
+   */
+  async setMarks(id: string, patch: MarksPatch): Promise<QuKiMarks> {
+    assertValidId(id);
+    assertValidPatch(patch);
+    return this.runExclusive(id, async () => {
+      if (!(await this.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
+      const raw = await updateSidecar(this.backend, `.meta/${id}.json`, patch);
+      return marksOf(parseSidecar(raw));
+    });
+  }
+
+  /** Clears the named marks back to their defaults. */
+  async clearMarks(id: string, names: readonly MarkName[]): Promise<QuKiMarks> {
+    const patch: MarksPatch = {};
+    for (const name of names) patch[name] = null;
+    return this.setMarks(id, patch);
+  }
+
   async moveToTrash(id: string): Promise<void> {
     assertValidId(id);
     await this.runExclusive(id, async () => {
@@ -297,8 +339,8 @@ export class QuKiStore {
       if (!(await this.backend.exists(mdPath))) throw new NotFoundError(`QuKi not found: ${id}`);
 
       const stat = await this.backend.stat(mdPath);
-      const sidecar = await readSidecar(this.backend, metaPath);
-      const createdAt = this.resolveCreatedAt(stat, sidecar);
+      const raw = await readRawSidecar(this.backend, metaPath);
+      const createdAt = this.resolveCreatedAt(stat, parseSidecar(raw));
 
       // The active id may already be taken in .trash/ by an earlier trashed
       // QuKi of the same name - never overwrite it (rename() silently would).
@@ -308,7 +350,8 @@ export class QuKiStore {
 
       await this.backend.rename(mdPath, `.trash/${trashId}.md`);
       if (await this.backend.exists(metaPath)) await this.backend.remove(metaPath);
-      await writeSidecar(this.backend, `.trash/.meta/${trashId}.json`, {
+      await writeRawSidecar(this.backend, `.trash/.meta/${trashId}.json`, {
+        ...raw,
         createdAt,
         deletedAt: new Date().toISOString(),
         originalId: id,
@@ -323,8 +366,8 @@ export class QuKiStore {
       const trashMetaPath = `.trash/.meta/${id}.json`;
       if (!(await this.backend.exists(trashMdPath))) throw new NotFoundError(`Trashed QuKi not found: ${id}`);
 
-      const sidecar = await readSidecar(this.backend, trashMetaPath);
-      const originalId = sidecar.originalId ?? id;
+      const raw = await readRawSidecar(this.backend, trashMetaPath);
+      const originalId = parseSidecar(raw).originalId ?? id;
 
       // The QuKi's original name may since have been taken by a different
       // active file - restore under a new, unique name rather than
@@ -333,9 +376,9 @@ export class QuKiStore {
 
       await this.backend.rename(trashMdPath, `${restoredId}.md`);
       if (await this.backend.exists(trashMetaPath)) await this.backend.remove(trashMetaPath);
-      if (sidecar.createdAt) {
-        await writeSidecar(this.backend, `.meta/${restoredId}.json`, { createdAt: sidecar.createdAt });
-      }
+      const restored = { ...raw };
+      for (const field of TRASH_ONLY_FIELDS) delete restored[field];
+      if (Object.keys(restored).length > 0) await writeRawSidecar(this.backend, `.meta/${restoredId}.json`, restored);
 
       return { id: restoredId, renamed: restoredId !== originalId };
     });
@@ -409,7 +452,7 @@ export class QuKiStore {
         // separate one-time migration flag (already-stamped items simply
         // never hit this branch again).
         deletedAt = now.toISOString();
-        await writeSidecar(this.backend, metaPath, { ...sidecar, deletedAt });
+        await updateSidecar(this.backend, metaPath, { deletedAt });
       }
       const deletedAtMs = Date.parse(deletedAt);
       if (Number.isNaN(deletedAtMs)) continue;
