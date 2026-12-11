@@ -165,7 +165,7 @@ async function main(): Promise<void> {
     assert((await list.locator(".list-row", { hasText: "list survivor" }).count()) === 1, "only the expired QuKi leaves the list");
     console.log(`${tag} PASS: a QuKi that expires while the list is open leaves it`);
 
-    // --- A locked QuKi waits for the unlock ---
+    // --- A self-destruct time beats the lock ---
     await list.locator(".list-row", { hasText: "list survivor" }).locator(".list-row-content").click({ position: { x: 150, y: 20 } });
     await page.waitForSelector("#view-editor:not([hidden])");
     await page.waitForTimeout(300);
@@ -175,19 +175,11 @@ async function main(): Promise<void> {
     await page.waitForTimeout(300);
     await dialog.locator(".properties-close").click();
     await page.clock.fastForward("01:01:00");
-    await page.waitForTimeout(1500);
-    assert((await body(page)) === "list survivor", "a locked QuKi must not self-destruct");
-    text = (await countdown.textContent()) ?? "";
-    assert(/unlock/.test(text), `the countdown must say it waits for the unlock, got "${text}"`);
-    if (shots) await page.screenshot({ path: `${shots}/${scheme}-locked-due.png` });
-    dialog = await openProperties(page);
-    await dialog.locator(".properties-lock-toggle").click();
     await page.waitForFunction(() => document.querySelector(".toast:not([hidden])")?.textContent?.includes("QuKi moved to Trash."), null, {
       timeout: 5000,
     });
-    assert((await body(page)) === "", "unlocking an expired QuKi sends it to Trash");
-    await page.locator(".properties-close").click().catch(() => {});
-    console.log(`${tag} PASS: a locked QuKi is left alone, and goes to Trash once unlocked`);
+    assert((await body(page)) === "", "a locked QuKi still goes to Trash when its self-destruct time passes");
+    console.log(`${tag} PASS: a locked QuKi still self-destructs`);
 
     // --- Expired while the app was closed: checked at launch ---
     await page.click("#btn-new-quki");

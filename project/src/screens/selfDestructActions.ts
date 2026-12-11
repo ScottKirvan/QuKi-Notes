@@ -89,7 +89,7 @@ export function createSelfDestructSection(deps: SelfDestructDeps): PropertiesSec
       let marks = detail.marks;
       function show(): void {
         const at = expiresAtMs(marks);
-        status.textContent = at === null ? "Never" : countdownText(at, now().getTime(), marks.lockedAt !== undefined);
+        status.textContent = at === null ? "Never" : countdownText(at, now().getTime());
         never.disabled = at === null;
       }
       async function change(patch: MarksPatch): Promise<void> {
