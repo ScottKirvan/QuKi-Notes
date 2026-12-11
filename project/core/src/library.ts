@@ -1,6 +1,6 @@
 import { InvalidBookError, LockedError, type BookInfo } from './books.js';
-import type { ListOrder } from './folderConfig.js';
-import { listSortTime, type MarksPatch, type QuKiMarks } from './marks.js';
+import { byPinTime, isPinned, newestFirst, orderItems } from './listOrder.js';
+import type { MarksPatch, QuKiMarks } from './marks.js';
 import type { QuKiStore } from './quKiStore.js';
 import {
   NotFoundError,
@@ -60,41 +60,6 @@ export async function sweepExpired(store: QuKiStore, now?: Date): Promise<{ book
   return (await store.trashExpiredAll({ now })).trashed;
 }
 
-// ---- Order (BEHAVIOR_SPEC.md section 5 "Rows") ---------------------------
-
-const ms = (iso: string | undefined): number => (iso === undefined ? Number.NaN : Date.parse(iso));
-
-type OrderItem = Pick<QuKiSummary, 'id' | 'modifiedAt' | 'marks'>;
-
-const isPinned = (item: OrderItem): boolean => item.marks.pinnedAt !== undefined;
-
-function newestFirst(a: OrderItem, b: OrderItem): number {
-  return ms(b.modifiedAt) - ms(a.modifiedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-}
-
-const sortTimeOf = (item: OrderItem): number => ms(listSortTime(item.modifiedAt, item.marks));
-
-const hasOrder = (item: OrderItem): boolean => typeof item.marks.order === 'number' && Number.isFinite(item.marks.order);
-
-const byPinTime = (a: OrderItem, b: OrderItem): number => ms(b.marks.pinnedAt) - ms(a.marks.pinnedAt) || newestFirst(a, b);
-
-/**
- * One book's list as the app shows it: pinned first (most recently pinned
- * first), then Newest first (by sort time) or Manual (unplaced QuKis on top,
- * newest first, then by `order`).
- */
-export function orderItems<T extends OrderItem>(items: readonly T[], mode: ListOrder): T[] {
-  const pinned = items.filter(isPinned).sort(byPinTime);
-  const rest = items.filter((item) => !isPinned(item));
-  if (mode === 'newest') {
-    rest.sort((a, b) => sortTimeOf(b) - sortTimeOf(a) || newestFirst(a, b));
-    return [...pinned, ...rest];
-  }
-  const placed = rest.filter(hasOrder).sort((a, b) => a.marks.order! - b.marks.order! || newestFirst(a, b));
-  const unplaced = rest.filter((item) => !hasOrder(item)).sort(newestFirst);
-  return [...pinned, ...unplaced, ...placed];
-}
-
 /**
  * The QuKis of one book, or of every book, in the app's order. Across books
  * the pinned come first (most recently pinned first), then each book's other
@@ -109,7 +74,7 @@ export async function listLibrary(store: QuKiStore, options: { book?: string } =
   }
   if (perBook.length === 1) return perBook[0]!;
   const all = perBook.flat();
-  return [...all.filter(isPinned).sort(byPinTime), ...all.filter((item) => !isPinned(item))];
+  return [...all.filter((item) => isPinned(item.marks)).sort(byPinTime), ...all.filter((item) => !isPinned(item.marks))];
 }
 
 /** Trashed QuKis of one book or every book, most recently trashed first (unknown times last). */

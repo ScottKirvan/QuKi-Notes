@@ -1,4 +1,6 @@
-import { listSortTime, type ListOrder, type MarksPatch, type QuKiMarks, type QuKiSummary } from "quki-core";
+import type { ListOrder } from "./folderConfig.js";
+import { listSortTime, type MarksPatch, type QuKiMarks } from "./marks.js";
+import type { QuKiSummary } from "./types.js";
 
 export type OrderItem = Pick<QuKiSummary, "id" | "modifiedAt" | "marks">;
 
@@ -25,7 +27,7 @@ export function togglePinPatch(marks: Pick<QuKiMarks, "pinnedAt">, now: Date): M
 
 const ms = (iso: string | undefined): number => (iso === undefined ? Number.NaN : Date.parse(iso));
 
-function newestFirst(a: OrderItem, b: OrderItem): number {
+export function newestFirst(a: OrderItem, b: OrderItem): number {
   return ms(b.modifiedAt) - ms(a.modifiedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
@@ -33,12 +35,17 @@ function sortTimeOf(item: OrderItem): number {
   return ms(listSortTime(item.modifiedAt, item.marks));
 }
 
-function pinTimeOf(item: OrderItem): number {
+export function pinTimeOf(item: OrderItem): number {
   return ms(item.marks.pinnedAt);
 }
 
 function hasOrder(item: OrderItem): item is OrderItem & { marks: { order: number } } {
   return typeof item.marks.order === "number" && Number.isFinite(item.marks.order);
+}
+
+/** Most recently pinned first; ties fall back to the file's modification time, then the id. */
+export function byPinTime(a: OrderItem, b: OrderItem): number {
+  return pinTimeOf(b) - pinTimeOf(a) || newestFirst(a, b);
 }
 
 /**
@@ -47,7 +54,7 @@ function hasOrder(item: OrderItem): item is OrderItem & { marks: { order: number
  * back to the file's modification time, then the id, so the order is stable.
  */
 export function orderItems<T extends OrderItem>(items: readonly T[], mode: ListOrder): T[] {
-  const pinned = items.filter((item) => isPinned(item.marks)).sort((a, b) => pinTimeOf(b) - pinTimeOf(a) || newestFirst(a, b));
+  const pinned = items.filter((item) => isPinned(item.marks)).sort(byPinTime);
   const rest = items.filter((item) => !isPinned(item.marks));
   if (mode === "newest") {
     rest.sort((a, b) => sortTimeOf(b) - sortTimeOf(a) || newestFirst(a, b));

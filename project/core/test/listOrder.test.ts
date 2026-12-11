@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MarksPatch, QuKiMarks } from "quki-core";
-
-import { isPinned, orderItems, planMove, togglePinPatch, type OrderItem } from "./listOrder";
+import type { MarksPatch, QuKiMarks } from "../src/marks.js";
+import { isPinned, orderItems, planMove, togglePinPatch, type OrderItem } from "../src/listOrder.js";
 
 const T = (minutes: number): string => new Date(Date.UTC(2026, 0, 1, 10, minutes)).toISOString();
 const item = (id: string, minutes: number, marks: QuKiMarks = {}): OrderItem => ({ id, modifiedAt: T(minutes), marks });
