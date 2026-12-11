@@ -6,7 +6,7 @@ import {
   keymap,
   type KeyBinding,
 } from "@codemirror/view";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type StateEffect } from "@codemirror/state";
 import { defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { indentOnInput, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdownEditing } from "./markdownEditing";
@@ -41,6 +41,7 @@ import { runToolbarCommand } from "./toolbarAdapter";
 import { replaceDocumentAndForgetHistory, resettableHistory } from "./editorHistory";
 import { bodyWithoutUnusedPadding, forgetTapPadding, tapBelowTextStartsALine } from "./tapBelowText";
 import { keepCaretClearOfToolbar } from "./caretClearance";
+import { mapOffsetAcrossEdit } from "./flipMemory";
 import { createFormattingToolbar, type FormattingToolbarHandle } from "./screens/formattingToolbar";
 import { createWordCountReadout, type WordCountReadout } from "./screens/wordCountReadout";
 import { revealPlugin, blockRevealField } from "./reveal/decorations";
@@ -1167,7 +1168,12 @@ async function init(): Promise<void> {
     }
   }
 
-  const rememberedSelections = new Map<string, { anchor: number; head: number }>();
+  interface RememberedPage {
+    selection: { anchor: number; head: number };
+    scroll: StateEffect<unknown>;
+    text: string;
+  }
+  const rememberedPages = new Map<string, RememberedPage>();
   let flipping = false;
 
   /** BEHAVIOR_SPEC.md §4 "Dog-ear and flipping": same editor, no new stop, saved first, selections kept per QuKi. */
@@ -1188,17 +1194,36 @@ async function init(): Promise<void> {
       }
       const target = flipTarget(flipSet(items), fromId, direction);
       if (target === null) return false;
+      const leaving: RememberedPage = { selection: before, scroll: view.scrollSnapshot(), text: view.state.doc.toString() };
       if (!(await switchEditorToQuKi(target))) return false;
-      if (fromId !== null) rememberedSelections.set(fromId, before);
-      const remembered = rememberedSelections.get(target);
-      if (remembered) {
-        const length = view.state.doc.length;
-        view.dispatch({ selection: { anchor: Math.min(remembered.anchor, length), head: Math.min(remembered.head, length) } });
-      }
+      if (fromId !== null) rememberedPages.set(fromId, leaving);
+      showRememberedPage(rememberedPages.get(target));
       void refreshQuKisButton();
       return true;
     } finally {
       flipping = false;
+    }
+  }
+
+  /**
+   * The editor keeps the old page's pixel scroll across a document swap, so a
+   * flipped-to page starts at its own place: where it was left this session
+   * (mapped across any edit made to its text meanwhile), else at the top with
+   * the caret at the start.
+   */
+  function showRememberedPage(remembered: RememberedPage | undefined): void {
+    if (!remembered) {
+      view.dispatch({ selection: { anchor: 0 } });
+      view.scrollDOM.scrollTop = 0;
+      return;
+    }
+    const now = view.state.doc.toString();
+    const place = (offset: number): number => mapOffsetAcrossEdit(remembered.text, now, offset);
+    view.dispatch({ selection: { anchor: place(remembered.selection.anchor), head: place(remembered.selection.head) } });
+    if (now === remembered.text) {
+      view.dispatch({ effects: remembered.scroll });
+    } else {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
     }
   }
 
