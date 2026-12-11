@@ -1,7 +1,6 @@
 import { Pin, PinOff } from "lucide";
-import type { MarksPatch, QuKiMarks } from "quki-core";
+import { isPinned, togglePinPatch, type MarksPatch, type QuKiMarks } from "quki-core";
 
-import { isPinned, togglePinPatch } from "../listOrder";
 import { PROPERTIES_ORDER, type PropertiesSection } from "./propertiesDialog";
 import { TRAY_ORDER, type TrayAction } from "./trayActions";
 

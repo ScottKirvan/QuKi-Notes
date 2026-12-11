@@ -1,9 +1,8 @@
 import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
-import { findMatches, type ListOrder, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
+import { findMatches, isPinned, orderItems, planMove, type ListOrder, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
 import type { RoutedStore } from "../notebookRouter";
-import { orderItems, planMove } from "../listOrder";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import type { ActionRegistry } from "./actionRegistry";
@@ -246,8 +245,8 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
   /** The places a QuKi may be dropped on: among the pinned if it is pinned, otherwise among the rest. */
   function groupBounds(item: QuKiSummary): { min: number; max: number } {
-    const pinned = shown.filter((other) => other.marks.pinnedAt !== undefined).length;
-    return item.marks.pinnedAt !== undefined ? { min: 0, max: pinned - 1 } : { min: pinned, max: shown.length - 1 };
+    const pinned = shown.filter((other) => isPinned(other.marks)).length;
+    return isPinned(item.marks) ? { min: 0, max: pinned - 1 } : { min: pinned, max: shown.length - 1 };
   }
 
   searchInput.addEventListener("input", () => {

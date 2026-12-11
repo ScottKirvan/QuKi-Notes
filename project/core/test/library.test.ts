@@ -13,7 +13,6 @@ import {
   LockedError,
   marksPatchFor,
   moveInLibrary,
-  orderItems,
   QuKiStore,
   readInLibrary,
   restoreInLibrary,
@@ -147,29 +146,6 @@ describe('library: marks', () => {
 });
 
 describe('library: order', () => {
-  const item = (id: string, modifiedAt: string, marks = {}) => ({ id, modifiedAt, marks });
-  it('puts pinned first, then Newest first using sortAt only while it applies', () => {
-    const items = [
-      item('old', '2026-01-01T00:00:00.000Z'),
-      item('new', '2026-01-03T00:00:00.000Z'),
-      item('dragged', '2026-01-02T00:00:00.000Z', { sortAt: '2026-01-05T00:00:00.000Z', sortAtFor: '2026-01-02T00:00:00.000Z' }),
-      item('stale', '2026-01-04T00:00:00.000Z', { sortAt: '2025-01-05T00:00:00.000Z', sortAtFor: '2026-01-01T00:00:00.000Z' }),
-      item('pin', '2025-01-01T00:00:00.000Z', { pinnedAt: '2026-01-01T00:00:00.000Z' }),
-    ];
-    expect(orderItems(items, 'newest').map((i) => i.id)).toEqual(['pin', 'dragged', 'stale', 'new', 'old']);
-  });
-
-  it('Manual: unplaced on top newest first, then by order, pinned first', () => {
-    const items = [
-      item('b', '2026-01-01T00:00:00.000Z', { order: 2 }),
-      item('a', '2026-01-02T00:00:00.000Z', { order: 1 }),
-      item('u1', '2026-01-03T00:00:00.000Z'),
-      item('u2', '2026-01-04T00:00:00.000Z'),
-      item('p', '2026-01-01T00:00:00.000Z', { pinnedAt: '2026-01-01T00:00:00.000Z' }),
-    ];
-    expect(orderItems(items, 'manual').map((i) => i.id)).toEqual(['p', 'u2', 'u1', 'a', 'b']);
-  });
-
   it('lists a Manual notebook in its order and pinned QuKis of every notebook first', async () => {
     await store.updateNotebook('Work', { listOrder: 'manual' });
     const w1 = await create('w1', 'Work');

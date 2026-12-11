@@ -1,5 +1,5 @@
 import { Bookmark, Lock, Pin, Timer } from "lucide";
-import type { QuKiMarks } from "quki-core";
+import { isPinned, type QuKiMarks } from "quki-core";
 
 import { createIcon, type IconNode } from "./icons";
 
@@ -15,7 +15,7 @@ interface RowMark {
 /** The small icons a list row shows for its marks (BEHAVIOR_SPEC.md §5); a later mark is one more entry. */
 const ROW_MARKS: readonly RowMark[] = [
   { id: "dog-ear", order: 100, label: "Dog-eared", icon: Bookmark, has: (marks) => marks.dogEaredAt !== undefined },
-  { id: "pin", order: 150, label: "Pinned", icon: Pin, has: (marks) => marks.pinnedAt !== undefined },
+  { id: "pin", order: 150, label: "Pinned", icon: Pin, has: (marks) => isPinned(marks) },
   { id: "self-destruct", order: 175, label: "Self-destructs", icon: Timer, has: (marks) => marks.expiresAt !== undefined },
   { id: "lock", order: 200, label: "Locked", icon: Lock, has: (marks) => marks.lockedAt !== undefined },
 ];
