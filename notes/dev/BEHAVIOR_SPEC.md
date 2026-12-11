@@ -228,13 +228,19 @@ A **dog-ear** (`dogEaredAt`, rule 24) is a mark that keeps a finger in a QuKi. A
 
 A **lock** (`lockedAt`, rule 26) makes a QuKi really read-only through the app: it opens in reading mode, can't be put into edit mode, can't be changed by paste, toolbar or shortcuts, and can't be deleted (Delete here and the tray's Delete are disabled). A locked QuKi shows a lock icon in the editor and in its list row. Each locked QuKi has its own setting for whether checkbox taps still work (`lockAllowsChecks`).
 
-[Proposed — unconfirmed] Lock, Unlock and the checkbox setting are in the list's tray and its More options (§5). Open: whether the editor has its own control for them.
+Lock, Unlock and the checkbox setting are in the QuKi's Properties (§4), and Lock and Unlock are in the list's tray (§5).
 
 ### Self-destruct
 
 A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). [Proposed — unconfirmed] It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
-The self-destruct time is set as a **duration**, from the tray's More options (§5): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) [Proposed — unconfirmed] The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one. Open: whether the editor has its own control for it.
+The self-destruct time is set as a **duration**, in the QuKi's Properties (§4): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) [Proposed — unconfirmed] The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one.
+
+### Properties
+
+Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) [Proposed — unconfirmed] With Codex mode on it also shows the QuKi's book, with Move to book and Copy to book. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
+
+Open: how Properties opens from the editor.
 
 ### Send
 
@@ -350,7 +356,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's full options: [Proposed — unconfirmed] the same actions plus its self-destruct time and its lock's checkbox setting.
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's Properties (§4).
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
@@ -362,7 +368,7 @@ A right-to-left swipe slides the row aside to reveal a tray of actions, like lay
 
 [Proposed — unconfirmed] A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
-**Move to book** and **Copy to book** (the tray and its More options) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. [Proposed — unconfirmed] A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
+**Move to book** and **Copy to book** (the tray and the QuKi's Properties) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. [Proposed — unconfirmed] A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
 
 ### Empty states
 
