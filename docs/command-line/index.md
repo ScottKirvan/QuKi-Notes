@@ -2,7 +2,7 @@
 
 The QuKi Notes desktop app comes with two command-line tools that work directly on your QuKi folder:
 
-- **`quki`**: a command-line tool for listing, reading, writing, searching, trashing and exporting QuKis from a terminal or script. See [quki (CLI)](/command-line/cli).
+- **`quki`**: a command-line tool for listing, reading, writing, searching, marking, organizing into notebooks, trashing and exporting QuKis from a terminal or script. See [quki (CLI)](/command-line/cli).
 - **`quki-mcp`**: a [Model Context Protocol](https://modelcontextprotocol.io) server that gives an AI assistant (Claude Desktop, Claude Code, or any other MCP client) the same abilities as tools it can call. See [quki-mcp (MCP server)](/command-line/mcp).
 
 Both work on the same plain `.md` files the app uses, so anything they change shows up in the app, and the other way round. You don't need the app running to use them.
@@ -59,5 +59,6 @@ Point the tools at the QuKi folder itself: the one containing your `.md` files, 
 - **Every read is fresh.** The tools read the folder each time; there's no cache to get out of date. Files added by any program appear straight away.
 - **Edits are checked against the file.** To update a QuKi you pass the modified time you last read. If the file has changed since, the update is refused and you get the current text back instead, so neither the app nor the tools silently overwrite each other.
 - **The app notices changes made by the tools**, but only when it next tries to save. If you change the QuKi that's open in the app, the app shows a "Could not save — it changed elsewhere" banner rather than overwriting your change.
-- **Empty text is never saved.** Saving an empty body is skipped and the existing file is left alone, exactly as in the app.
-- **Trash isn't emptied automatically by the tools.** The 30-day clean-up runs when the app starts. From the tools, run it yourself with `quki purge-expired` or the `quki_purge_expired_trash` tool.
+- **Notebooks, marks, locks and timers match the app.** Both tools understand [notebooks](/user-guide/notebooks), list QuKis in the same order as the app (pinned first, then each notebook's own list order), refuse to edit, trash or move a [locked](/user-guide/properties#lock) QuKi unless unlocked first, and move any expired [self-destruct](/user-guide/properties#self-destruct) QuKis to Trash at the start of every call.
+- **New empty QuKis are skipped; existing QuKis can be cleared.** Creating a new QuKi with completely empty text writes nothing (`skipped-empty`), while saving empty text to an existing QuKi saves an empty `.md` file, matching the app.
+- **30-day Trash clean-up isn't run automatically by the tools.** Expired self-destruct timers move QuKis *into* Trash on every call, whereas the 30-day permanent removal from Trash runs when the app starts. From the tools, run it yourself with `quki purge-expired` or the `quki_purge_expired_trash` tool.

@@ -2,9 +2,23 @@
 
 ## The editor
 
-The editor is the first thing you see when you open the app, and it's always home. Open, type, done. That's the whole capture workflow.
+The QuKi editor is the first thing you see when you open the app, and it's always home. Open, type, done. That's the whole capture workflow.
 
-Tap <i-lucide-plus /> **New QuKi** in the top bar to start another new QuKi.
+The editor's top bar holds <i-lucide-file-stack /> **QuKis**, the <i-custom-markdown-mark /> <i-lucide-code-xml /> **Mode** toggle, <i-lucide-plus /> **New QuKi**, <i-lucide-circle-help /> **Help**, <i-lucide-send /> **Send** and <i-lucide-ellipsis /> **More**. Tap <i-lucide-plus /> **New QuKi** to start another new QuKi.
+
+At the top right of the page itself is a dotted crease you can tap to dog-ear the QuKi, and swiping sideways across the editor flips between QuKis. See [Dog-ears & Flipping](/user-guide/dog-ears).
+
+### The More menu
+
+Tap <i-lucide-ellipsis /> **More** at the far right of the editor's top bar to open an icon-only menu:
+
+| Icon | Action |
+| --- | --- |
+| <i-lucide-sliders-horizontal /> **Properties** | Opens the QuKi's settings: dog-ear, pin, lock, self-destruct, notebook (with Codex mode on), and created and last-changed times. Greyed out until the QuKi has been saved at least once. See [Properties, Lock & Self-destruct](/user-guide/properties). |
+| <i-lucide-settings /> **Settings** | Opens [Settings](/user-guide/settings). |
+| <i-lucide-trash-2 /> **Delete** (red, below a separator) | Moves the QuKi to Trash, placed last below a separator so a stray tap doesn't hit it. Greyed out until the QuKi has been saved at least once, and greyed out when the QuKi is locked. |
+
+Settings and Delete sit inside this menu rather than directly on the top bar. Tap outside the menu or press **Escape** (or Android **Back**) to close it.
 
 ### Spell check
 
@@ -12,7 +26,7 @@ Misspelled words are underlined using your device's own spellchecker (your keybo
 
 ### Coming back after being away
 
-If QuKi Notes has been out of sight for 2 minutes or more (you switched to another app, went to the home screen, or minimized the window), coming back starts a new, blank QuKi, ready to type. The QuKi you were on was saved when you left. On Android, press **Back** to return to it, or find it in the QuKis list.
+If QuKi Notes has been out of sight for 2 minutes or more (you switched to another app, went to the home screen, or minimized the window), coming back starts a new, blank QuKi, ready to type. The QuKi you were on was saved when you left. On Android, press **Back** to return to it, or find it in the QuKi list.
 
 Leaving QuKi Notes open and on screen never does this, however long it sits. Neither does coming back from **Send**'s share sheet, or sharing text into QuKi Notes from another app (that opens the shared text instead).
 
@@ -36,7 +50,9 @@ The editor has two states:
 - **Editing**: the cursor is in the text (on Android, the keyboard is up). The formatting toolbar sits at the bottom, and the element under the cursor shows its raw markdown so you can edit it character by character.
 - **Reading**: the cursor isn't in the text (on Android, the keyboard is down). Everything is rendered, and the toolbar is hidden.
 
-A new QuKi opens in editing mode. A QuKi you open from the list opens in reading mode; tap into the text to start editing.
+A new QuKi opens in editing mode. A QuKi you open from the QuKi list opens in reading mode; tap into the text to start editing right where you tapped. A [locked](/user-guide/properties#lock) QuKi stays read-only, with no cursor, keyboard or toolbar.
+
+QuKi Notes remembers where you left the cursor in each QuKi (clamped to the end if the text was shortened outside the app). When you reopen a QuKi, its cursor starts where it was left — ready there when you flip to it in editing mode, or placed wherever you tap when you tap a line from reading mode.
 
 Tap anywhere below your text to start typing right there: QuKi Notes adds blank lines down to where you tapped, so you can jot something mid-page without touching what's already written. If you don't type anything, those blank lines aren't saved.
 
@@ -177,11 +193,11 @@ Select some text and paste a web address, and QuKi Notes turns the selection int
 
 ## Task checkboxes 
 
-Tap a rendered checkbox to tick or untick it. Your cursor and scroll position don't move.
+Tap a rendered checkbox to tick or untick it. Your cursor and scroll position don't move. On a [locked](/user-guide/properties#lock) QuKi, checkboxes work only when **Checkboxes still work while locked** is ticked in **Properties**.
 
 ## Deleting a QuKi
 
-Tap the red <i-lucide-trash-2 /> **Delete** button on the far right of the top bar. There's no confirmation. The QuKi moves to Trash, you'll see "QuKi moved to Trash.", and the editor starts a new, blank QuKi. You can restore it from Trash (see [QuKis List](/user-guide/qukis-list#trash)).
+Tap <i-lucide-ellipsis /> **More** at the far right of the top bar, then tap the red <i-lucide-trash-2 /> **Delete** icon at the bottom of the menu (below the separator). There's no confirmation. The QuKi moves to Trash, you'll see `"QuKi moved to Trash."`, and the editor starts a new, blank QuKi. Delete is disabled on a new, unsaved QuKi and on a [locked](/user-guide/properties#lock) QuKi. You can restore a deleted QuKi from Trash (see [QuKi List → Trash](/user-guide/qukis-list#trash)).
 
 ## Android: share text into QuKi Notes
 

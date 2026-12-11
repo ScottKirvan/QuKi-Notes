@@ -25,4 +25,4 @@ If sending fails, you'll see "Send failed — unexpected error." with a **Retry*
 
 - **Empty QuKi**: "Nothing to send — write something first." A QuKi containing only spaces isn't empty and will send.
 
-There are no keyboard shortcuts for Send.
+On the Windows and Linux desktop app, **Ctrl+T** also sends the current QuKi.
