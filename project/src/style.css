@@ -366,6 +366,16 @@ body {
   align-items: stretch;
   visibility: hidden;
   background: var(--background-primary-alt);
+  /* Wider than the row allows (more actions than fit): it scrolls, leaving a strip of the row to tap to close it. */
+  max-width: calc(100% - 56px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.list-row-tray::-webkit-scrollbar {
+  display: none;
 }
 
 .list-row.tray-revealing .list-row-tray {
@@ -373,6 +383,7 @@ body {
 }
 
 .list-row-tray-btn {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -443,6 +454,26 @@ body {
   /* Only vertical panning is left to the browser; horizontal drags are
      read by the pointer-event swipe handlers (swipeToDelete.ts, swipeTray.ts). */
   touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Long-press and drag to reorder (rowDrag.ts): the lifted row follows the pointer, the others slide aside. */
+.list-row.row-dragging {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+  opacity: 0.92;
+}
+
+.list-row.row-dragging .list-row-content {
+  background: var(--background-primary-alt);
+}
+
+.list-row.row-shifting {
+  transition: transform 150ms ease;
 }
 
 .list-row-content:focus-visible {

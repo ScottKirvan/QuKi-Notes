@@ -73,6 +73,7 @@ import { createListView } from "./screens/listView";
 import { createDetailsSection, createPropertiesDialog, type PropertiesSection } from "./screens/propertiesDialog";
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
+import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
 import { flipSet, flipTarget, isDogEared, toggleDogEarPatch, unfoldPatch, type FlipDirection } from "./dogEar";
@@ -1601,8 +1602,17 @@ async function init(): Promise<void> {
       showToast("Could not change the lock.", 2000);
     },
   };
+  const pinDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onError: (error: unknown): void => {
+      console.error("Pin could not be changed:", error);
+      recordFailure("pin-set-marks", error);
+      showToast("Could not change the pin.", 2000);
+    },
+  };
   const propertiesSections = createActionRegistry<PropertiesSection>();
   propertiesSections.register(createDogEarSection(dogEarDeps));
+  propertiesSections.register(createPinSection(pinDeps));
   propertiesSections.register(createLockSection(lockDeps));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
@@ -1633,6 +1643,7 @@ async function init(): Promise<void> {
 
   const trayActions = createActionRegistry<TrayAction>();
   trayActions.register(createDogEarTrayAction(dogEarDeps));
+  trayActions.register(createPinTrayAction(pinDeps));
   trayActions.register(createLockTrayAction(lockDeps));
   trayActions.register({
     id: "more",
@@ -1655,6 +1666,11 @@ async function init(): Promise<void> {
   const listView = createListView(store, viewElements.list, {
     onOpenQuKi: openQuKiInEditor,
     onUnfoldAll: unfoldAll,
+    onReorderError: (error) => {
+      console.error("The list could not be reordered:", error);
+      recordFailure("list-reorder", error);
+      showToast("Could not move the QuKi.", 2000);
+    },
     onNewQuKi: startNewQuKi,
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
@@ -1710,6 +1726,7 @@ async function init(): Promise<void> {
       get: () => appSettings.getNewQuKiAfterAway(),
       set: (value) => appSettings.setNewQuKiAfterAway(value),
     },
+    listOrder: { get: () => store.getListOrder(), set: (value) => store.setListOrder(value) },
     onExport: exportQuKiLibrary,
     failureLog: getFailureLogView(),
     onReportProblem: openReportForm,

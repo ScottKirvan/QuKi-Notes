@@ -1,6 +1,7 @@
 import { exportLibrary as buildExport } from './export.js';
 import { findImageReferences, isOrphanCandidate, isReadableFile, writeImage as writeImageFile } from './media.js';
 import { bodyMatches, buildSearchSnippet } from './searchSnippet.js';
+import { readListOrder, writeListOrder, type ListOrder } from './folderConfig.js';
 import { assertValidPatch, MARK_NAMES, type MarkName, type MarksPatch, type QuKiMarks } from './marks.js';
 import {
   parseSidecar,
@@ -322,6 +323,36 @@ export class QuKiStore {
       const raw = await updateSidecar(this.backend, `.meta/${id}.json`, patch);
       return marksOf(parseSidecar(raw));
     });
+  }
+
+  /**
+   * Applies several QuKis' patches (renumbering a list's order). Every patch is
+   * checked before any is written; a QuKi that is gone or fails is skipped and
+   * the first such error is thrown after the rest are done.
+   */
+  async setMarksMany(patches: ReadonlyMap<string, MarksPatch>): Promise<void> {
+    for (const [id, patch] of patches) {
+      assertValidId(id);
+      assertValidPatch(patch);
+    }
+    let firstError: unknown;
+    await Promise.all(
+      [...patches].map(([id, patch]) =>
+        this.setMarks(id, patch).catch((err: unknown) => {
+          firstError ??= err;
+        }),
+      ),
+    );
+    if (firstError !== undefined) throw firstError;
+  }
+
+  /** The list order of the QuKi folder (rule 30): Newest first unless its `.quki/` configuration says Manual. */
+  getListOrder(): Promise<ListOrder> {
+    return readListOrder(this.backend);
+  }
+
+  async setListOrder(order: ListOrder): Promise<void> {
+    await this.runExclusive('.quki', () => writeListOrder(this.backend, order));
   }
 
   /** Clears the named marks back to their defaults. */

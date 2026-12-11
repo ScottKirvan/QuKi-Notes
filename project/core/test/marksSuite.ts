@@ -226,6 +226,70 @@ export function describeMarks(label: string, makeBackend: () => Promise<StorageB
       await store.setMarks(id, { pinnedAt: T1 });
       expect((await store.read(id)).createdAt).toBe(created);
     });
+
+    describe('setMarksMany', () => {
+      it('applies each QuKi its own patch and keeps the other fields', async () => {
+        const a = await create('a');
+        const b = await create('b');
+        await store.setMarks(a, { pinnedAt: T1 });
+        await store.setMarksMany(new Map([[a, { order: 0 }], [b, { order: 1024 }]]));
+        expect((await store.read(a)).marks).toEqual({ pinnedAt: T1, order: 0 });
+        expect((await store.read(b)).marks).toEqual({ order: 1024 });
+      });
+
+      it('writes nothing when one patch is invalid', async () => {
+        const a = await create('a');
+        const b = await create('b');
+        await expect(store.setMarksMany(new Map([[a, { order: 1 }], [b, { order: Number.NaN }]]))).rejects.toThrow(TypeError);
+        expect((await store.read(a)).marks).toEqual({});
+      });
+
+      it('still writes the others when one QuKi is gone, then reports it', async () => {
+        const a = await create('a');
+        await expect(store.setMarksMany(new Map([['gone', { order: 1 }], [a, { order: 2 }]]))).rejects.toThrow(NotFoundError);
+        expect((await store.read(a)).marks).toEqual({ order: 2 });
+      });
+
+      it('does not touch the files modification time', async () => {
+        const a = await create('a');
+        const before = (await store.read(a)).modifiedAt;
+        await store.setMarksMany(new Map([[a, { order: 3, sortAt: T1, sortAtFor: before }]]));
+        expect((await store.read(a)).modifiedAt).toBe(before);
+      });
+    });
+
+    describe('list order (.quki/ configuration)', () => {
+      it('is Newest first when nothing is configured', async () => {
+        expect(await store.getListOrder()).toBe('newest');
+      });
+
+      it('keeps Manual and reads it back through a fresh store', async () => {
+        await store.setListOrder('manual');
+        expect(await new QuKiStore(backend).getListOrder()).toBe('manual');
+        await store.setListOrder('newest');
+        expect(await store.getListOrder()).toBe('newest');
+      });
+
+      it('keeps the other fields of the file', async () => {
+        await backend.mkdirp('.quki');
+        await backend.writeTextAtomic('.quki/book.json', JSON.stringify({ label: 'A', colour: 'red' }));
+        await store.setListOrder('manual');
+        expect(JSON.parse(await backend.readText('.quki/book.json'))).toEqual({ label: 'A', colour: 'red', listOrder: 'manual' });
+      });
+
+      it.each(['not json', '[]', '{"listOrder":"sideways"}', '{"listOrder":3}'])('falls back to Newest first for %s', async (raw) => {
+        await backend.mkdirp('.quki');
+        await backend.writeTextAtomic('.quki/book.json', raw);
+        expect(await store.getListOrder()).toBe('newest');
+        const id = await create('still here');
+        expect((await store.list()).map((q) => q.id)).toEqual([id]);
+      });
+
+      it('never counts .quki/ as a QuKi', async () => {
+        await store.setListOrder('manual');
+        expect(await store.list()).toEqual([]);
+      });
+    });
   });
 }
 
