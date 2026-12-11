@@ -63,6 +63,7 @@ export function tapBelowTextStartsALine(focusEditor: () => void): Extension {
     Prec.highest(
       EditorView.domEventHandlers({
         mousedown(event, view) {
+          if (view.state.readOnly) return false;
           if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
           const lastLineBottom = view.documentTop + view.lineBlockAt(view.state.doc.length).bottom;
           const lines = linesNeededToReach(event.clientY, lastLineBottom, view.defaultLineHeight);

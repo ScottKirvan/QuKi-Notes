@@ -116,9 +116,9 @@ async function main(): Promise<void> {
     assert(Math.abs((await contentOffset(rowA)) + trayWidth) <= 1, `swiping must slide the row aside by the tray's width (${trayWidth}), offset ${await contentOffset(rowA)}`);
     assert((await list.locator(".list-row").count()) === 2, "a swipe must not delete");
     const actions = await rowA.locator(".list-row-tray-btn").evaluateAll((els) => els.map((el) => ({ id: (el as HTMLElement).dataset.action, danger: el.classList.contains("list-row-tray-btn-danger") })));
-    assert(actions.map((a) => a.id).join(",") === "more,delete", `tray must hold More then Delete, got ${actions.map((a) => a.id)}`);
-    assert(actions[1]!.danger && !actions[0]!.danger, "Delete must be the set-apart (danger) button");
-    console.log(`${tag} PASS: a swipe reveals the tray (More, then Delete last) without deleting`);
+    assert(actions.map((a) => a.id).join(",") === "lock,more,delete", `tray must hold Lock, More then Delete, got ${actions.map((a) => a.id)}`);
+    assert(actions[2]!.danger && !actions[0]!.danger && !actions[1]!.danger, "Delete must be the set-apart (danger) button");
+    console.log(`${tag} PASS: a swipe reveals the tray (Lock, More, then Delete last) without deleting`);
 
     // Tapping the open row closes the tray and does not open the QuKi.
     await rowA.locator(".list-row-content").click({ position: { x: 180, y: 20 } });

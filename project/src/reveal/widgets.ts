@@ -1,6 +1,7 @@
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { imageResolver } from "./imageResolver";
 import { acquireImageUrl, releaseImageUrl } from "./imageUrlCache";
+import { checksAllowed } from "../lockState";
 import { toggleCheckboxAt } from "./checkboxTap";
 import type { InlineSpan, TableAlign, TableModel } from "./tableModel";
 
@@ -218,6 +219,7 @@ export class CheckboxWidget extends WidgetType {
     box.addEventListener("mousedown", (event) => event.preventDefault());
     box.addEventListener("click", (event) => {
       event.preventDefault();
+      if (!checksAllowed(view.state)) return;
       toggleCheckboxAt(view, view.posAtDOM(box));
     });
     return box;
