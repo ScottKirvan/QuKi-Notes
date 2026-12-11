@@ -13,7 +13,7 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, FileStack, CodeXml, Plus, CircleHelp, Send, Settings, Trash2 } from "lucide";
+import { createElement, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2 } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
@@ -68,7 +68,11 @@ import { Navigator, type ViewName } from "./navigation";
 import { BackHistory } from "./backHistory";
 import { AwayTracker } from "./awayTimeout";
 import { createBackDismissStack } from "./backDismissStack";
+import { createActionRegistry } from "./screens/actionRegistry";
 import { createListView } from "./screens/listView";
+import { createDetailsSection, createPropertiesDialog, type PropertiesSection } from "./screens/propertiesDialog";
+import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
+import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { createSettingsView } from "./screens/settingsView";
 import { createSetupView } from "./screens/setupView";
 import { createAndroidPermissionView } from "./screens/androidPermissionView";
@@ -933,6 +937,7 @@ async function init(): Promise<void> {
   const helpBtn = document.querySelector<HTMLButtonElement>("#btn-help")!;
   const sendBtn = document.querySelector<HTMLButtonElement>("#btn-send")!;
   const settingsBtn = document.querySelector<HTMLButtonElement>("#btn-settings")!;
+  const moreBtn = document.querySelector<HTMLButtonElement>("#btn-more")!;
   const deleteBtn = document.querySelector<HTMLButtonElement>("#btn-delete")!;
 
   setButtonIcon(quKiListBtn, FileStack, "QuKis");
@@ -976,6 +981,7 @@ async function init(): Promise<void> {
   const isUnsupportedElectronPlatform = window.electronPlatform !== undefined && !isElectronDesktop;
   sendBtn.disabled = isUnsupportedElectronPlatform;
   setButtonIcon(settingsBtn, Settings, "Settings");
+  setButtonIcon(moreBtn, Ellipsis, "More");
   setButtonIcon(deleteBtn, Trash2, "Delete");
 
   /**
@@ -1473,12 +1479,61 @@ async function init(): Promise<void> {
     backHistory.reset();
   }
 
+  // The QuKi menu, Properties and the list's tray are each a registry that
+  // later features add to (BEHAVIOR_SPEC.md §4, §5); this is the only place
+  // that knows what is registered today.
+  const propertiesSections = createActionRegistry<PropertiesSection>();
+  propertiesSections.register(createDetailsSection());
+  const propertiesDialog = createPropertiesDialog(overlayHost, {
+    read: (id) => store.read(id),
+    sections: propertiesSections,
+    backDismiss,
+    onError: (error) => {
+      console.error("Properties could not read the QuKi:", error);
+      recordFailure("properties-read", error);
+      showToast("Could not open Properties.", 2000);
+    },
+  });
+
+  const menuEntries = createActionRegistry<QuKiMenuEntry>();
+  menuEntries.register({
+    id: "properties",
+    order: MENU_ORDER.properties,
+    label: "Properties",
+    icon: SlidersHorizontal,
+    disabled: ({ id }) => id === null,
+    run: async ({ id }) => {
+      if (id === null) return;
+      if (id === autoSave.currentId) await autoSave.flush();
+      await propertiesDialog.open(id);
+    },
+  });
+  const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
+
+  const trayActions = createActionRegistry<TrayAction>();
+  trayActions.register({
+    id: "more",
+    order: TRAY_ORDER.more,
+    label: "More",
+    icon: Ellipsis,
+    run: ({ item, opener }) => quKiMenu.open({ id: item.id }, opener),
+  });
+  trayActions.register({
+    id: "delete",
+    order: TRAY_ORDER.delete,
+    label: "Delete",
+    icon: Trash2,
+    danger: true,
+    changesList: true,
+    run: ({ item }) => deleteQuKi(item.id),
+  });
+
   const listView = createListView(store, viewElements.list, {
     onOpenQuKi: openQuKiInEditor,
     onNewQuKi: startNewQuKi,
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
-    onDeleteQuKi: deleteQuKi,
+    trayActions,
     onBack: popView,
   });
 
@@ -1544,6 +1599,9 @@ async function init(): Promise<void> {
   settingsBtn.addEventListener("click", () => {
     rememberEditorScroll();
     navigator_.push("settings");
+  });
+  moreBtn.addEventListener("click", () => {
+    quKiMenu.open({ id: autoSave.currentId }, moreBtn);
   });
   deleteBtn.addEventListener("click", () => {
     const id = autoSave.currentId;

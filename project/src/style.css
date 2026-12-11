@@ -180,6 +180,14 @@ body {
   gap: 8px;
 }
 
+/* Eight buttons plus the spacer no longer fit a 360px phone at the default padding and gap. */
+@media (max-width: 400px) {
+  .app-header {
+    padding: 6px 12px;
+    gap: 4px;
+  }
+}
+
 .app-header-spacer {
   flex: 1 1 auto;
 }
@@ -339,8 +347,72 @@ body {
 }
 
 /*
- * BEHAVIOR_SPEC.md §5/§6: swiping right-to-left reveals a red background
- * with a trash icon behind the row as it's dragged. This sits underneath
+ * BEHAVIOR_SPEC.md §5 "The swipe tray": the row slides left over this strip
+ * of action buttons. It stays hidden (and out of the tab order) until the
+ * row gets .tray-revealing, which swipeTray.ts sets while the tray is dragged
+ * or open. Trash's rows still use the old red background below.
+ */
+.list-row-tray {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  visibility: hidden;
+  background: var(--background-primary-alt);
+}
+
+.list-row.tray-revealing .list-row-tray {
+  visibility: visible;
+}
+
+.list-row-tray-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.list-row-tray-btn:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.list-row-tray-btn:active:not(:disabled) {
+  background: var(--background-modifier-active-hover);
+}
+
+.list-row-tray-btn:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.list-row-tray-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.list-row-tray-btn-danger {
+  margin-left: 12px;
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+
+.list-row-tray-btn-danger:hover:not(:disabled),
+.list-row-tray-btn-danger:active:not(:disabled) {
+  filter: brightness(0.9);
+}
+
+/*
+ * Trash only (BEHAVIOR_SPEC.md §6): swiping right-to-left reveals a red
+ * background with a trash icon behind the row as it's dragged. This sits underneath
  * `.list-row-content` at all times; it's only ever seen through the gap
  * the drag opens up.
  */
@@ -364,7 +436,7 @@ body {
   background: var(--background-primary);
   cursor: pointer;
   /* Only vertical panning is left to the browser; horizontal drags are
-     read by the pointer-event swipe handler in swipeToDelete.ts. */
+     read by the pointer-event swipe handlers (swipeToDelete.ts, swipeTray.ts). */
   touch-action: pan-y;
 }
 
@@ -582,6 +654,77 @@ button.settings-row {
   margin: 0 0 16px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.quki-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+}
+
+.quki-menu {
+  position: fixed;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--modal-background);
+  color: var(--text-normal);
+  border: 1px solid var(--modal-border-color);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.quki-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quki-menu-item:hover:not(:disabled),
+.quki-menu-item:focus-visible {
+  background: var(--background-modifier-hover);
+  outline: none;
+}
+
+.quki-menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.properties-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.properties-details dt {
+  color: var(--text-muted);
+}
+
+.properties-details dd {
+  margin: 0;
+}
+
+.properties-section-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.properties-section + .properties-section {
+  margin-top: 8px;
 }
 
 .confirm-actions {

@@ -9,7 +9,7 @@ export const GREETINGS: Record<TimeBucket, readonly string[]> = {
 
 // Each tip must stay true of the app: when the behaviour a tip names changes, change or drop the tip.
 export const TIPS: readonly string[] = [
-  "Swipe a QuKi left in the list to move it to Trash.",
+  "Swipe a QuKi left in the list to reveal its actions, including Delete.",
   "Press Enter at the end of a list item to continue the list.",
   "Tap below your text to start a line right there.",
   "Send shares your QuKi with another app, or copies it on desktop.",

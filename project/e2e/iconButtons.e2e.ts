@@ -200,6 +200,36 @@ async function assertMidSwipeIconVisible(page: Page, row: Locator, name: string)
   assert(Math.abs(geometry.svgMidY - geometry.rowMidY) < 1, `${name}: icon must be vertically centred in the row`);
 }
 
+async function assertTrayButtons(row: Locator, name: string): Promise<void> {
+  const buttons = await row.locator(".list-row-tray-btn").evaluateAll((els) =>
+    els.map((el) => {
+      const svg = el.querySelector("svg");
+      const box = el.getBoundingClientRect();
+      return {
+        label: el.getAttribute("aria-label"),
+        title: (el as HTMLElement).title,
+        text: (el.textContent ?? "").trim(),
+        svgCount: el.querySelectorAll("svg").length,
+        svgAriaHidden: svg?.getAttribute("aria-hidden") ?? null,
+        svgSize: svg ? `${svg.getBoundingClientRect().width}x${svg.getBoundingClientRect().height}` : "",
+        stroke: svg ? getComputedStyle(svg).stroke : "",
+        color: getComputedStyle(el).color,
+        width: box.width,
+        height: box.height,
+      };
+    }),
+  );
+  assert(buttons.map((b) => b.label).join("|") === "More|Delete", `${name}: tray buttons must be More then Delete, got ${buttons.map((b) => b.label).join("|")}`);
+  for (const b of buttons) {
+    assert(b.svgCount === 1 && b.text === "", `${name} ${b.label}: must hold one <svg> and no text`);
+    assert(b.svgAriaHidden === "true", `${name} ${b.label}: icon must be aria-hidden`);
+    assert(b.title === b.label, `${name} ${b.label}: tooltip must match the label`);
+    assert(b.svgSize === "20x20", `${name} ${b.label}: icon should be 20x20, got ${b.svgSize}`);
+    assert(b.stroke === b.color, `${name} ${b.label}: icon stroke (${b.stroke}) must follow the text colour (${b.color})`);
+    assert(b.width >= 44 && b.height >= 44, `${name} ${b.label}: touch target must be at least 44x44, got ${b.width}x${b.height}`);
+  }
+}
+
 async function assertHoverAndFocusFeedback(page: Page, button: Locator, name: string): Promise<void> {
   await page.mouse.move(0, 0);
   const restingBg = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -252,7 +282,7 @@ async function runWebScenario(browser: Browser, url: string, scheme: "light" | "
   // --- Editor: app bar and formatting toolbar ---
   const appBarButtons = page.locator("#view-editor .app-bar-btn");
   const appBarCount = await appBarButtons.count();
-  assert(appBarCount === 7, `expected 7 app bar buttons, got ${appBarCount}`);
+  assert(appBarCount === 8, `expected 8 app bar buttons, got ${appBarCount}`);
   for (let i = 0; i < appBarCount; i++) {
     const f = await assertIconButton(appBarButtons.nth(i), `app bar button ${i}`);
     assertSizes(f, `app bar button ${i}`, ICON_BUTTON_SIZE, ICON_SIZE);
@@ -291,9 +321,12 @@ async function runWebScenario(browser: Browser, url: string, scheme: "light" | "
   assert(listTitles.join("|") === "Back to editor|New|Help|Settings", `list buttons must carry tooltips matching their labels, got ${listTitles.join("|")}`);
   await assertHoverAndFocusFeedback(page, list.locator(".back-btn"), "list back button");
   await assertKeyboardFocusRing(page, "#view-list .back-btn", "list back button");
-  await assertSwipeBackground(list.locator(".list-row").first(), "list row");
-  await assertMidSwipeIconVisible(page, list.locator(".list-row").first(), "list row");
-  console.log(`${tag} PASS: list header back/New/Help/Settings are icon-only SVG, labelled, borderless, focusable; swipe background holds a currentColor SVG, visible mid-swipe`);
+  await list.locator(".list-row").first().locator(".list-row-content").click({ button: "right" });
+  await page.waitForTimeout(400);
+  await assertTrayButtons(list.locator(".list-row").first(), "list row tray");
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(400);
+  console.log(`${tag} PASS: list header back/New/Help/Settings are icon-only SVG, labelled, borderless, focusable; the tray's buttons are labelled currentColor SVGs of 44px or more`);
 
   // --- New (list header) still creates a fresh QuKi in the editor ---
   await list.locator(".new-btn").click();
@@ -332,9 +365,10 @@ async function runWebScenario(browser: Browser, url: string, scheme: "light" | "
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(startX - (box.width * 0.8 * i) / 12, y, { steps: 1 });
   await page.mouse.up();
+  await row.locator(".list-row-tray-btn[data-action=delete]").click();
   const toastText = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
-  assert(toastText === "QuKi moved to Trash.", `swipe-to-delete must still work with the icon background, toast was "${toastText}"`);
-  console.log(`${tag} PASS: swipe-to-delete still deletes the row and shows the Trash toast`);
+  assert(toastText === "QuKi moved to Trash.", `the tray's Delete must work, toast was "${toastText}"`);
+  console.log(`${tag} PASS: the tray's Delete deletes the row and shows the Trash toast`);
 
   await list.locator(".settings-btn").click();
   await settings.locator(".trash-btn").click();
