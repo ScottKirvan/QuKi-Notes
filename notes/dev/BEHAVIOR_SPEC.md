@@ -127,7 +127,8 @@ Actions, in this order:
 3. **Help** — opens the help/about dialog
 4. **Send**
 5. **Settings**
-6. **Delete** — disabled until the QuKi has been saved at least once. It sits last, separated from Send by every other action, so a mistaken tap can't land on it instead of the primary action. **Preserve that ordering.**
+6. **More (…)** — the QuKi's menu. For now it holds **Properties** (§4), so while it has that one entry it opens straight to it. [Proposed — unconfirmed] Other actions may be added to this menu later, or moved into it from the bar. (Scott's decision, 2026-12-10.)
+7. **Delete** — disabled until the QuKi has been saved at least once. It sits last, separated from Send by every other action, so a mistaken tap can't land on it instead of the primary action. **Preserve that ordering.**
 
 ### Editing surface
 
@@ -240,7 +241,7 @@ The self-destruct time is set as a **duration**, in the QuKi's Properties (§4):
 
 Each QuKi has **Properties**, where all of its per-QuKi settings are visible and can be changed: **Dog-ear**, **Pin**, **Lock** and its checkbox setting, and **Self-destruct** (the duration, and the time remaining). (Scott's decision, 2026-12-10.) [Proposed — unconfirmed] With Codex mode on it also shows the QuKi's book, with Move to book and Copy to book. It also shows when the QuKi was created and when it last changed. The list's More (…) opens the same Properties (§5).
 
-Open: how Properties opens from the editor.
+In the editor it opens from the app bar's More (…).
 
 ### Send
 
@@ -356,7 +357,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's Properties (§4).
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the same QuKi menu as the editor's More (…) (§4), which for now opens straight to the QuKi's Properties.
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
