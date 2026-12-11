@@ -1213,8 +1213,9 @@ async function init(): Promise<void> {
    */
   function showRememberedPage(remembered: RememberedPage | undefined): void {
     if (!remembered) {
-      view.dispatch({ selection: { anchor: 0 } });
-      view.scrollDOM.scrollTop = 0;
+      // Not visited this session: keep the caret the load placed (the stored `caret` mark, else the start).
+      if (view.state.selection.main.head > 0) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+      else view.scrollDOM.scrollTop = 0;
       return;
     }
     const now = view.state.doc.toString();
