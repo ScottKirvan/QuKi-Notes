@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
@@ -122,7 +123,7 @@ async function main(): Promise<void> {
     // #btn-quki-list app-bar button is disabled (main.ts's
     // refreshQuKisButton) - Settings is reached from the editor's own
     // Settings button instead, exactly as a user with an empty list would.
-    await page.click("#btn-settings");
+    await clickMenuEntry(page, "settings");
     await page.click(".trash-btn");
     const trash = page.locator("#view-trash");
     await trash.locator(".list-row").nth(1).waitFor({ timeout: 5000 });

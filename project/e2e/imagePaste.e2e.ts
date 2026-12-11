@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium, type Page } from "playwright";
 import { clickFirstLine } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
@@ -174,7 +175,7 @@ async function main(): Promise<void> {
     console.log("[e2e-image-paste] PASS: plain text paste inserted normally, untouched by the image handler");
 
     await page.waitForTimeout(2500); // 2s debounce + margin for auto-save to land
-    assert((await page.getAttribute("#btn-delete", "disabled")) === null, "Delete should be enabled once the pasted-text QuKi has been auto-saved");
+    assert(!(await menuEntryDisabled(page, "delete")), "Delete should be enabled once the pasted-text QuKi has been auto-saved");
     assert((await page.getAttribute("#btn-quki-list", "disabled")) === null, "QuKis button should be enabled once the pasted-text QuKi exists");
 
     await page.click("#btn-quki-list");
@@ -191,7 +192,7 @@ async function main(): Promise<void> {
     // New QuKi resets to blank/unsaved first. ---
     await page.click("#btn-new-quki");
     assert((await editorBody(page)) === "", "New QuKi should start blank");
-    assert((await page.getAttribute("#btn-delete", "disabled")) !== null, "Delete should be disabled on a fresh, unsaved New QuKi");
+    assert((await menuEntryDisabled(page, "delete")), "Delete should be disabled on a fresh, unsaved New QuKi");
 
     await clickFirstLine(page);
     await page.keyboard.type("AB");
@@ -220,7 +221,8 @@ async function main(): Promise<void> {
     console.log(`[e2e-image-paste] PASS (unsaved QuKi): media/${filenameUnsaved} on OPFS contains exactly the bytes delivered by the paste event (${storedBytesUnsaved.length} bytes)`);
 
     // media/ writes are not gated on the QuKi having an id yet.
-    assert((await page.getAttribute("#btn-delete", "disabled")) !== null, "the QuKi is still unsaved immediately after an image paste (the markdown text itself hasn't been auto-saved yet)");
+    assert((await menuEntryDisabled(page, "delete")), "the QuKi is still unsaved immediately after an image paste (the markdown text itself hasn't been auto-saved yet)");
+    await page.locator(".cm-content").focus();
 
     // Move the caret away from the image's line so the reveal engine
     // collapses it into the actual ImageWidget <img> (BEHAVIOR_SPEC.md
@@ -311,7 +313,7 @@ async function main(): Promise<void> {
     await page.waitForSelector(".cm-content");
     const bodyBeforeSavedPaste = await editorBody(page);
     assert(bodyBeforeSavedPaste === textMarker, `expected to have reopened the text-paste QuKi, got: ${JSON.stringify(bodyBeforeSavedPaste)}`);
-    assert((await page.getAttribute("#btn-delete", "disabled")) === null, "Delete should be enabled for this already-saved QuKi");
+    assert(!(await menuEntryDisabled(page, "delete")), "Delete should be enabled for this already-saved QuKi");
 
     await clickFirstLine(page);
     await page.keyboard.press("End"); // cursor at the end of the existing saved text
@@ -417,7 +419,7 @@ async function main(): Promise<void> {
     await page.keyboard.press("Delete");
     await page.waitForFunction(() => (window as unknown as { qukiView: { state: { doc: { toString(): string } } } }).qukiView.state.doc.toString() === "", { timeout: 5000 });
     await page.waitForTimeout(2500); // let the (skipped) auto-save cycle pass
-    assert((await page.getAttribute("#btn-delete", "disabled")) !== null, "the abandoned QuKi should never have been saved, so Delete should still be disabled");
+    assert((await menuEntryDisabled(page, "delete")), "the abandoned QuKi should never have been saved, so Delete should still be disabled");
 
     // Simulate a fresh app launch - where the startup sweep now runs -
     // rather than any Trash/delete action, since this image was never

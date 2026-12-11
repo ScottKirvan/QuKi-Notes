@@ -1,5 +1,6 @@
 import { chromium, type BrowserContext, type Page, type Route } from "playwright";
 
+import { clickMenuEntry } from "./menu.ts";
 import { assert, serveDist } from "./serveDist.ts";
 
 const SENTINEL_TEXT = "SENTINEL-BODY-TEXT-report-5520";
@@ -68,7 +69,7 @@ async function newPage(browser: import("playwright").Browser, url: string, schem
 }
 
 async function openForm(page: Page): Promise<void> {
-  if (!(await page.locator("#view-settings").isVisible())) await page.click("#btn-settings");
+  if (!(await page.locator("#view-settings").isVisible())) await clickMenuEntry(page, "settings");
   await page.locator(".view:not([hidden]) .report-problem-btn").click();
   await page.locator(".report-dialog").waitFor();
 }
@@ -91,7 +92,7 @@ async function main(): Promise<void> {
       const { context, page } = await newPage(browser, url, SHOT_SCHEME);
       const relay = await mockRelay(context, () => ({ status: 201, body: { url: ISSUE_URL, number: 777 } }));
 
-      await page.click("#btn-settings");
+      await clickMenuEntry(page, "settings");
       const row = page.locator(".view:not([hidden]) .report-problem-btn");
       assert((await row.count()) === 1, "Settings -> Diagnostics should have a Report a problem row");
       assert(

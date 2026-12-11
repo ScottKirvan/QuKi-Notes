@@ -69,21 +69,30 @@ async function main(): Promise<void> {
     await page.waitForTimeout(100);
     await typeNewQuKi(page, "Tray QuKi B");
 
-    // --- Editor app bar: More sits just before Delete and opens a one-entry menu ---
+    // --- Editor app bar: More is last and opens the menu ---
     const barOrder = await page.locator("#view-editor .app-header button").evaluateAll((els) => els.map((el) => el.id));
     assert(
-      barOrder.join(",") === "btn-quki-list,btn-mode-toggle,btn-new-quki,btn-help,btn-send,btn-settings,btn-more,btn-delete",
+      barOrder.join(",") === "btn-quki-list,btn-mode-toggle,btn-new-quki,btn-help,btn-send,btn-more",
       `app bar order wrong: ${barOrder.join(",")}`,
     );
     assert((await page.locator("#btn-more").getAttribute("aria-label")) === "More", "More button must be labelled More");
     await page.click("#btn-more");
     const menuItems = page.locator(".quki-menu [role=menuitem]");
-    assert((await menuItems.count()) === 1, `the menu must hold only Properties for now, got ${await menuItems.count()} entries`);
-    assert((await menuItems.first().textContent())?.trim() === "Properties", "the one entry must be Properties");
+    const entries = await menuItems.evaluateAll((els) =>
+      els.map((el) => ({ entry: (el as HTMLElement).dataset.entry, label: el.getAttribute("aria-label"), text: el.textContent?.trim(), icon: el.querySelector("svg") !== null, height: el.getBoundingClientRect().height })),
+    );
+    assert(entries.map((e) => e.entry).join(",") === "properties,settings,delete", `the editor menu must hold Properties, Settings, Delete in order, got ${entries.map((e) => e.entry)}`);
+    assert(entries.map((e) => e.label).join(",") === "Properties,Settings,Delete", "every entry keeps its accessible name");
+    assert(entries.every((e) => e.text === "" && e.icon), "every menu entry is icon-only: an icon and no visible words");
+    assert(entries.every((e) => e.height >= 44), "every menu entry is at least 44px tall");
+    const roles = await page.locator(".quki-menu").evaluate((menu) => Array.from(menu.children).map((c) => c.getAttribute("role")));
+    assert(roles.join(",") === "menuitem,menuitem,separator,menuitem", `a separator sits between Settings and Delete, got ${roles}`);
+    await page.keyboard.press("ArrowDown");
+    assert((await page.evaluate(() => (document.activeElement as HTMLElement).dataset.entry)) === "settings", "ArrowDown moves to the next entry");
     await page.keyboard.press("Escape");
     assert((await page.locator(".quki-menu").count()) === 0, "Escape must close the menu");
     assert((await page.evaluate(() => document.activeElement?.id)) === "btn-more", "closing the menu must return focus to More");
-    console.log(`${tag} PASS: editor More sits before Delete, opens a menu with Properties only, Escape closes it`);
+    console.log(`${tag} PASS: editor More is the last bar button and opens Properties, Settings, then a separator and Delete, all icon-only; Escape closes it`);
 
     await page.click("#btn-more");
     await page.mouse.click(5, 300);
@@ -100,6 +109,8 @@ async function main(): Promise<void> {
     await page.waitForTimeout(100);
     await page.click("#btn-more");
     assert(await menuItems.first().isDisabled(), "Properties must be disabled for a QuKi that was never saved");
+    assert(await page.locator(".quki-menu [data-entry=delete]").isDisabled(), "Delete must be disabled for a QuKi that was never saved");
+    assert(!(await page.locator(".quki-menu [data-entry=settings]").isDisabled()), "Settings stays enabled for an unsaved QuKi");
     await page.keyboard.press("Escape");
     console.log(`${tag} PASS: Properties is disabled for an unsaved QuKi`);
 
@@ -161,7 +172,8 @@ async function main(): Promise<void> {
     await page.waitForTimeout(300);
     await dragRow(page, rowB, -250);
     await rowB.locator(".list-row-tray-btn[data-action=more]").click();
-    assert((await menuItems.count()) === 1 && (await menuItems.first().textContent())?.trim() === "Properties", "the tray's More must open the same one-entry menu");
+    assert((await menuItems.count()) === 1 && (await menuItems.first().getAttribute("data-entry")) === "properties", "the tray's More must open the menu with Properties only: no Settings, no Delete");
+    assert((await page.locator(".quki-menu [role=separator]").count()) === 0, "with one entry the tray's menu has no separator");
     await menuItems.first().click();
     await assertPropertiesDialog(page, "tray");
     await page.click(".properties-close");
@@ -182,6 +194,14 @@ async function main(): Promise<void> {
     assert(toast === "QuKi moved to Trash.", `expected the Trash toast, got "${toast}"`);
     await page.waitForFunction(() => document.querySelectorAll("#view-list .list-row").length === 1, { timeout: 5000 });
     console.log(`${tag} PASS: the tray's Delete moves the QuKi to Trash with the toast and no confirmation`);
+
+    // --- Settings opens from the editor menu ---
+    await page.click("#view-list .back-btn");
+    await page.waitForSelector("#view-editor:not([hidden])");
+    await page.click("#btn-more");
+    await page.locator(".quki-menu [data-entry=settings]").click();
+    await page.locator("#view-settings:not([hidden])").waitFor();
+    console.log(`${tag} PASS: Settings in the editor menu opens the Settings screen`);
 
     await context.close();
     console.log(`${tag} ALL SCENARIOS PASSED`);
