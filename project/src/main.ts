@@ -1184,7 +1184,7 @@ async function init(): Promise<void> {
   /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
   function applyExpiry(marks: QuKiMarks): void {
     openExpiresAt = expiresAtMs(marks);
-    expiryCountdown?.set(openExpiresAt, lockStateOf(marks).locked);
+    expiryCountdown?.set(openExpiresAt);
   }
 
   /**
@@ -1196,8 +1196,8 @@ async function init(): Promise<void> {
   async function sweepExpired(): Promise<number> {
     let trashed = 0;
     const openId = autoSave.currentId;
-    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now() && !isLocked(view.state)) {
-      await deleteQuKi(openId);
+    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now()) {
+      await deleteQuKi(openId, { expired: true });
       if (autoSave.currentId !== openId) trashed += 1;
     }
     const skipIds = new Set<string>(autoSave.currentId === null ? [] : [autoSave.currentId]);
@@ -1243,7 +1243,7 @@ async function init(): Promise<void> {
   window.setInterval(() => {
     const now = Date.now();
     expiryCountdown?.tick(now);
-    if (openExpiresAt !== null && openExpiresAt <= now && !isLocked(view.state)) void sweepAndRefreshList();
+    if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
   }, 1000);
 
   /**
@@ -1285,8 +1285,8 @@ async function init(): Promise<void> {
    * resave the still-displayed body back under the id that was just
    * trashed).
    */
-  async function deleteQuKi(id: string): Promise<void> {
-    if (autoSave.currentId === id && isLocked(view.state)) return;
+  async function deleteQuKi(id: string, options: { expired?: boolean } = {}): Promise<void> {
+    if (options.expired !== true && autoSave.currentId === id && isLocked(view.state)) return;
     // Only the "deleting the currently open QuKi" branch below discards
     // anything (it's the only one that replaces the editor/resets the
     // baseline) - deleting a different QuKi from the list doesn't touch what's

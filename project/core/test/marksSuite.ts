@@ -93,16 +93,12 @@ export function describeMarks(label: string, makeBackend: () => Promise<StorageB
         expect((await store.trashExpired({ now: NOW })).trashedIds).toEqual([id]);
       });
 
-      it('leaves a locked QuKi alone and trashes it on the first sweep after it is unlocked', async () => {
+      it('trashes a locked QuKi too: a self-destruct time beats the lock', async () => {
         const id = await create();
         await store.setMarks(id, { expiresAt: PAST, lockedAt: T1 });
-        const first = await store.trashExpired({ now: NOW });
-        expect(first.trashedIds).toEqual([]);
-        expect(first.nextExpiresAt).toBe(PAST);
-        expect((await store.list()).map((q) => q.id)).toEqual([id]);
-
-        await store.setMarks(id, { lockedAt: null });
-        expect((await store.trashExpired({ now: NOW })).trashedIds).toEqual([id]);
+        const result = await store.trashExpired({ now: NOW });
+        expect(result.trashedIds).toEqual([id]);
+        expect(await store.list()).toEqual([]);
       });
 
       it('skips the ids it is told to skip', async () => {

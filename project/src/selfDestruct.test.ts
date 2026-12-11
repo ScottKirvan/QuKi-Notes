@@ -68,11 +68,10 @@ describe("formatCountdown", () => {
 
 describe("countdownText", () => {
   it("counts down while pending", () => {
-    expect(countdownText(1_000_000 + 90_000, 1_000_000, false)).toBe("Self-destructs in 1m 30s");
+    expect(countdownText(1_000_000 + 90_000, 1_000_000)).toBe("Self-destructs in 1m 30s");
   });
 
-  it("says it is due once passed, and that a locked QuKi waits for the unlock", () => {
-    expect(countdownText(1000, 2000, false)).toBe("Self-destructing");
-    expect(countdownText(1000, 2000, true)).toContain("unlock");
+  it("says it is destructing once passed", () => {
+    expect(countdownText(1000, 2000)).toBe("Self-destructing");
   });
 });
