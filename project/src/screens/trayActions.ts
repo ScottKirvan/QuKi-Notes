@@ -17,6 +17,8 @@ export interface TrayActionContext {
 export interface TrayAction extends OrderedAction {
   label: string;
   icon: IconNode;
+  /** The label and icon for this row when they depend on its marks (Lock or Unlock); `label` and `icon` are the defaults. */
+  look?: (item: QuKiSummary) => { label: string; icon: IconNode };
   /** Set apart from the others, as Delete is. */
   danger?: boolean;
   disabled?: (item: QuKiSummary) => boolean;

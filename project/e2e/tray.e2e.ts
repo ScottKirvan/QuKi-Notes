@@ -116,9 +116,9 @@ async function main(): Promise<void> {
     assert(Math.abs((await contentOffset(rowA)) + trayWidth) <= 1, `swiping must slide the row aside by the tray's width (${trayWidth}), offset ${await contentOffset(rowA)}`);
     assert((await list.locator(".list-row").count()) === 2, "a swipe must not delete");
     const actions = await rowA.locator(".list-row-tray-btn").evaluateAll((els) => els.map((el) => ({ id: (el as HTMLElement).dataset.action, danger: el.classList.contains("list-row-tray-btn-danger") })));
-    assert(actions.map((a) => a.id).join(",") === "more,delete", `tray must hold More then Delete, got ${actions.map((a) => a.id)}`);
-    assert(actions[1]!.danger && !actions[0]!.danger, "Delete must be the set-apart (danger) button");
-    console.log(`${tag} PASS: a swipe reveals the tray (More, then Delete last) without deleting`);
+    assert(actions.map((a) => a.id).join(",") === "lock,more,delete", `tray must hold Lock, More then Delete, got ${actions.map((a) => a.id)}`);
+    assert(actions[2]!.danger && !actions[0]!.danger && !actions[1]!.danger, "Delete must be the set-apart (danger) button");
+    console.log(`${tag} PASS: a swipe reveals the tray (Lock, More, then Delete last) without deleting`);
 
     // Tapping the open row closes the tray and does not open the QuKi.
     await rowA.locator(".list-row-content").click({ position: { x: 180, y: 20 } });
@@ -168,6 +168,14 @@ async function main(): Promise<void> {
     console.log(`${tag} PASS: the tray's More opens the shared menu, and Properties shows that QuKi's times`);
 
     // --- Delete from the tray ---
+    // The More press closed row B's tray; a drag started while it is still
+    // sliding shut lands on the tray's own buttons, not on the row.
+    await page.waitForFunction(() => {
+      const row = [...document.querySelectorAll("#view-list .list-row")].find((r) => r.textContent?.includes("Tray QuKi B"));
+      if (row === undefined || row.classList.contains("tray-revealing")) return false;
+      const content = row.querySelector(".list-row-content")!;
+      return new DOMMatrix(getComputedStyle(content).transform).m41 === 0;
+    });
     await dragRow(page, rowB, -250);
     await rowB.locator(".list-row-tray-btn[data-action=delete]").click();
     const toast = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());

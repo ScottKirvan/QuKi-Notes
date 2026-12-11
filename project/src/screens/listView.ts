@@ -6,6 +6,7 @@ import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import type { ActionRegistry } from "./actionRegistry";
 import { setIconButton } from "./icons";
+import { createRowMarks } from "./rowMarks";
 import { attachSwipeTray } from "./swipeTray";
 import type { TrayAction } from "./trayActions";
 
@@ -145,6 +146,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     time.className = "list-row-time";
     time.textContent = formatRelativeTime(item.modifiedAt);
 
+    const rowMarks = createRowMarks(item.marks);
     main.append(preview);
     if (snippet && !snippet.onFirstLine) {
       const matchingLine = document.createElement("div");
@@ -154,6 +156,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     }
     main.append(time);
     content.append(main);
+    if (rowMarks !== null) content.append(rowMarks);
     row.append(tray, content);
 
     if (snippet?.onFirstLine) {
@@ -180,8 +183,9 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       button.type = "button";
       button.className = "list-row-tray-btn";
       button.dataset.action = action.id;
+      const look = action.look?.(item) ?? action;
       button.classList.toggle("list-row-tray-btn-danger", action.danger === true);
-      setIconButton(button, action.icon, action.label, 20);
+      setIconButton(button, look.icon, look.label, 20);
       button.disabled = action.disabled?.(item) === true;
       button.addEventListener("click", () => {
         swipeTray.close();

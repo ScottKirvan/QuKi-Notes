@@ -13,11 +13,11 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2 } from "lucide";
+import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2 } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
-import { NotFoundError, QuKiStore, withFailureLogging, type StorageBackend } from "quki-core";
+import { NotFoundError, QuKiStore, withFailureLogging, type MarksPatch, type QuKiMarks, type StorageBackend } from "quki-core";
 import { OpfsBackend } from "quki-core/opfs";
 import { ElectronIpcBackend } from "./electronIpcBackend";
 import { cleanupStaleServiceWorker } from "./staleServiceWorkerCleanup";
@@ -73,7 +73,9 @@ import { createActionRegistry } from "./screens/actionRegistry";
 import { createListView } from "./screens/listView";
 import { createDetailsSection, createPropertiesDialog, type PropertiesSection } from "./screens/propertiesDialog";
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
+import { createLockSection, createLockTrayAction } from "./screens/lockActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
+import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
 import { createSettingsView } from "./screens/settingsView";
 import { createSetupView } from "./screens/setupView";
 import { createAndroidPermissionView } from "./screens/androidPermissionView";
@@ -704,6 +706,7 @@ async function init(): Promise<void> {
         },
       }),
       createHtmlPastePlugin(),
+      lockExtension,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !suppressAutoSaveNotify) autoSave.notifyChange();
@@ -795,6 +798,14 @@ async function init(): Promise<void> {
   });
 
   toolbarController = createFormattingToolbar(view, host);
+  const lockIndicator = document.createElement("div");
+  lockIndicator.id = "lock-indicator";
+  lockIndicator.setAttribute("role", "img");
+  lockIndicator.setAttribute("aria-label", "Locked");
+  lockIndicator.title = "Locked";
+  lockIndicator.hidden = true;
+  lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
+  host.append(lockIndicator);
   wordCount = createWordCountReadout(
     host,
     view.scrollDOM,
@@ -920,6 +931,7 @@ async function init(): Promise<void> {
     }
   }, createWindowSignals());
   function focusEditorAndShowKeyboard(): void {
+    if (isLocked(view.state)) return;
     view.focus();
     // DOM focus alone doesn't reliably bring up Android's soft keyboard: not
     // on a cold launch with no preceding user gesture (confirmed on-device;
@@ -1044,7 +1056,7 @@ async function init(): Promise<void> {
   });
 
   function updateDeleteButtonState(): void {
-    deleteBtn.disabled = autoSave.currentId === null;
+    deleteBtn.disabled = autoSave.currentId === null || isLocked(view.state);
   }
   updateDeleteButtonState();
 
@@ -1069,7 +1081,7 @@ async function init(): Promise<void> {
    * the change event." Every caller pairs this with autoSave.resetBaseline
    * so the two never disagree about what the "last saved" body is.
    */
-  function loadDocumentIntoEditor(body: string): void {
+  function loadDocumentIntoEditor(body: string, marks: QuKiMarks = {}): void {
     suppressAutoSaveNotify = true;
     try {
       for (const spec of replaceDocumentAndForgetHistory(body, view.state.doc.length)) view.dispatch(spec);
@@ -1077,6 +1089,19 @@ async function init(): Promise<void> {
     } finally {
       suppressAutoSaveNotify = false;
     }
+    applyLock(marks);
+  }
+
+  /** Makes the editor follow the open QuKi's lock marks (BEHAVIOR_SPEC.md §4 "Lock"). */
+  function applyLock(marks: QuKiMarks): void {
+    const lock = lockStateOf(marks);
+    view.dispatch({ effects: setLockState.of(lock) });
+    lockIndicator.hidden = !lock.locked;
+    if (lock.locked) {
+      view.contentDOM.blur();
+      if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) void Keyboard.hide();
+    }
+    updateDeleteButtonState();
   }
 
   /**
@@ -1119,6 +1144,7 @@ async function init(): Promise<void> {
    * trashed).
    */
   async function deleteQuKi(id: string): Promise<void> {
+    if (autoSave.currentId === id && isLocked(view.state)) return;
     // Only the "deleting the currently open QuKi" branch below discards
     // anything (it's the only one that replaces the editor/resets the
     // baseline) - deleting a different QuKi from the list doesn't touch what's
@@ -1245,7 +1271,7 @@ async function init(): Promise<void> {
       showSaveStatus("Could not open that QuKi — an unexpected error occurred.");
       return false;
     }
-    loadDocumentIntoEditor(detail.body);
+    loadDocumentIntoEditor(detail.body, detail.marks);
     const caret = clampCaret(detail.marks.caret, view.state.doc.length);
     if (caret > 0) view.dispatch({ selection: { anchor: caret } });
     caretMemory?.setQuKi(detail.id, caret);
@@ -1508,7 +1534,19 @@ async function init(): Promise<void> {
   // The QuKi menu, Properties and the list's tray are each a registry that
   // later features add to (BEHAVIOR_SPEC.md §4, §5); this is the only place
   // that knows what is registered today.
+  const lockDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onChanged: (id: string, marks: QuKiMarks): void => {
+      if (id === autoSave.currentId) applyLock(marks);
+    },
+    onError: (error: unknown): void => {
+      console.error("Lock could not be changed:", error);
+      recordFailure("lock-set-marks", error);
+      showToast("Could not change the lock.", 2000);
+    },
+  };
   const propertiesSections = createActionRegistry<PropertiesSection>();
+  propertiesSections.register(createLockSection(lockDeps));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
     read: (id) => store.read(id),
@@ -1537,6 +1575,7 @@ async function init(): Promise<void> {
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
   const trayActions = createActionRegistry<TrayAction>();
+  trayActions.register(createLockTrayAction(lockDeps));
   trayActions.register({
     id: "more",
     order: TRAY_ORDER.more,
@@ -1551,6 +1590,7 @@ async function init(): Promise<void> {
     icon: Trash2,
     danger: true,
     changesList: true,
+    disabled: (item) => item.marks.lockedAt !== undefined,
     run: ({ item }) => deleteQuKi(item.id),
   });
 
