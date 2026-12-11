@@ -168,6 +168,14 @@ async function main(): Promise<void> {
     console.log(`${tag} PASS: the tray's More opens the shared menu, and Properties shows that QuKi's times`);
 
     // --- Delete from the tray ---
+    // The More press closed row B's tray; a drag started while it is still
+    // sliding shut lands on the tray's own buttons, not on the row.
+    await page.waitForFunction(() => {
+      const row = [...document.querySelectorAll("#view-list .list-row")].find((r) => r.textContent?.includes("Tray QuKi B"));
+      if (row === undefined || row.classList.contains("tray-revealing")) return false;
+      const content = row.querySelector(".list-row-content")!;
+      return new DOMMatrix(getComputedStyle(content).transform).m41 === 0;
+    });
     await dragRow(page, rowB, -250);
     await rowB.locator(".list-row-tray-btn[data-action=delete]").click();
     const toast = await page.waitForSelector(".toast:not([hidden])").then((el) => el.textContent());
