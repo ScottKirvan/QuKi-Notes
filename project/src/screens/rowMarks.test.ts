@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+
+import { rowMarkIds } from "./rowMarks";
+
+describe("rowMarkIds", () => {
+  it("shows no icon for a QuKi with no marks", () => {
+    expect(rowMarkIds({})).toEqual([]);
+  });
+
+  it("shows the lock icon for a locked QuKi", () => {
+    expect(rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z" })).toEqual(["lock"]);
+  });
+
+  it("ignores marks that have no icon yet", () => {
+    expect(rowMarkIds({ caret: 4, lockAllowsChecks: true })).toEqual([]);
+  });
+});
