@@ -30,6 +30,23 @@ export function isOrphanCandidate(ref: string, mediaDirEntries: Iterable<string>
   return entries.has(name);
 }
 
+/**
+ * StorageBackend has no is-directory flag, and listDir/stat can't tell a
+ * folder from a file on every backend (Android's listDir returns [] for a
+ * file; Node's stat succeeds on a folder). Reading as a file fails for a
+ * folder on all of them - the same test export.ts's collectFilesRecursive
+ * uses. Anything that can't be read is treated as not-a-file, so a caller
+ * deciding whether to delete only ever deletes what it positively read.
+ */
+export async function isReadableFile(backend: StorageBackend, relPath: string): Promise<boolean> {
+  try {
+    await backend.readBinary(relPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function writeImage(
   backend: StorageBackend,
   bytes: Uint8Array,
@@ -39,4 +56,38 @@ export async function writeImage(
   const relativePath = `media/${crypto.randomUUID()}${ext}`;
   await backend.writeBinaryAtomic(relativePath, bytes);
   return { relativePath, absolutePath: backend.resolvePath(relativePath) };
+}
+
+/**
+ * Copies the images `refs` (`media/<name>` links in a QuKi's text) from one
+ * book's folder into another's media/, keeping each name so the text's links
+ * stay valid without being rewritten (rule 8). A link whose file is missing
+ * is skipped. A name already in use in the target with different bytes cannot
+ * be resolved without rewriting the text, so it throws before anything is
+ * copied.
+ */
+export async function copyImages(from: StorageBackend, to: StorageBackend, refs: readonly string[]): Promise<void> {
+  const pending: { ref: string; bytes: Uint8Array }[] = [];
+  for (const ref of refs) {
+    const name = ref.slice(MEDIA_PREFIX.length);
+    if (!ref.startsWith(MEDIA_PREFIX) || name === '' || name.includes('/') || name.includes('\\')) continue;
+    let bytes: Uint8Array;
+    try {
+      bytes = await from.readBinary(ref);
+    } catch {
+      continue;
+    }
+    if (await to.exists(ref)) {
+      let existing: Uint8Array | null = null;
+      try {
+        existing = await to.readBinary(ref);
+      } catch {
+        existing = null;
+      }
+      if (existing !== null && existing.length === bytes.length && existing.every((b, i) => b === bytes[i])) continue;
+      throw new Error(`An image named ${ref} that differs already exists in the target book`);
+    }
+    pending.push({ ref, bytes });
+  }
+  for (const { ref, bytes } of pending) await to.writeBinaryAtomic(ref, bytes);
 }

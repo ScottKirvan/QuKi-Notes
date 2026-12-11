@@ -19,25 +19,27 @@ export function usesKeyboardSignal(platform: string, isNativePlatform: boolean):
 
 export type ToolbarScrollCorrectionTiming = "immediate" | "deferred";
 
+/** What switched edit mode: the editor's focus/blur, or Android's keyboardDidShow/keyboardDidHide. */
+export type EditModeSignal = "focus" | "keyboard";
+
 /**
  * When edit mode turns on and the formatting toolbar appears, should the
  * caret's scroll-clear-of-the-toolbar correction (main.ts's
  * pendingToolbarScrollCheck mechanism) run right away, or wait for the
  * next selection change that actually moves the caret?
  *
- * On the focus/blur signal (everywhere but Android), `focus` can fire
- * before the same click's own selection-set transaction has landed, so the
- * correction has to wait for that transaction and act on its final
- * position - acting immediately would use the stale, pre-click selection.
+ * Decided by the signal, not the platform. `focus` fires inside the tap
+ * itself, before the tap's caret lands (on a touch tap the browser places
+ * it after focus, and CodeMirror reads it later still), so the selection
+ * is stale - on a QuKi opened from the list, the start of the text.
+ * Scrolling to it there drags the view to the top, and the tap's caret is
+ * then placed against the scrolled view. So it waits for the tap's caret.
  *
- * On the keyboard signal (Android), `keyboardDidShow` fires asynchronously,
- * well after the tap that triggered it already landed its selection
- * change - the OS keyboard animates in over real time. There is no future
- * selection change left to catch it on, so the correction has to run
- * immediately, using the selection as it already stands.
+ * `keyboardDidShow` (Android) arrives after the keyboard has animated in,
+ * long after the tap's caret landed; nothing is left to wait for.
  */
-export function toolbarScrollCorrectionTiming(usesKeyboardSignal: boolean): ToolbarScrollCorrectionTiming {
-  return usesKeyboardSignal ? "immediate" : "deferred";
+export function toolbarScrollCorrectionTiming(signal: EditModeSignal): ToolbarScrollCorrectionTiming {
+  return signal === "keyboard" ? "immediate" : "deferred";
 }
 
 /**
@@ -49,17 +51,122 @@ export function shouldFocusOnOpen(initialId: string | null): boolean {
   return initialId === null;
 }
 
-export type ModeIconState = "plain-text" | "edit" | "reading";
+export type ModeToggleIcon = "code" | "markdown";
 
 /**
- * The mode-toggle icon's three states (BEHAVIOR_SPEC.md §4): a code icon
- * in plain-text mode, a markdown mark in edit mode, an open book in
- * reading mode. Plain-text is orthogonal to and takes priority over
- * edit/reading, matching the reference app's own icon precedence.
+ * BEHAVIOR_SPEC.md §4: the mode toggle's icon shows the current format and
+ * nothing else; reading vs. edit mode is not shown on it.
  */
-export function resolveModeIconState(isPlainText: boolean, isEditMode: boolean): ModeIconState {
-  if (isPlainText) return "plain-text";
-  return isEditMode ? "edit" : "reading";
+export function modeToggleIcon(isPlainText: boolean): ModeToggleIcon {
+  return isPlainText ? "code" : "markdown";
+}
+
+/**
+ * BEHAVIOR_SPEC.md §4: in edit and reading mode alike, the mode toggle
+ * switches between rendered and plain text, so its label names the mode a
+ * tap switches to.
+ */
+export function modeToggleLabel(isPlainText: boolean): string {
+  return isPlainText ? "Rendered mode" : "Plain text";
+}
+
+/**
+ * A popup window of the app's own activity (Android's spelling suggestion
+ * popup, the IME picker) takes window focus without blurring the editor,
+ * and the Android System WebView hides the keyboard when the window loses
+ * focus. keyboardDidHide fires when the keyboard's hide animation ends, so
+ * it normally arrives after the window blur; this is how long after a blur
+ * a hide still counts as the popup's.
+ */
+export const POPUP_KEYBOARD_HIDE_WINDOW_MS = 1000;
+
+export interface PopupFocusState {
+  windowFocused: boolean;
+  lastWindowBlurAt: number | null;
+  lastDismissAt: number | null;
+  keyboardHiddenByPopup: boolean;
+}
+
+export const initialPopupFocusState: PopupFocusState = {
+  windowFocused: true,
+  lastWindowBlurAt: null,
+  lastDismissAt: null,
+  keyboardHiddenByPopup: false,
+};
+
+interface PageAndEditor {
+  at: number;
+  pageVisible: boolean;
+  editorFocused: boolean;
+}
+
+export type PopupFocusEvent =
+  | ({ kind: "windowBlur" } & PageAndEditor)
+  | ({ kind: "windowFocus" } & PageAndEditor)
+  | ({ kind: "keyboardHide" } & PageAndEditor)
+  | { kind: "pageHidden"; at: number };
+
+export type PopupFocusAction = "none" | "enterEditMode" | "leaveEditMode" | "showKeyboard";
+
+const within = (since: number | null, at: number): boolean =>
+  since !== null && at - since <= POPUP_KEYBOARD_HIDE_WINDOW_MS;
+
+/**
+ * Android only: what a keyboard hide, a window focus change or the page
+ * hiding does to edit mode.
+ *
+ * A keyboard hide while the page is visible is the popup's when the window
+ * has lost focus, or lost it within POPUP_KEYBOARD_HIDE_WINDOW_MS: edit mode
+ * stays. Any other keyboard hide is the user dismissing the keyboard: edit
+ * mode ends. A window blur within that time after such a dismiss means the
+ * hide was the popup's after all: edit mode comes back.
+ *
+ * When the window regains focus after a popup hid the keyboard, the
+ * keyboard is shown again if the page is visible and the editor still has
+ * focus. If the page hides first (switching apps, locking the screen), edit
+ * mode ends there as for any keyboard hide, and nothing is shown on return.
+ */
+export function decidePopupFocus(
+  state: PopupFocusState,
+  event: PopupFocusEvent,
+): { state: PopupFocusState; action: PopupFocusAction } {
+  switch (event.kind) {
+    case "windowBlur": {
+      const next = { ...state, windowFocused: false, lastWindowBlurAt: event.at, lastDismissAt: null };
+      if (event.pageVisible && event.editorFocused && within(state.lastDismissAt, event.at)) {
+        return { state: { ...next, keyboardHiddenByPopup: true }, action: "enterEditMode" };
+      }
+      return { state: next, action: "none" };
+    }
+    case "windowFocus": {
+      const show = state.keyboardHiddenByPopup && event.pageVisible && event.editorFocused;
+      return {
+        state: { ...state, windowFocused: true, keyboardHiddenByPopup: false },
+        action: show ? "showKeyboard" : "none",
+      };
+    }
+    case "keyboardHide": {
+      const byPopup = event.pageVisible && (!state.windowFocused || within(state.lastWindowBlurAt, event.at));
+      if (!byPopup) return { state: { ...state, lastDismissAt: event.at }, action: "leaveEditMode" };
+      const consumed = { ...state, lastWindowBlurAt: null };
+      if (!state.windowFocused) return { state: { ...consumed, keyboardHiddenByPopup: true }, action: "none" };
+      return { state: consumed, action: event.editorFocused ? "showKeyboard" : "none" };
+    }
+    case "pageHidden": {
+      const next = { ...state, lastWindowBlurAt: null, lastDismissAt: null, keyboardHiddenByPopup: false };
+      return { state: next, action: state.keyboardHiddenByPopup ? "leaveEditMode" : "none" };
+    }
+  }
+}
+
+/** The window and page signals the Android tracker reads, injected so tests can drive them. */
+export interface WindowSignals {
+  now(): number;
+  isPageVisible(): boolean;
+  /** Returns a function that removes the listener. */
+  onWindowFocusChanged(callback: (hasFocus: boolean) => void): () => void;
+  /** Returns a function that removes the listener. */
+  onPageHidden(callback: () => void): () => void;
 }
 
 export interface EditModeTracker {
@@ -69,7 +176,7 @@ export interface EditModeTracker {
 }
 
 /**
- * Wires resolveModeIconState's edit/reading half to a real signal.
+ * Wires edit vs. reading mode to a real signal.
  *
  * Everywhere but Android, editor focus/blur is that signal directly.
  *
@@ -99,24 +206,43 @@ export interface EditModeTracker {
 export function createEditModeTracker(
   view: EditorView,
   initialEditMode: boolean,
-  onChange: (isEditMode: boolean) => void,
+  onChange: (isEditMode: boolean, signal: EditModeSignal) => void,
+  windowSignals: WindowSignals,
 ): EditModeTracker {
   let editMode = initialEditMode;
 
-  const setEditMode = (next: boolean): void => {
+  const setEditMode = (next: boolean, signal: EditModeSignal): void => {
     if (next === editMode) return;
     editMode = next;
-    onChange(editMode);
+    onChange(editMode, signal);
   };
 
-  const onFocus = (): void => setEditMode(true);
-  const onBlur = (): void => setEditMode(false);
+  const onFocus = (): void => setEditMode(true, "focus");
+  const onBlur = (): void => setEditMode(false, "focus");
   view.contentDOM.addEventListener("focus", onFocus);
   view.contentDOM.addEventListener("blur", onBlur);
 
   if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) {
-    const showHandle = Keyboard.addListener("keyboardDidShow", () => setEditMode(true));
-    const hideHandle = Keyboard.addListener("keyboardDidHide", () => setEditMode(false));
+    let popupState = initialPopupFocusState;
+    const apply = (event: PopupFocusEvent): void => {
+      const result = decidePopupFocus(popupState, event);
+      popupState = result.state;
+      if (result.action === "enterEditMode") setEditMode(true, "keyboard");
+      else if (result.action === "leaveEditMode") setEditMode(false, "keyboard");
+      else if (result.action === "showKeyboard") void Keyboard.show();
+    };
+    const pageAndEditor = () => ({
+      at: windowSignals.now(),
+      pageVisible: windowSignals.isPageVisible(),
+      editorFocused: view.hasFocus,
+    });
+
+    const showHandle = Keyboard.addListener("keyboardDidShow", () => setEditMode(true, "keyboard"));
+    const hideHandle = Keyboard.addListener("keyboardDidHide", () => apply({ kind: "keyboardHide", ...pageAndEditor() }));
+    const removeWindowFocus = windowSignals.onWindowFocusChanged((hasFocus) =>
+      apply({ kind: hasFocus ? "windowFocus" : "windowBlur", ...pageAndEditor() }),
+    );
+    const removePageHidden = windowSignals.onPageHidden(() => apply({ kind: "pageHidden", at: windowSignals.now() }));
     return {
       isEditMode: () => editMode,
       destroy: () => {
@@ -124,6 +250,8 @@ export function createEditModeTracker(
         view.contentDOM.removeEventListener("blur", onBlur);
         void showHandle.then((handle) => handle.remove());
         void hideHandle.then((handle) => handle.remove());
+        removeWindowFocus();
+        removePageHidden();
       },
     };
   }

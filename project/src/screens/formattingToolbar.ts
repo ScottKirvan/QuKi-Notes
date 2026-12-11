@@ -1,3 +1,5 @@
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { syntaxTree } from "@codemirror/language";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import {
   Bold,
@@ -12,10 +14,13 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  Redo2,
   Strikethrough,
+  Undo2,
   createElement,
 } from "lucide";
 
+import { activeFormats, type ActiveFormat } from "../toolbar/activeFormats";
 import { applyDedent, applyIndent } from "../toolbar/indentDedent";
 import { cycleHeading, nextHeadingLevel } from "../toolbar/heading";
 import { toggleCheckboxList, toggleOrderedList, toggleUnorderedList } from "../toolbar/listToggle";
@@ -108,17 +113,17 @@ export interface FormattingToolbarHandle {
 }
 
 /**
- * Builds the ten-button formatting toolbar (BEHAVIOR_SPEC.md "Formatting
- * toolbar — ten buttons") and mounts it into `container`. Button order,
- * icons and inline delimiters match formatting_toolbar.dart exactly, aside
- * from the heading button, which BEHAVIOR_SPEC.md explicitly changes from
- * an H1-only toggle to the normal/H1/H2/H3 cycle `toolbar/heading.ts`
- * implements.
+ * Builds the formatting toolbar (BEHAVIOR_SPEC.md "Formatting toolbar —
+ * twelve buttons") and mounts it into `container`: Undo and Redo first, then
+ * the ten formatting buttons in formatting_toolbar.dart's order, icons and
+ * inline delimiters, aside from the heading button, which BEHAVIOR_SPEC.md
+ * changes from an H1-only toggle to the normal/H1/H2/H3 cycle
+ * `toolbar/heading.ts` implements.
  *
- * Every button routes through `runToolbarCommand`, which dispatches a real
- * transaction (auto-save-triggering, undoable) and returns focus to the
- * editor — never the suppressed programmatic-load path `main.ts` uses when
- * switching QuKis.
+ * Every formatting button routes through `runToolbarCommand`, which
+ * dispatches a real transaction (auto-save-triggering, undoable) and returns
+ * focus to the editor — never the suppressed programmatic-load path
+ * `main.ts` uses when switching QuKis.
  */
 export function createFormattingToolbar(view: EditorView, container: HTMLElement): FormattingToolbarHandle {
   const element = document.createElement("div");
@@ -132,16 +137,45 @@ export function createFormattingToolbar(view: EditorView, container: HTMLElement
   }
 
   const headingButton = makeButton(Heading, "Heading", () => run(cycleHeading));
+  const undoButton = makeButton(Undo2, "Undo", () => {
+    undo(view);
+    view.focus();
+  });
+  const redoButton = makeButton(Redo2, "Redo", () => {
+    redo(view);
+    view.focus();
+  });
+
+  // aria-disabled, not the disabled attribute: a disabled button can't
+  // cancel its own mousedown, so tapping it would take focus from the editor
+  // and, on Android, drop the keyboard out of edit mode.
+  function setUnavailable(button: HTMLButtonElement, unavailable: boolean): void {
+    button.setAttribute("aria-disabled", String(unavailable));
+  }
+
+  // A button for a format the caret can be inside is a toggle: aria-pressed
+  // tells assistive tech which, and style.css draws it.
+  const formatButtons = new Map<ActiveFormat, HTMLButtonElement>();
+  function makeFormatButton(format: ActiveFormat, iconNode: IconNode, label: string, onClick: () => void): HTMLButtonElement {
+    const button = makeButton(iconNode, label, onClick);
+    button.setAttribute("aria-pressed", "false");
+    formatButtons.set(format, button);
+    return button;
+  }
+  formatButtons.set("heading", headingButton);
+  headingButton.setAttribute("aria-pressed", "false");
 
   element.append(
-    makeButton(Bold, "Bold", () => run((v) => wrapSelection(v, "**", "**"))),
-    makeButton(Italic, "Italic", () => run((v) => wrapSelection(v, "_", "_"))),
-    makeButton(Strikethrough, "Strikethrough", () => run((v) => wrapSelection(v, "~~", "~~"))),
-    makeButton(Code, "Inline code", () => run((v) => wrapSelection(v, "`", "`"))),
+    undoButton,
+    redoButton,
+    makeFormatButton("bold", Bold, "Bold", () => run((v) => wrapSelection(v, "**", "**"))),
+    makeFormatButton("italic", Italic, "Italic", () => run((v) => wrapSelection(v, "_", "_"))),
+    makeFormatButton("strikethrough", Strikethrough, "Strikethrough", () => run((v) => wrapSelection(v, "~~", "~~"))),
+    makeFormatButton("code", Code, "Inline code", () => run((v) => wrapSelection(v, "`", "`"))),
     headingButton,
-    makeButton(List, "Unordered list", () => run(toggleUnorderedList)),
-    makeButton(ListOrdered, "Ordered list", () => run(toggleOrderedList)),
-    makeButton(ListChecks, "Task list", () => run(toggleCheckboxList)),
+    makeFormatButton("unordered", List, "Unordered list", () => run(toggleUnorderedList)),
+    makeFormatButton("ordered", ListOrdered, "Ordered list", () => run(toggleOrderedList)),
+    makeFormatButton("task", ListChecks, "Task list", () => run(toggleCheckboxList)),
     makeButton(IndentIncrease, "Indent", () => run(applyIndent)),
     makeButton(IndentDecrease, "Dedent", () => run(applyDedent)),
   );
@@ -154,12 +188,36 @@ export function createFormattingToolbar(view: EditorView, container: HTMLElement
   }
   updateHeadingIcon();
 
+  function updateHistoryButtons(): void {
+    setUnavailable(undoButton, undoDepth(view.state) === 0);
+    setUnavailable(redoButton, redoDepth(view.state) === 0);
+  }
+  updateHistoryButtons();
+
+  function updatePressedButtons(): void {
+    const active = activeFormats(view.state);
+    for (const [format, button] of formatButtons) {
+      const pressed = String(active.has(format));
+      if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+    }
+  }
+
   return {
     setVisible(visible: boolean): void {
       element.hidden = !visible;
+      if (visible) updatePressedButtons();
     },
     onUpdate(update: ViewUpdate): void {
       if (update.docChanged || update.selectionSet) updateHeadingIcon();
+      // Nothing is read from the syntax tree while the toolbar is hidden;
+      // setVisible catches up when it appears. The tree is parsed in slices,
+      // so it can change in an update that has no edit or caret move.
+      if (!element.hidden && (update.docChanged || update.selectionSet || syntaxTree(update.state) !== syntaxTree(update.startState))) {
+        updatePressedButtons();
+      }
+      // Not gated on docChanged: loading a QuKi clears the history in a
+      // transaction that changes nothing else.
+      updateHistoryButtons();
     },
     scrollMarginBottom(): number {
       // `element.hidden` (display: none) makes getBoundingClientRect()

@@ -1,8 +1,18 @@
+import type { QuKiMarks } from './marks.js';
+import type { SearchSnippet } from './searchSnippet.js';
+
 export interface QuKiSummary {
   id: string;
   filename: string;
   createdAt: string;
   modifiedAt: string;
+  /** The QuKi's marks from its sidecar; only the fields that are set. */
+  marks: QuKiMarks;
+}
+
+/** A QuKi from the all-books list: which book it is in, as BookInfo.id. */
+export interface BookedQuKiSummary extends QuKiSummary {
+  bookId: string;
 }
 
 export interface TrashedQuKiSummary extends QuKiSummary {
@@ -14,6 +24,12 @@ export interface TrashedQuKiSummary extends QuKiSummary {
    * because another trashed QuKi already occupied the original name.
    */
   originalId: string;
+}
+
+export interface SearchMatch<T extends QuKiSummary = QuKiSummary> {
+  item: T;
+  /** Null only when the query was empty, which matches every QuKi. */
+  snippet: SearchSnippet | null;
 }
 
 export interface RestoreResult {
@@ -32,6 +48,7 @@ export interface QuKiDetail {
   body: string;
   createdAt: string;
   modifiedAt: string;
+  marks: QuKiMarks;
 }
 
 export type SaveResult =
@@ -76,7 +93,15 @@ export interface SaveParams {
   force?: boolean;
 }
 
-export interface DeleteOptions {
+export interface ImageCleanupOptions {
+  /**
+   * Markdown texts not on disk (e.g. an editor's unsaved text) whose image
+   * links count as references, so cleanup never deletes those images.
+   */
+  keepImagesReferencedBy?: readonly string[];
+}
+
+export interface DeleteOptions extends ImageCleanupOptions {
   deleteOrphanedImages?: boolean;
 }
 

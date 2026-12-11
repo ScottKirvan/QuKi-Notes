@@ -1,17 +1,56 @@
 import { exportLibrary as buildExport } from './export.js';
-import { findImageReferences, isOrphanCandidate, writeImage as writeImageFile } from './media.js';
-import { readSidecar, writeSidecar, type SidecarData } from './sidecar.js';
+import { copyImages, findImageReferences, isOrphanCandidate, isReadableFile, writeImage as writeImageFile } from './media.js';
+import { bodyMatches, buildSearchSnippet } from './searchSnippet.js';
+import { PrefixedBackend } from './bookBackend.js';
+import {
+  assertValidBookFolder,
+  assertValidPosition,
+  orderBooks,
+  assertValidColour,
+  assertValidLabel,
+  assertValidName,
+  discoverBookFolders,
+  InvalidBookError,
+  LockedError,
+  MAIN_BOOK_ID,
+  nextColour,
+  nextFreeLabel,
+  parseBookConfig,
+  type BookInfo,
+} from './books.js';
+import {
+  DEFAULT_LIST_ORDER,
+  FOLDER_CONFIG_PATH,
+  readFolderConfig,
+  readListOrder,
+  updateFolderConfig,
+  writeListOrder,
+  type ListOrder,
+} from './folderConfig.js';
+import { assertValidPatch, MARK_NAMES, type MarkName, type MarksPatch, type QuKiMarks } from './marks.js';
+import {
+  parseSidecar,
+  readRawSidecar,
+  readSidecar,
+  TRASH_ONLY_FIELDS,
+  updateSidecar,
+  writeRawSidecar,
+  type SidecarData,
+} from './sidecar.js';
 import type { FileStat, StorageBackend } from './storageBackend.js';
 import {
   InvalidIdError,
   NotFoundError,
+  type BookedQuKiSummary,
   type DeleteOptions,
   type ExportResult,
+  type ImageCleanupOptions,
   type QuKiDetail,
   type QuKiSummary,
   type RestoreResult,
   type SaveParams,
   type SaveResult,
+  type SearchMatch,
   type TrashedQuKiSummary,
   type WriteImageResult,
 } from './types.js';
@@ -20,6 +59,12 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function toIso(ms: number): string {
   return new Date(ms).toISOString();
+}
+
+function marksOf(sidecar: SidecarData): QuKiMarks {
+  const marks: Record<string, unknown> = {};
+  for (const name of MARK_NAMES) if (sidecar[name] !== undefined) marks[name] = sidecar[name];
+  return marks as QuKiMarks;
 }
 
 function describeError(err: unknown): string {
@@ -42,8 +87,16 @@ function assertValidId(id: string): void {
 
 export class QuKiStore {
   private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly bookStores = new Map<string, QuKiStore>();
+  private readonly bookFolder: string | null;
 
-  constructor(private readonly backend: StorageBackend) {}
+  /** `options.bookFolder` is for the store `book()` makes over a book folder; callers pass only a backend. */
+  constructor(
+    private readonly backend: StorageBackend,
+    options: { bookFolder?: string } = {},
+  ) {
+    this.bookFolder = options.bookFolder ?? null;
+  }
 
   private runExclusive<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const prior = this.queues.get(id) ?? Promise.resolve();
@@ -126,6 +179,7 @@ export class QuKiStore {
       filename: `${id}.md`,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -147,6 +201,7 @@ export class QuKiStore {
       originalId: sidecar.originalId ?? id,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
       deletedAt: sidecar.deletedAt ?? null,
     };
   }
@@ -166,6 +221,7 @@ export class QuKiStore {
       body,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -184,6 +240,7 @@ export class QuKiStore {
       body,
       createdAt: this.resolveCreatedAt(stat, sidecar),
       modifiedAt: toIso(stat.mtimeMs),
+      marks: marksOf(sidecar),
     };
   }
 
@@ -207,7 +264,7 @@ export class QuKiStore {
     const createdAt = new Date().toISOString();
     await this.backend.writeTextAtomic(mdPath, body);
     try {
-      await writeSidecar(this.backend, `.meta/${id}.json`, { createdAt });
+      await updateSidecar(this.backend, `.meta/${id}.json`, { createdAt });
     } catch (err) {
       // The .md file above already landed - a failed sidecar write must not
       // leave it behind as an orphan with a fresh random id, since id is a
@@ -286,6 +343,65 @@ export class QuKiStore {
     };
   }
 
+  /**
+   * Changes only the marks named in `patch`; `null` clears one. Every other
+   * sidecar field, known or not, is kept, and the .md file is not touched.
+   * Returns the QuKi's marks afterwards. Throws NotFoundError when the QuKi
+   * does not exist and TypeError for a value a mark cannot hold.
+   */
+  async setMarks(id: string, patch: MarksPatch): Promise<QuKiMarks> {
+    assertValidId(id);
+    assertValidPatch(patch);
+    return this.runExclusive(id, async () => {
+      if (!(await this.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
+      const raw = await updateSidecar(this.backend, `.meta/${id}.json`, patch);
+      return marksOf(parseSidecar(raw));
+    });
+  }
+
+  /**
+   * Applies several QuKis' patches (renumbering a list's order). Every patch is
+   * checked before any is written; a QuKi that is gone or fails is skipped and
+   * the first such error is thrown after the rest are done.
+   */
+  async setMarksMany(patches: ReadonlyMap<string, MarksPatch>): Promise<void> {
+    for (const [id, patch] of patches) {
+      assertValidId(id);
+      assertValidPatch(patch);
+    }
+    let firstError: unknown;
+    await Promise.all(
+      [...patches].map(([id, patch]) =>
+        this.setMarks(id, patch).catch((err: unknown) => {
+          firstError ??= err;
+        }),
+      ),
+    );
+    if (firstError !== undefined) throw firstError;
+  }
+
+  /** The list order of the QuKi folder (rule 30): Newest first unless its `.quki/` configuration says Manual. */
+  getListOrder(): Promise<ListOrder> {
+    return readListOrder(this.backend);
+  }
+
+  async setListOrder(order: ListOrder): Promise<void> {
+    await this.runExclusive('.quki', async () => {
+      // A book whose marker was removed must not get it back from a stale handle.
+      if (this.bookFolder !== null && !(await this.backend.exists(FOLDER_CONFIG_PATH))) {
+        throw new NotFoundError(`Book not found: ${this.bookFolder}`);
+      }
+      await writeListOrder(this.backend, order);
+    });
+  }
+
+  /** Clears the named marks back to their defaults. */
+  async clearMarks(id: string, names: readonly MarkName[]): Promise<QuKiMarks> {
+    const patch: MarksPatch = {};
+    for (const name of names) patch[name] = null;
+    return this.setMarks(id, patch);
+  }
+
   async moveToTrash(id: string): Promise<void> {
     assertValidId(id);
     await this.runExclusive(id, async () => {
@@ -294,8 +410,8 @@ export class QuKiStore {
       if (!(await this.backend.exists(mdPath))) throw new NotFoundError(`QuKi not found: ${id}`);
 
       const stat = await this.backend.stat(mdPath);
-      const sidecar = await readSidecar(this.backend, metaPath);
-      const createdAt = this.resolveCreatedAt(stat, sidecar);
+      const raw = await readRawSidecar(this.backend, metaPath);
+      const createdAt = this.resolveCreatedAt(stat, parseSidecar(raw));
 
       // The active id may already be taken in .trash/ by an earlier trashed
       // QuKi of the same name - never overwrite it (rename() silently would).
@@ -305,12 +421,45 @@ export class QuKiStore {
 
       await this.backend.rename(mdPath, `.trash/${trashId}.md`);
       if (await this.backend.exists(metaPath)) await this.backend.remove(metaPath);
-      await writeSidecar(this.backend, `.trash/.meta/${trashId}.json`, {
+      await writeRawSidecar(this.backend, `.trash/.meta/${trashId}.json`, {
+        ...raw,
         createdAt,
         deletedAt: new Date().toISOString(),
         originalId: id,
       });
     });
+  }
+
+  /**
+   * The self-destruct sweep (STORAGE_CONTRACT.md rule 27): every active QuKi
+   * whose `expiresAt` is at or before `now` goes to Trash like any delete.
+   * A lock does not stop it: a self-destruct time beats the lock (the lock
+   * stops the user's delete, not the timer). `skipIds` lets a caller that has
+   * the QuKi open deal with that one itself. `nextExpiresAt` is the earliest
+   * time still pending, so a caller can schedule its next sweep.
+   */
+  async trashExpired(
+    options: { now?: Date; skipIds?: ReadonlySet<string> } = {},
+  ): Promise<{ trashedIds: string[]; nextExpiresAt: string | null }> {
+    const nowMs = (options.now ?? new Date()).getTime();
+    const trashedIds: string[] = [];
+    let next: number | null = null;
+    for (const item of await this.list()) {
+      if (item.marks.expiresAt === undefined) continue;
+      const at = Date.parse(item.marks.expiresAt);
+      const due = at <= nowMs && !options.skipIds?.has(item.id);
+      if (due) {
+        try {
+          await this.moveToTrash(item.id);
+          trashedIds.push(item.id);
+          continue;
+        } catch (err) {
+          console.error(`QuKiStore.trashExpired: could not trash "${item.id}" - ${describeError(err)}`);
+        }
+      }
+      if (next === null || at < next) next = at;
+    }
+    return { trashedIds, nextExpiresAt: next === null ? null : new Date(next).toISOString() };
   }
 
   async restore(id: string): Promise<RestoreResult> {
@@ -320,8 +469,8 @@ export class QuKiStore {
       const trashMetaPath = `.trash/.meta/${id}.json`;
       if (!(await this.backend.exists(trashMdPath))) throw new NotFoundError(`Trashed QuKi not found: ${id}`);
 
-      const sidecar = await readSidecar(this.backend, trashMetaPath);
-      const originalId = sidecar.originalId ?? id;
+      const raw = await readRawSidecar(this.backend, trashMetaPath);
+      const originalId = parseSidecar(raw).originalId ?? id;
 
       // The QuKi's original name may since have been taken by a different
       // active file - restore under a new, unique name rather than
@@ -330,9 +479,9 @@ export class QuKiStore {
 
       await this.backend.rename(trashMdPath, `${restoredId}.md`);
       if (await this.backend.exists(trashMetaPath)) await this.backend.remove(trashMetaPath);
-      if (sidecar.createdAt) {
-        await writeSidecar(this.backend, `.meta/${restoredId}.json`, { createdAt: sidecar.createdAt });
-      }
+      const restored = { ...raw };
+      for (const field of TRASH_ONLY_FIELDS) delete restored[field];
+      if (Object.keys(restored).length > 0) await writeRawSidecar(this.backend, `.meta/${restoredId}.json`, restored);
 
       return { id: restoredId, renamed: restoredId !== originalId };
     });
@@ -353,7 +502,7 @@ export class QuKiStore {
 
       if (deleteOrphanedImages) {
         const refs = findImageReferences(body);
-        if (refs.length > 0) await this.removeOrphanedImages(refs);
+        if (refs.length > 0) await this.removeOrphanedImages(refs, options);
       }
     });
   }
@@ -382,7 +531,7 @@ export class QuKiStore {
     }
 
     if (deleteOrphanedImages && candidateRefs.size > 0) {
-      await this.removeOrphanedImages([...candidateRefs]);
+      await this.removeOrphanedImages([...candidateRefs], options);
     }
 
     return { deletedCount: ids.length };
@@ -406,12 +555,15 @@ export class QuKiStore {
         // separate one-time migration flag (already-stamped items simply
         // never hit this branch again).
         deletedAt = now.toISOString();
-        await writeSidecar(this.backend, metaPath, { ...sidecar, deletedAt });
+        await updateSidecar(this.backend, metaPath, { deletedAt });
       }
       const deletedAtMs = Date.parse(deletedAt);
       if (Number.isNaN(deletedAtMs)) continue;
       if (now.getTime() - deletedAtMs >= THIRTY_DAYS_MS) {
-        await this.permanentlyDelete(id, { deleteOrphanedImages: options.deleteOrphanedImages });
+        await this.permanentlyDelete(id, {
+          deleteOrphanedImages: options.deleteOrphanedImages,
+          keepImagesReferencedBy: options.keepImagesReferencedBy,
+        });
         purged.push(id);
       }
     }
@@ -419,20 +571,33 @@ export class QuKiStore {
     return { purgedIds: purged };
   }
 
-  private async removeOrphanedImages(candidates: string[]): Promise<void> {
-    const stillReferenced = await this.collectAllImageReferences();
+  private async removeOrphanedImages(candidates: string[], options: ImageCleanupOptions): Promise<void> {
+    const stillReferenced = await this.collectAllImageReferences(options);
     const mediaDirEntries = await this.backend.listDir('media');
     for (const ref of candidates) {
       if (stillReferenced.has(ref)) continue;
       if (!isOrphanCandidate(ref, mediaDirEntries)) continue;
-      await this.backend.remove(ref);
+      await this.removeImageFile(ref, 'removeOrphanedImages');
+    }
+  }
+
+  /** Never removes a subfolder of media/; a failed delete is logged, not thrown. */
+  private async removeImageFile(relPath: string, context: string): Promise<boolean> {
+    if (!(await isReadableFile(this.backend, relPath))) return false;
+    try {
+      await this.backend.remove(relPath);
+      return true;
+    } catch (err) {
+      console.error(`QuKiStore.${context}: skipping "${relPath}" - ${describeError(err)}`);
+      return false;
     }
   }
 
   /**
    * A full pass over media/, independent of any single QuKi's
-   * deletion/trash lifecycle: removes every file under media/ that no
-   * active or trashed QuKi's body currently references.
+   * deletion/trash lifecycle: removes every file directly in media/ that no
+   * active or trashed QuKi's body currently references. Subfolders of media/
+   * and their contents are never touched.
    *
    * This exists because the candidate-based cleanup above only ever
    * considers images that *were* referenced by a QuKi that is now being
@@ -442,23 +607,25 @@ export class QuKiStore {
    * run this at points other than deletion - e.g. app startup - so those
    * images still get cleaned up eventually.
    */
-  async sweepOrphanedImages(): Promise<{ removedCount: number }> {
+  async sweepOrphanedImages(options: ImageCleanupOptions = {}): Promise<{ removedCount: number }> {
     const files = await this.backend.listDir('media');
     if (files.length === 0) return { removedCount: 0 };
-    const referenced = await this.collectAllImageReferences();
+    const referenced = await this.collectAllImageReferences(options);
     let removedCount = 0;
     for (const name of files) {
       const ref = `media/${name}`;
-      if (!referenced.has(ref)) {
-        await this.backend.remove(ref);
+      if (!referenced.has(ref) && (await this.removeImageFile(ref, 'sweepOrphanedImages'))) {
         removedCount++;
       }
     }
     return { removedCount };
   }
 
-  private async collectAllImageReferences(): Promise<Set<string>> {
+  private async collectAllImageReferences(options: ImageCleanupOptions): Promise<Set<string>> {
     const refs = new Set<string>();
+    for (const text of options.keepImagesReferencedBy ?? []) {
+      for (const ref of findImageReferences(text)) refs.add(ref);
+    }
     for (const id of await this.listActiveIds()) {
       try {
         const body = await this.backend.readText(`${id}.md`);
@@ -479,25 +646,34 @@ export class QuKiStore {
   }
 
   async search(query: string, options: { includeTrash?: boolean } = {}): Promise<QuKiSummary[]> {
+    return (await this.searchWithSnippets(query, options)).map((match) => match.item);
+  }
+
+  /** search(), with each result's snippet: the text around its first match. */
+  async searchWithSnippets(query: string, options: { includeTrash?: boolean } = {}): Promise<SearchMatch[]> {
     const trimmed = query.trim();
     const active = await this.list();
+    const unfiltered = (items: QuKiSummary[]): SearchMatch[] => items.map((item) => ({ item, snippet: null }));
 
     if (!options.includeTrash) {
-      if (trimmed === '') return active;
+      if (trimmed === '') return unfiltered(active);
       return this.matchBodies(active, trimmed, (s) => `${s.id}.md`);
     }
 
     const trash = await this.listTrash();
-    if (trimmed === '') return [...active, ...trash];
+    if (trimmed === '') return unfiltered([...active, ...trash]);
 
     const activeMatches = await this.matchBodies(active, trimmed, (s) => `${s.id}.md`);
     const trashMatches = await this.matchBodies(trash, trimmed, (s) => `.trash/${s.id}.md`);
     return [...activeMatches, ...trashMatches];
   }
 
-  private async matchBodies<T extends QuKiSummary>(items: T[], query: string, pathFor: (item: T) => string): Promise<T[]> {
-    const lower = query.toLowerCase();
-    const matches: T[] = [];
+  private async matchBodies<T extends QuKiSummary>(
+    items: T[],
+    query: string,
+    pathFor: (item: T) => string,
+  ): Promise<SearchMatch<T>[]> {
+    const matches: SearchMatch<T>[] = [];
     for (const item of items) {
       let body: string;
       try {
@@ -506,9 +682,295 @@ export class QuKiStore {
         console.error(`QuKiStore.search: skipping "${pathFor(item)}" - ${describeError(err)}`);
         continue;
       }
-      if (body.toLowerCase().includes(lower)) matches.push(item);
+      if (bodyMatches(body, query)) matches.push({ item, snippet: buildSearchSnippet(body, query) });
     }
     return matches;
+  }
+
+  // ---- Books (STORAGE_CONTRACT.md rules 28 to 31) ----------------------
+  // A book is a flat QuKi folder, so every operation on a QuKi in a book is
+  // this class run over that folder (book(id)): its own .meta, .trash, media
+  // and .quki. Only the QuKi folder's store has the book methods below.
+
+  private assertMainFolder(): void {
+    if (this.bookFolder !== null) throw new InvalidBookError('Books are one level deep: a book never contains books');
+  }
+
+  private pathIn(bookId: string, relPath: string): string {
+    return bookId === MAIN_BOOK_ID ? relPath : `${bookId}/${relPath}`;
+  }
+
+  private async isMarked(folder: string): Promise<boolean> {
+    return this.backend.exists(`${folder}/${FOLDER_CONFIG_PATH}`);
+  }
+
+  /**
+   * The store for one book folder; `''` is the QuKi folder itself. Every
+   * method of the returned store (read, save, trash, search, marks, images,
+   * sweeps) works inside that book. Throws NotFoundError when the folder is
+   * not a book, which includes one whose marker was removed.
+   */
+  async book(bookId: string): Promise<QuKiStore> {
+    this.assertMainFolder();
+    if (bookId === MAIN_BOOK_ID) return this;
+    assertValidBookFolder(bookId);
+    if (!(await this.isMarked(bookId))) throw new NotFoundError(`Book not found: ${bookId}`);
+    let store = this.bookStores.get(bookId);
+    if (!store) {
+      store = new QuKiStore(new PrefixedBackend(this.backend, bookId), { bookFolder: bookId });
+      this.bookStores.set(bookId, store);
+    }
+    return store;
+  }
+
+  /** The main folder first, then every marked subfolder by name. Only the markers decide (rule 28). */
+  async listBooks(): Promise<BookInfo[]> {
+    this.assertMainFolder();
+    const folders = await discoverBookFolders(this.backend);
+    const configs = await Promise.all([
+      readFolderConfig(this.backend),
+      ...folders.map((f) => readFolderConfig(new PrefixedBackend(this.backend, f))),
+    ]);
+    return orderBooks([MAIN_BOOK_ID, ...folders].map((id, i) => parseBookConfig(configs[i]!, id, i)));
+  }
+
+  async getBook(bookId: string): Promise<BookInfo> {
+    const found = (await this.listBooks()).find((b) => b.id === bookId);
+    if (!found) throw new NotFoundError(`Book not found: ${bookId}`);
+    return found;
+  }
+
+  /**
+   * Makes `folder` a book by creating it, if needed, and writing its marker.
+   * The label defaults to the next free letter and the colour to the next
+   * rainbow colour. A folder that exists without a marker is adopted (that is
+   * also how a lost marker is restored); nothing in it is touched. Throws
+   * InvalidBookError for a bad name, label or colour, a name that is already
+   * a book, or one taken by a file.
+   */
+  async createBook(params: {
+    folder: string;
+    label?: string;
+    name?: string;
+    colour?: string;
+    listOrder?: ListOrder;
+  }): Promise<BookInfo> {
+    this.assertMainFolder();
+    const { folder } = params;
+    assertValidBookFolder(folder);
+    if (params.label !== undefined) assertValidLabel(params.label);
+    if (params.colour !== undefined) assertValidColour(params.colour);
+    if (params.name !== undefined) assertValidName(params.name);
+
+    return this.runExclusive('.quki', async () => {
+      const clash = (await this.backend.listDir('')).find((n) => n.toLowerCase() === folder.toLowerCase());
+      if (clash !== undefined) {
+        let isFolder = clash === folder;
+        if (isFolder) {
+          try {
+            await this.backend.listDir(folder);
+          } catch {
+            isFolder = false;
+          }
+        }
+        if (!isFolder) throw new InvalidBookError(`Something named ${JSON.stringify(clash)} already exists`);
+        if (await this.isMarked(folder)) throw new InvalidBookError(`Already a book: ${folder}`);
+      }
+      const existing = await this.listBooks();
+      const config: Record<string, unknown> = {
+        label: params.label ?? nextFreeLabel(existing.map((b) => b.label)),
+        colour: params.colour ?? nextColour(existing.map((b) => b.colour)),
+        listOrder: params.listOrder ?? DEFAULT_LIST_ORDER,
+      };
+      if (params.name !== undefined) config.name = params.name;
+      await updateFolderConfig(new PrefixedBackend(this.backend, folder), config);
+      return this.getBook(folder);
+    });
+  }
+
+  /** Changes only the fields named; `name: null` clears the name. Every other field of the book's configuration is kept. */
+  async updateBook(
+    bookId: string,
+    patch: { label?: string; name?: string | null; colour?: string; listOrder?: ListOrder; position?: number },
+  ): Promise<BookInfo> {
+    this.assertMainFolder();
+    if (patch.label !== undefined) assertValidLabel(patch.label);
+    if (patch.colour !== undefined) assertValidColour(patch.colour);
+    if (patch.name !== undefined && patch.name !== null) assertValidName(patch.name);
+    if (patch.position !== undefined) assertValidPosition(patch.position);
+    if (patch.listOrder !== undefined && patch.listOrder !== 'newest' && patch.listOrder !== 'manual') {
+      throw new InvalidBookError(`Invalid list order: ${JSON.stringify(patch.listOrder)}`);
+    }
+    const target = await this.book(bookId);
+    // updateFolderConfig removes a field whose value is undefined, so only the fields named go in.
+    const named = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
+    await target.runExclusive('.quki', () => updateFolderConfig(target.backend, named));
+    return this.getBook(bookId);
+  }
+
+  /**
+   * Removes a book's marker, so the folder stops being a book; no file is
+   * touched or deleted. With `moveQuKisToMain` the book's QuKis are first
+   * moved into the main folder (a locked one stops this before anything
+   * moves: LockedError). Trashed QuKis stay in the folder.
+   */
+  async removeBook(
+    bookId: string,
+    options: DeleteOptions & { moveQuKisToMain?: boolean } = {},
+  ): Promise<{ moved: { from: string; to: string }[] }> {
+    this.assertMainFolder();
+    if (bookId === MAIN_BOOK_ID) throw new InvalidBookError('The main folder is a book and cannot be removed');
+    const target = await this.book(bookId);
+    const moved: { from: string; to: string }[] = [];
+    if (options.moveQuKisToMain) {
+      const items = await target.list();
+      if (items.some((q) => q.marks.lockedAt !== undefined)) {
+        throw new LockedError('A locked QuKi cannot be moved; unlock it first');
+      }
+      for (const item of items) {
+        const result = await this.moveToBook(item.id, bookId, MAIN_BOOK_ID, options);
+        moved.push({ from: item.id, to: result.id });
+      }
+    }
+    await this.backend.remove(`${bookId}/${FOLDER_CONFIG_PATH}`);
+    this.bookStores.delete(bookId);
+    return { moved };
+  }
+
+  /** The QuKis of one book (`''` for the main folder), newest first. */
+  async listBook(bookId: string): Promise<QuKiSummary[]> {
+    return (await this.book(bookId)).list();
+  }
+
+  /** Every book's QuKis in one list, each tagged with its book: the list shown with Codex mode off. */
+  async listAll(): Promise<BookedQuKiSummary[]> {
+    const out: BookedQuKiSummary[] = [];
+    for (const { id } of await this.listBooks()) {
+      const store = await this.book(id);
+      for (const item of await store.list()) out.push({ ...item, bookId: id });
+    }
+    return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+  }
+
+  /** searchWithSnippets() across every book. */
+  async searchAll(query: string): Promise<SearchMatch<BookedQuKiSummary>[]> {
+    const out: SearchMatch<BookedQuKiSummary>[] = [];
+    for (const { id } of await this.listBooks()) {
+      const store = await this.book(id);
+      for (const m of await store.searchWithSnippets(query)) {
+        out.push({ item: { ...m.item, bookId: id }, snippet: m.snippet });
+      }
+    }
+    return out.sort((a, b) => b.item.modifiedAt.localeCompare(a.item.modifiedAt));
+  }
+
+  /** The self-destruct sweep over every book; `skip` lets a caller keep the QuKi it has open. */
+  async trashExpiredAll(
+    options: { now?: Date; skip?: (bookId: string, id: string) => boolean } = {},
+  ): Promise<{ trashed: { bookId: string; id: string }[]; nextExpiresAt: string | null }> {
+    const trashed: { bookId: string; id: string }[] = [];
+    let next: string | null = null;
+    for (const { id: bookId } of await this.listBooks()) {
+      const store = await this.book(bookId);
+      const skipIds = new Set<string>();
+      if (options.skip) for (const q of await store.list()) if (options.skip(bookId, q.id)) skipIds.add(q.id);
+      const result = await store.trashExpired({ now: options.now, skipIds });
+      for (const id of result.trashedIds) trashed.push({ bookId, id });
+      if (result.nextExpiresAt !== null && (next === null || result.nextExpiresAt < next)) next = result.nextExpiresAt;
+    }
+    return { trashed, nextExpiresAt: next };
+  }
+
+  /** The 30-day trash purge over every book. */
+  async purgeExpiredTrashAll(
+    options: DeleteOptions & { now?: Date } = {},
+  ): Promise<{ purged: { bookId: string; id: string }[] }> {
+    const purged: { bookId: string; id: string }[] = [];
+    for (const { id: bookId } of await this.listBooks()) {
+      const store = await this.book(bookId);
+      for (const id of (await store.purgeExpiredTrash(options)).purgedIds) purged.push({ bookId, id });
+    }
+    return { purged };
+  }
+
+  /** sweepOrphanedImages() over every book's own media/. */
+  async sweepOrphanedImagesAll(options: ImageCleanupOptions = {}): Promise<{ removedCount: number }> {
+    let removedCount = 0;
+    for (const { id } of await this.listBooks()) {
+      removedCount += (await (await this.book(id)).sweepOrphanedImages(options)).removedCount;
+    }
+    return { removedCount };
+  }
+
+  /**
+   * Moves a QuKi to another book (rule 31): its file and sidecar together,
+   * keeping its marks except `order`, `sortAt` and `sortAtFor`. The images it
+   * links are copied into the target's media/ and then, as after a delete
+   * (rule 13), the old book's images nothing references any more are removed.
+   * A name taken in the target gets a new one. The file is renamed, not
+   * rewritten, so its text and modification time are kept. A locked QuKi
+   * cannot be moved (LockedError).
+   */
+  async moveToBook(
+    id: string,
+    fromBook: string,
+    toBook: string,
+    options: DeleteOptions = {},
+  ): Promise<{ id: string; renamed: boolean }> {
+    assertValidId(id);
+    this.assertMainFolder();
+    if (fromBook === toBook) throw new InvalidBookError('The QuKi is already in that book');
+    const source = await this.book(fromBook);
+    const target = await this.book(toBook);
+    return source.runExclusive(id, async () => {
+      if (!(await source.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
+      const raw = await readRawSidecar(source.backend, `.meta/${id}.json`);
+      const sidecar = parseSidecar(raw);
+      if (sidecar.lockedAt !== undefined) throw new LockedError('A locked QuKi cannot be moved');
+
+      const body = await source.backend.readText(`${id}.md`);
+      const refs = findImageReferences(body);
+      await copyImages(source.backend, target.backend, refs);
+
+      const stat = await source.backend.stat(`${id}.md`);
+      const newId = await target.uniqueId('', id);
+      await this.backend.rename(this.pathIn(fromBook, `${id}.md`), this.pathIn(toBook, `${newId}.md`));
+
+      const carried: Record<string, unknown> = { ...raw, createdAt: source.resolveCreatedAt(stat, sidecar) };
+      for (const name of ['order', 'sortAt', 'sortAtFor']) delete carried[name];
+      await writeRawSidecar(target.backend, `.meta/${newId}.json`, carried);
+      await source.backend.remove(`.meta/${id}.json`);
+
+      if ((options.deleteOrphanedImages ?? true) && refs.length > 0) await source.removeOrphanedImages(refs, options);
+      return { id: newId, renamed: newId !== id };
+    });
+  }
+
+  /**
+   * Copies a QuKi to another book (rule 31): a new QuKi with a new generated
+   * name, the same text and no marks. The images it links are copied too.
+   * The original is untouched, and a locked QuKi can be copied.
+   */
+  async copyToBook(id: string, fromBook: string, toBook: string): Promise<{ id: string }> {
+    assertValidId(id);
+    this.assertMainFolder();
+    if (fromBook === toBook) throw new InvalidBookError('The QuKi is already in that book');
+    const source = await this.book(fromBook);
+    const target = await this.book(toBook);
+    return source.runExclusive(id, async () => {
+      if (!(await source.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
+      const body = await source.backend.readText(`${id}.md`);
+      await copyImages(source.backend, target.backend, findImageReferences(body));
+      const newId = await target.uniqueId('', crypto.randomUUID());
+      await target.backend.writeTextAtomic(`${newId}.md`, body);
+      try {
+        await updateSidecar(target.backend, `.meta/${newId}.json`, { createdAt: new Date().toISOString() });
+      } catch (err) {
+        await target.backend.remove(`${newId}.md`);
+        throw err;
+      }
+      return { id: newId };
+    });
   }
 
   async writeImage(bytes: Uint8Array, extension: string): Promise<WriteImageResult> {

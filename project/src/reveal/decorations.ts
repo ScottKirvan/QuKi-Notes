@@ -14,6 +14,8 @@ import { plainTextMode } from "./plainTextMode";
 import { editModeField, isEditMode } from "./editModeField";
 import { listPrefixLength } from "./listPrefix";
 import { buildTableModel } from "./tableModel";
+import { CalloutTitleWidget, calloutColour, type CalloutType } from "./callout";
+import { linkParts } from "./linkParts";
 import {
   BulletWidget,
   CheckboxWidget,
@@ -28,26 +30,29 @@ function headingLevel(type: string): number {
   return Number(type.slice(-1));
 }
 
-const QUOTE_INDENT_PX = 16;
+// Indents are in em so they scale with the editor's text size setting.
+const QUOTE_INDENT_EM = 1;
 const QUOTE_BAR_WIDTH_PX = 3;
-const QUOTE_BAR_INSET_PX = 4;
+const QUOTE_BAR_INSET_EM = 0.25;
 
 // One 3px bar per nesting level, level K at (K-1)*16+4px, with the content
-// indented 16px per level — the Flutter editor's geometry. Consecutive quote
-// lines' backgrounds meet, so a level's bar is continuous across the lines
-// that share it.
-function quoteLineStyle(depth: number): string {
-  const bar = "linear-gradient(var(--blockquote-border-color), var(--blockquote-border-color))";
+// indented 16px per level at the 16px text size — the Flutter editor's
+// geometry. Consecutive quote lines' backgrounds meet, so a level's bar is
+// continuous across the lines that share it. A callout's own level (always the
+// outermost) is drawn in the callout's colour.
+function quoteLineStyle(depth: number, calloutType?: CalloutType): string {
+  const barOf = (colour: string): string => `linear-gradient(${colour}, ${colour})`;
+  const quoteBar = barOf("var(--blockquote-border-color)");
   const images: string[] = [];
   const sizes: string[] = [];
   const positions: string[] = [];
   for (let level = 1; level <= depth; level++) {
-    images.push(bar);
+    images.push(level === 1 && calloutType ? barOf(calloutColour(calloutType)) : quoteBar);
     sizes.push(`${QUOTE_BAR_WIDTH_PX}px 100%`);
-    positions.push(`${(level - 1) * QUOTE_INDENT_PX + QUOTE_BAR_INSET_PX}px 0`);
+    positions.push(`${(level - 1) * QUOTE_INDENT_EM + QUOTE_BAR_INSET_EM}em 0`);
   }
   return [
-    `padding-left:${depth * QUOTE_INDENT_PX}px`,
+    `padding-left:${depth * QUOTE_INDENT_EM}em`,
     `background-image:${images.join(",")}`,
     `background-size:${sizes.join(",")}`,
     `background-position:${positions.join(",")}`,
@@ -55,22 +60,22 @@ function quoteLineStyle(depth: number): string {
   ].join(";");
 }
 
-const LIST_INDENT_PX = 16;
-const LIST_MARKER_GUTTER_PX = 24;
+const LIST_INDENT_EM = 1;
+// style.css's .cm-quki-marker width.
+const LIST_MARKER_GUTTER_EM = 1.5;
 // CodeMirror's own `.cm-line` left padding, which an inline padding-left
 // replaces rather than adds to.
 const EDITOR_LINE_INSET_PX = 6;
 
-// A list line's marker widget fills the 24px gutter at the line's first row,
+// A list line's marker widget fills the gutter at the line's first row,
 // so the first row is pulled back by the gutter while every wrapped row
 // starts at the padding edge, directly under the content.
 function listLineDecoration(depth: number): Decoration {
-  const contentX =
-    EDITOR_LINE_INSET_PX + depth * LIST_INDENT_PX + LIST_MARKER_GUTTER_PX;
+  const indentEm = depth * LIST_INDENT_EM + LIST_MARKER_GUTTER_EM;
   return Decoration.line({
     class: "cm-quki-list-line",
     attributes: {
-      style: `padding-left:${contentX}px;text-indent:-${LIST_MARKER_GUTTER_PX}px`,
+      style: `padding-left:calc(${EDITOR_LINE_INSET_PX}px + ${indentEm}em);text-indent:-${LIST_MARKER_GUTTER_EM}em`,
     },
   });
 }
@@ -228,11 +233,10 @@ function readLabelAndUrl(
 ): { label: string; url: string } {
   // Both Link and Image share this shape: LinkMark("[" or "!["), label
   // content, LinkMark("]"), LinkMark("("), URL, LinkMark(")").
-  const marks = node.getChildren("LinkMark");
-  const urlNode = node.getChild("URL");
-  const label =
-    marks.length >= 2 ? state.sliceDoc(marks[0].to, marks[1].from) : "";
-  const url = urlNode ? state.sliceDoc(urlNode.from, urlNode.to) : "";
+  const hasLabel = node.getChildren("LinkMark").length >= 2;
+  const { labelFrom, labelTo, destination } = linkParts(node);
+  const label = hasLabel ? state.sliceDoc(labelFrom, labelTo) : "";
+  const url = destination ? state.sliceDoc(destination.from, destination.to) : "";
   return { label, url };
 }
 
@@ -272,8 +276,12 @@ export function buildDecorations(state: EditorState): DecorationSet {
       case "ATXHeading6": {
         const level = headingLevel(element.type);
         ranges.push(
+          // A replace widget (a link, a bare URL, an image) that ends exactly
+          // where a non-inclusive mark ends is drawn outside that mark, so a
+          // heading ending in a link would draw the link at body size.
           Decoration.mark({
             class: `cm-quki-heading cm-quki-heading-${level}`,
+            inclusiveEnd: true,
           }).range(element.start, element.end),
         );
         if (!revealed) {
@@ -330,7 +338,7 @@ export function buildDecorations(state: EditorState): DecorationSet {
         break;
 
       case "BlockquoteLine": {
-        if (element.checkEnd < element.end) {
+        if (element.checkEnd < element.end && !element.calloutType) {
           ranges.push(
             Decoration.mark({ class: "cm-quki-quote-text" }).range(
               element.checkEnd,
@@ -344,8 +352,23 @@ export function buildDecorations(state: EditorState): DecorationSet {
           );
           ranges.push(
             Decoration.line({
-              class: "cm-quki-quote",
-              attributes: { style: quoteLineStyle(element.quoteDepth ?? 1) },
+              class: element.calloutType ? "cm-quki-quote cm-quki-callout" : "cm-quki-quote",
+              attributes: { style: quoteLineStyle(element.quoteDepth ?? 1, element.calloutType) },
+            }).range(element.start),
+          );
+        }
+        break;
+      }
+
+      case "CalloutTitle": {
+        if (!revealed && element.calloutType) {
+          ranges.push(
+            Decoration.replace({
+              widget: new CalloutTitleWidget(element.calloutType),
+            }).range(element.start, element.end),
+            Decoration.line({
+              class: "cm-quki-quote cm-quki-callout",
+              attributes: { style: quoteLineStyle(1, element.calloutType) },
             }).range(element.start),
           );
         }

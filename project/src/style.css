@@ -28,10 +28,31 @@ body.theme-dark {
   --text-error: #ff9492;
   /* github.com dark selection, measured from a phone screenshot: blends to #33649C on #010409 */
   --text-selection: rgba(88, 166, 255, 0.6);
+  --text-highlight-bg: rgba(255, 208, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #71b7ff;
   --blockquote-border-color: #7a828e;
+  /* Obsidian's callout colours are RGB triples. GitHubDHC sets these colours
+     per callout type (.callout[data-callout=...]) rather than on these
+     variables. */
+  --callout-default: 113, 183, 255;
+  --callout-tip: 43, 216, 83;
+  --callout-important: 210, 168, 255;
+  --callout-warning: 240, 183, 47;
+  --callout-error: 255, 148, 146;
   --code-background: #161b22;
+  --code-normal: #ffffff;
+  --code-comment: #7a828e;
+  --code-function: #ffa657;
+  --code-important: #ffa657;
+  --code-keyword: #ff9492;
+  /* GitHubDHC leaves --code-operator to Obsidian's default, its red */
+  --code-operator: #ff9492;
+  --code-property: #71b7ff;
+  --code-punctuation: #b7bdc8;
+  --code-string: #a5d6ff;
+  --code-tag: #ff9492;
+  --code-value: #d2a8ff;
   --hr-color: #7a828e;
   --table-background: transparent;
   --table-border-width: 1px;
@@ -74,10 +95,29 @@ body.theme-light {
   --text-on-accent: black;
   --text-error: #cf222e;
   --text-selection: rgba(9, 108, 220, 0.2);
+  --text-highlight-bg: rgba(255, 208, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #0969da;
   --blockquote-border-color: #6e7781;
+  /* github.com's light alert colours: GitHubDHC uses its dark colours in both
+     schemes, which are too pale to read on white. */
+  --callout-default: 9, 105, 218;
+  --callout-tip: 26, 127, 55;
+  --callout-important: 130, 80, 223;
+  --callout-warning: 154, 103, 0;
+  --callout-error: 209, 36, 47;
   --code-background: #afb8c1;
+  --code-normal: #1f2328;
+  --code-comment: #6e7781;
+  --code-function: #bc4c00;
+  --code-important: #bc4c00;
+  --code-keyword: #cf222e;
+  --code-operator: #cf222e;
+  --code-property: #0969da;
+  --code-punctuation: #424a53;
+  --code-string: #0969da;
+  --code-tag: #cf222e;
+  --code-value: #8250df;
   --hr-color: #6e7781;
   --table-background: transparent;
   --table-border-width: 1px;
@@ -106,8 +146,16 @@ body {
 }
 
 #app {
-  position: relative;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* #save-status sits above this, outside every screen, so it shows whichever
+   screen is active and pushes that screen down rather than covering it. */
+#views {
+  position: relative;
+  flex: 1 1 auto;
   overflow: hidden;
 }
 
@@ -143,6 +191,7 @@ body {
  */
 .app-bar-btn,
 .back-btn,
+.unfold-all-btn,
 .new-btn,
 .help-btn,
 .settings-btn,
@@ -161,24 +210,27 @@ body {
 
 .app-bar-btn:hover:not(:disabled),
 .back-btn:hover:not(:disabled),
+.unfold-all-btn:hover:not(:disabled),
 .new-btn:hover:not(:disabled),
 .help-btn:hover:not(:disabled),
 .settings-btn:hover:not(:disabled),
-.toolbar-btn:hover:not(:disabled) {
+.toolbar-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--background-modifier-hover);
 }
 
 .app-bar-btn:active:not(:disabled),
 .back-btn:active:not(:disabled),
+.unfold-all-btn:active:not(:disabled),
 .new-btn:active:not(:disabled),
 .help-btn:active:not(:disabled),
 .settings-btn:active:not(:disabled),
-.toolbar-btn:active:not(:disabled) {
+.toolbar-btn:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--background-modifier-active-hover);
 }
 
 .app-bar-btn:focus-visible,
 .back-btn:focus-visible,
+.unfold-all-btn:focus-visible,
 .new-btn:focus-visible,
 .help-btn:focus-visible,
 .settings-btn:focus-visible,
@@ -189,20 +241,18 @@ body {
 
 .app-bar-btn:disabled,
 .back-btn:disabled,
+.unfold-all-btn:disabled,
 .new-btn:disabled,
 .help-btn:disabled,
 .settings-btn:disabled,
-.toolbar-btn:disabled {
+.toolbar-btn:disabled,
+.toolbar-btn[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
 
 .back-btn[hidden] {
   display: none;
-}
-
-.app-bar-btn-danger {
-  color: var(--text-error);
 }
 
 .app-bar-btn-icon {
@@ -290,8 +340,83 @@ body {
 }
 
 /*
- * BEHAVIOR_SPEC.md §5/§6: swiping right-to-left reveals a red background
- * with a trash icon behind the row as it's dragged. This sits underneath
+ * BEHAVIOR_SPEC.md §5 "The swipe tray": the row slides left over this strip
+ * of action buttons. It stays hidden (and out of the tab order) until the
+ * row gets .tray-revealing, which swipeTray.ts sets while the tray is dragged
+ * or open. Trash's rows still use the old red background below.
+ */
+.list-row-tray {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  visibility: hidden;
+  background: var(--background-primary-alt);
+  /* Wider than the row allows (more actions than fit): it scrolls, leaving a strip of the row to tap to close it. */
+  max-width: calc(100% - 56px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.list-row-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.list-row.tray-revealing .list-row-tray {
+  visibility: visible;
+}
+
+.list-row-tray-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.list-row-tray-btn:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.list-row-tray-btn:active:not(:disabled) {
+  background: var(--background-modifier-active-hover);
+}
+
+.list-row-tray-btn:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.list-row-tray-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.list-row-tray-btn-danger {
+  margin-left: 12px;
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+
+.list-row-tray-btn-danger:hover:not(:disabled),
+.list-row-tray-btn-danger:active:not(:disabled) {
+  filter: brightness(0.9);
+}
+
+/*
+ * Trash only (BEHAVIOR_SPEC.md §6): swiping right-to-left reveals a red
+ * background with a trash icon behind the row as it's dragged. This sits underneath
  * `.list-row-content` at all times; it's only ever seen through the gap
  * the drag opens up.
  */
@@ -315,8 +440,28 @@ body {
   background: var(--background-primary);
   cursor: pointer;
   /* Only vertical panning is left to the browser; horizontal drags are
-     read by the pointer-event swipe handler in swipeToDelete.ts. */
+     read by the pointer-event swipe handlers (swipeToDelete.ts, swipeTray.ts). */
   touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Long-press and drag to reorder (rowDrag.ts): the lifted row follows the pointer, the others slide aside. */
+.list-row.row-dragging {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+  opacity: 0.92;
+}
+
+.list-row.row-dragging .list-row-content {
+  background: var(--background-primary-alt);
+}
+
+.list-row.row-shifting {
+  transition: transform 150ms ease;
 }
 
 .list-row-content:focus-visible {
@@ -334,6 +479,21 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.list-row-snippet {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.search-hit {
+  background: var(--text-highlight-bg);
+  color: inherit;
+  border-radius: 2px;
 }
 
 .list-row-time {
@@ -384,11 +544,22 @@ button.settings-row {
   color: var(--text-muted);
 }
 
+.settings-select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
 /* A checkbox <input> doesn't inherit its enclosing .settings-row's font the
    way plain text does - browsers give form controls their own UA default
    font unless told otherwise, same reason button.settings-row above needs
    its own explicit `font: inherit` rather than relying on .settings-row's. */
-.delete-orphaned-images-toggle {
+.codex-mode-toggle,
+.delete-orphaned-images-toggle,
+.word-count-toggle {
   font: inherit;
 }
 
@@ -413,6 +584,23 @@ button.settings-row {
 /* Matches Flutter's colorScheme.error on the app-storage warning subtitle. */
 .storage-status-warning {
   color: var(--text-error);
+}
+
+.failure-log-text {
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 8px 0;
+  padding: 8px;
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background: var(--background-primary-alt);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
 }
 
 .settings-note {
@@ -491,6 +679,134 @@ button.settings-row {
   margin: 0 0 16px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.quki-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+}
+
+.quki-menu {
+  position: fixed;
+  padding: 4px;
+  background: var(--modal-background);
+  color: var(--text-normal);
+  border: 1px solid var(--modal-border-color);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.quki-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quki-menu-item[data-entry="delete"] {
+  color: var(--text-error);
+}
+
+.quki-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--background-modifier-border);
+}
+
+.quki-menu-item:hover:not(:disabled),
+.quki-menu-item:focus-visible {
+  background: var(--background-modifier-hover);
+  outline: none;
+}
+
+.quki-menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.properties-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.properties-details dt {
+  color: var(--text-muted);
+}
+
+.properties-details dd {
+  margin: 0;
+}
+
+.properties-section-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.properties-dialog {
+  box-sizing: border-box;
+  max-height: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--modal-border-color);
+}
+
+.properties-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 0 16px;
+}
+
+.properties-section + .properties-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.properties-dialog button {
+  font: inherit;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.properties-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.properties-dialog input[type="text"],
+.properties-dialog select {
+  box-sizing: border-box;
+  min-height: 40px;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+  color: var(--text-normal);
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
 }
 
 .confirm-actions {
@@ -696,7 +1012,8 @@ body.theme-light .about-link-btn.accent {
  * little contrast for the error colour itself to double as body text.
  */
 #save-status {
-  margin: 12px 24px 0;
+  flex: 0 0 auto;
+  margin: 8px 16px;
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
@@ -755,6 +1072,114 @@ body.theme-light .about-link-btn.accent {
 }
 
 /*
+ * The welcome over an empty new QuKi. It takes no taps itself (only its recent
+ * rows do), so a tap on it reaches the editor underneath.
+ */
+.welcome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+
+.welcome.welcome-leaving {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome {
+    transition: none;
+  }
+}
+
+.welcome-decoration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.welcome-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.welcome-greeting {
+  margin: 0;
+  font-size: 1em;
+  color: var(--text-normal);
+  text-align: center;
+}
+
+.welcome-tip {
+  margin: 0;
+  max-width: 300px;
+  font-size: 0.8em;
+  line-height: 1.4;
+  font-style: italic;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.welcome-recent {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-recent-row {
+  pointer-events: auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+
+.welcome-recent-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.welcome-recent-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-recent-time {
+  flex: none;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+/*
  * cm-content's padding is set from main.ts's EditorView.theme(), not here.
  * CodeMirror ships its own baseTheme rule for `.cm-content` (padding: 4px
  * 0) using a two-class selector (its generated theme class plus
@@ -798,6 +1223,26 @@ body.theme-light .about-link-btn.accent {
   display: none !important;
 }
 
+.word-count {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  z-index: 5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--background-primary-alt);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.word-count[hidden] {
+  display: none;
+}
+
 .toolbar-btn {
   flex: 0 0 auto;
   width: 28px;
@@ -814,8 +1259,19 @@ body.theme-light .about-link-btn.accent {
   height: 18px;
 }
 
+/* A format active at the caret: tinted, accent-coloured, and underlined so it
+   reads without relying on colour alone. Same specificity as the hover and
+   :active rules above so it wins over them. */
+.toolbar-btn[aria-pressed="true"]:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
+  box-shadow: inset 0 -2px 0 var(--text-accent);
+}
+
+/* Matches the syntax highlighting's bold heading text (main.ts): a widget drawn
+   in a heading, such as a link, gets only this mark's weight. */
 .cm-quki-heading {
-  font-weight: 600;
+  font-weight: bold;
 }
 
 .cm-quki-heading-1 {
@@ -828,6 +1284,20 @@ body.theme-light .about-link-btn.accent {
 
 .cm-quki-heading-3 {
   font-size: 1.15em;
+}
+
+/* h4-h6 take GitHubDHC and Obsidian sizes (1em, .875em, .85em); the bold
+   weight keeps them apart from body text. */
+.cm-quki-heading-4 {
+  font-size: 1em;
+}
+
+.cm-quki-heading-5 {
+  font-size: 0.875em;
+}
+
+.cm-quki-heading-6 {
+  font-size: 0.85em;
 }
 
 .cm-quki-strong {
@@ -869,6 +1339,57 @@ body.theme-light .about-link-btn.accent {
   background: var(--code-background);
 }
 
+/* Code colours, on a fenced code line only (codeHighlighting.ts). Plain-text
+   mode shows code uncoloured: the last rule here also outranks the
+   markdown highlight style's colours on code tokens. */
+.cm-quki-fenced-line {
+  color: var(--code-normal);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-keyword {
+  color: var(--code-keyword);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-operator {
+  color: var(--code-operator);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-string {
+  color: var(--code-string);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-value {
+  color: var(--code-value);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-comment {
+  color: var(--code-comment);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-function {
+  color: var(--code-function);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-property {
+  color: var(--code-property);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-punctuation {
+  color: var(--code-punctuation);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-tag {
+  color: var(--code-tag);
+}
+
+.cm-quki-fenced-line .cm-quki-tok-important {
+  color: var(--code-important);
+}
+
+.cm-quki-plain-text .cm-quki-fenced-line [class*="cm-quki-tok-"] {
+  color: inherit;
+}
+
 .cm-quki-link {
   color: var(--link-color);
   text-decoration: underline;
@@ -900,9 +1421,22 @@ body.theme-light .about-link-btn.accent {
   color: var(--text-muted);
 }
 
+.cm-quki-callout-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  line-height: inherit;
+}
+
+.cm-quki-callout-icon {
+  flex: none;
+}
+
 /*
- * Exactly 24px wide (20px box plus 4px gap): a list line's wrapped rows are
- * indented by that same 24px, so a marker wider or narrower than it would
+ * Exactly 1.5em wide (24px at the 16px text size: a 20px box plus 4px gap): a
+ * list line's wrapped rows are indented by that same 1.5em
+ * (reveal/decorations.ts), so a marker wider or narrower than it would
  * leave the first row's content out of line with them. text-indent is reset
  * because the list line's negative hanging indent is inherited by this
  * inline-block. A label wider than the box (a two-digit number) grows to the
@@ -911,8 +1445,8 @@ body.theme-light .about-link-btn.accent {
 .cm-quki-marker {
   display: inline-block;
   box-sizing: border-box;
-  width: 24px;
-  padding-right: 4px;
+  width: 1.5em;
+  padding-right: 0.25em;
   text-align: right;
   text-indent: 0;
   white-space: nowrap;
@@ -1138,4 +1672,614 @@ body.theme-light .about-link-btn.accent {
   color: var(--text-muted);
   font-size: 13px;
   margin: 16px 0 0;
+}
+
+.report-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 1100;
+  overflow-y: auto;
+}
+
+.report-overlay[hidden] {
+  display: none !important;
+}
+
+.report-dialog {
+  box-sizing: border-box;
+  max-width: 520px;
+  width: calc(100% - 32px);
+  margin: 16px auto;
+}
+
+.report-field {
+  margin: 0 0 12px;
+}
+
+.report-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.report-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.report-input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 8px;
+  color: var(--text-normal);
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+textarea.report-input {
+  resize: vertical;
+}
+
+.report-input[hidden] {
+  display: none;
+}
+
+.report-mono {
+  font-family: var(--font-monospace);
+  font-size: 12px;
+}
+
+.report-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.report-notice {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.report-notice a,
+.report-privacy-link {
+  color: var(--text-accent);
+}
+
+.report-message {
+  margin: 0 0 12px;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-error);
+  border: 1px solid var(--text-error);
+  border-radius: 6px;
+}
+
+.report-message[hidden] {
+  display: none;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.report-actions button,
+.report-actions .report-button {
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.report-actions .report-send {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.report-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.report-actions-failed .report-button,
+.report-actions-failed .report-copy {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.about-dialog {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.about-footer {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: -8px 0 12px;
+}
+
+.about-footer-icon {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.about-footer-icon:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.about-footer-icon:active {
+  background: var(--background-modifier-active-hover);
+}
+
+.about-footer-icon:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.about-footer-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.credits-dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: 340px;
+  max-height: calc(100dvh - 48px);
+  border: 1px solid var(--modal-border-color);
+}
+
+.credits-heading {
+  flex: none;
+  margin: 0 0 8px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.credits-viewport {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(340px, 50dvh);
+  min-height: 0;
+  margin-bottom: 12px;
+  overflow: hidden;
+  text-align: center;
+  mask-image: linear-gradient(to bottom, transparent 0, black 12%, black 88%, transparent 100%);
+}
+
+/* Hidden until the roll's animation starts (it takes over opacity), so the list never flashes in place first. */
+.credits-viewport.is-rolling .credits-track {
+  opacity: 0;
+}
+
+.credits-viewport.is-static {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: none;
+}
+
+.credits-section {
+  margin-bottom: 22px;
+}
+
+.credits-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.credits-entry {
+  margin-bottom: 8px;
+}
+
+.credits-name {
+  font-size: 15px;
+  color: var(--text-normal);
+}
+
+a.credits-name {
+  color: var(--text-accent);
+}
+
+.credits-detail {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.credits-notice {
+  margin: 26px 12px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.credits-dialog .credits-close {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-accent);
+}
+
+#lock-indicator {
+  position: absolute;
+  top: 8px;
+  right: 44px;
+  z-index: 2;
+  display: flex;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  background: var(--background-primary);
+  pointer-events: none;
+}
+
+/* The folded corner (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"): a 44px tap target
+   whose folded triangle is drawn from a clip-path, so it follows the theme variables.
+   Unfolded, only the crease shows: a dotted line along the triangle's top edge. */
+#dog-ear-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#dog-ear-corner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  background: var(--text-muted);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cline x1='1' y1='1' x2='21' y2='21' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='0.1 3.4'/%3E%3C/svg%3E");
+}
+
+#dog-ear-corner[aria-pressed="true"]::before {
+  background: var(--interactive-accent);
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+#dog-ear-corner:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+#dog-ear-corner:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.cm-scroller {
+  touch-action: pan-y pinch-zoom;
+}
+
+/*
+ * The page that slides in under the finger while flipping: a read-only
+ * stand-in for the QuKi being revealed, laid out like the editor's own text.
+ * The editor swaps in underneath once it has loaded. Moved by transform only.
+ */
+.flip-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flip-preview[hidden] {
+  display: none;
+}
+
+#lock-indicator[hidden] {
+  display: none;
+}
+
+.unfold-all-btn[hidden] {
+  display: none;
+}
+
+.list-row-marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.list-row-mark {
+  display: flex;
+}
+
+.properties-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.properties-lock-checks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-normal);
+}
+
+.properties-lock-checks:has(input:disabled) {
+  color: var(--text-muted);
+}
+
+.properties-self-destruct {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.properties-self-destruct-status,
+.properties-self-destruct-problem {
+  margin: 0;
+}
+
+.properties-self-destruct-problem {
+  color: var(--text-error);
+}
+
+.properties-self-destruct-choices,
+.properties-self-destruct-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.properties-self-destruct-amount {
+  width: 5em;
+}
+
+#expiry-countdown {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  z-index: 5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--background-primary-alt);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#expiry-countdown[hidden] {
+  display: none;
+}
+
+/* Book tabs (BEHAVIOR_SPEC.md section 5 "Books"). The colour of a tab is the
+   book's own, set on the element; everything else follows the theme. */
+.book-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 12px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--background-primary-alt);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.book-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.book-tabs[hidden] {
+  display: none;
+}
+
+.book-tab {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  border-bottom: 4px solid var(--background-modifier-border);
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.book-tab:hover:not(.book-tab-current) {
+  background: var(--background-modifier-hover);
+}
+
+.book-tab:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.book-tab-plus {
+  color: var(--text-muted);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.book-menu-title {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.book-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-on-accent);
+}
+
+.book-dialog-list,
+.book-dialog-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.book-dialog-row,
+.book-dialog-stack button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.book-dialog-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 15px;
+}
+
+.book-dialog-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.book-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.book-swatch[aria-pressed="true"] {
+  border-color: var(--text-normal);
+}
+
+.book-dialog-ok:disabled {
+  opacity: 0.5;
+}
+
+.properties-book {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.properties-book-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.properties-book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

@@ -1,6 +1,7 @@
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { imageResolver } from "./imageResolver";
 import { acquireImageUrl, releaseImageUrl } from "./imageUrlCache";
+import { checksAllowed } from "../lockState";
 import { toggleCheckboxAt } from "./checkboxTap";
 import type { InlineSpan, TableAlign, TableModel } from "./tableModel";
 
@@ -114,7 +115,7 @@ export class LinkWidget extends WidgetType {
   }
 }
 
-// The marker's whole 24px gutter (20px label box plus its 4px gap) matches
+// The marker's whole 1.5em gutter (at 16px text, a 20px label box plus its 4px gap) matches
 // the Flutter editor's list-marker gutter: the marker is right-aligned in it
 // and the item's content starts just past it.
 export class BulletWidget extends WidgetType {
@@ -218,6 +219,7 @@ export class CheckboxWidget extends WidgetType {
     box.addEventListener("mousedown", (event) => event.preventDefault());
     box.addEventListener("click", (event) => {
       event.preventDefault();
+      if (!checksAllowed(view.state)) return;
       toggleCheckboxAt(view, view.posAtDOM(box));
     });
     return box;

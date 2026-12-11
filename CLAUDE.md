@@ -1,48 +1,76 @@
 # CLAUDE.md — QuKi Notes 
 
-## Current status (2026-10-03)
+## Current status
 
-The TypeScript rewrite (`project/`) has reached the end of
-`notes/dev/quki-rewrite-path.md`'s phase 06 (Capacitor/Android) per that phase's own
-stated scope: storage backend swap + Flutter-migration detection, the all-files
-permission Kotlin, the keyboard-aware formatting toolbar, Send (share-out), and
-share-in are all built and independently reviewed. All four day-one targets (web,
-Android, Windows, Linux) have working implementations.
+QuKi Notes is a TypeScript app in `project/` on `main`; the old Flutter code is gone.
+One codebase ships to four platforms: web (a PWA at qukinotes.scottkirvan.com, deployed
+to Cloudflare by `.github/workflows/deploy-web.yml`), Android (Capacitor, `project/android/`),
+and Windows and Linux (Electron, `project/electron/`, which also bundles the `quki` CLI and
+the `quki-mcp` MCP server). release-please opens the release PRs from the
+conventional commits on `main`.
 
-A formal code review across the whole rewrite codebase (2026-09-26) produced 16
-findings, Critical through Low. All 16 are merged into `QuKi_Notes_Rewrite` (PR #466),
-each fixed on its own branch, independently reviewed and tested, then combined.
-Notable fixes: the auto-save generation race on QuKi switch, trash/restore name
-collisions, orphan-image cleanup's `media/../` path traversal, and making the CLI and
-MCP server actually distributable (Windows NSIS component, Linux AppImage/`.deb`).
-Two further bugs turned up during Scott's own device testing of the combined branch,
-not in the original review, and landed in the same PR:
-- A false "edited elsewhere" save conflict on Android after the app sat backgrounded
-  10–20 minutes with no real edit. Cause: Android's scoped-storage (FUSE) layer drifts
-  reported mtimes even when content hasn't changed. Fix: conflict detection
-  (`QuKiStore.updateExisting` in `project/core/src/quKiStore.ts`) now also checks
-  whether on-disk content is byte-identical to what the app already believes is
-  saved before reporting a conflict — a genuine external edit still conflicts.
-- A newly-typed QuKi not showing up in the QuKi list immediately — not lost, just read
-  before the pending debounced save landed. The list button (`project/src/main.ts`)
-  now flushes the pending save before opening the list, matching every other
-  navigation that already did this.
+Layout under `project/`:
+- `core/`: storage and the QuKi rules (`QuKiStore`, the Node/OPFS backends, export),
+  shared by the app, CLI and MCP server. The app imports its built `dist/`, so run
+  `npm run build` in `core/` first, or the app shows bogus type errors.
+- `src/`: the app (CodeMirror editor, reveal/rendering in `src/reveal/`, screens in
+  `src/screens/`). `cli/`, `mcp/`, `electron/`, `android/`: the other targets.
+- `e2e/`: Playwright tests against the built web app (`npm run build`, then
+  `npm run test:e2e`; Electron ones via `npm run test:e2e:electron` and
+  `npm run test:e2e:electron:setup`; CI runs both under xvfb in the `e2e-electron` job). Unit tests:
+  `npm test` (vitest) in `project/` and in each package.
 
-The Linux build pipeline was separately reworked to multi-arch (x64/arm64) plus a
-`.deb` package in the meantime (PR #465) and reconciled into the same batch.
+Two rules that cross features and that the code doesn't show:
+- The app sends nothing on its own. What can leave the device is user-initiated: Send, links,
+  web images, and a problem report sent from Settings -> Diagnostics. A change to what leaves
+  the device must update `docs/privacy.md`, and tests never contact the real report relay.
+- The failure log never holds QuKi text or filenames. Code that catches an unexpected error
+  calls `recordFailure(op, error)` next to its `console.error`.
+
+User docs are the VitePress site in `docs/` (`npm run docs:build`). The specs are in
+`notes/dev/` (see Sources of truth below).
 
 **Open work is tracked in GitHub issues** (`gh issue list --state open`), not in a
-notes file. The tracker was reconciled against the rewrite on 2026-10-03: issues the
-rewrite fixed or made obsolete are closed, and what's open is real.
+notes file.
+
+## Android text input
+
+On Android the editor types through the WebView's own editing (contenteditable), not
+CodeMirror's default EditContext path: `EditorView.EDIT_CONTEXT = false` is set in
+`project/src/main.ts` before the view is created, because EditContext bypasses the
+WebView's spellcheck. Desktop and web never use EditContext either way.
+
+The cost: in this mode the Android keyboard often sends no real key events. Backspace,
+Enter and keyboard suggestions arrive as DOM edits that CodeMirror reads back (tagged
+`input.type`), so keymap bindings may not run. When Android typing misbehaves, look for
+these first:
+- A drawn widget (checkbox, bullet, number, quote bar, image, table) deleted or replaced
+  as one unit by a single Backspace. `project/src/markerBackspaceGuard.ts` covers list,
+  task and quote markers; anything newly drawn as a replaced range needs the same care.
+- Behaviour that works with real key presses on desktop but not on Android: test the DOM
+  path too (`document.execCommand("delete")`, CDP `Input.insertText`), not only key presses.
+- Composition glitches: doubled or lost characters, cursor jumps, or a word's suggestion
+  lost when decorations change under an active composition (live reveal near markers).
+- Swipe typing and voice input.
+
+Tapping a misspelled word opens Android's suggestion popup, a separate window that takes
+window focus without blurring the editor, and the WebView may hide the keyboard then.
+The page gets no event for that, so `WindowFocusPlugin.kt` forwards the activity's window
+focus and `decidePopupFocus` in `project/src/editMode.ts` keeps edit mode through a
+keyboard hide caused by it and shows the keyboard again when focus returns.
+Desktop e2e runs exercise this same input path but with real key events; the Android
+keyboard's own behaviour can only be confirmed on Scott's device.
 
 ## Keeping This File Current
 
-This file is the primary context for any agent working in this repo — keep it accurate
-as the project evolves. When you learn what the project is, add a brief description at
-the top. As key files, build commands, and architectural decisions emerge, record them
-here so future sessions start with full context rather than re-deriving it.
+Only Scott, or the main session at his direction, edits this file. Sub-agents never do:
+concurrent edits to it conflict on every PR. If you learn something every agent needs, say
+so in your report.
 
-Update this file in the same commit as the work it documents.
+It holds only what every agent must know to avoid a mistake and cannot see from the code,
+the tests or an error message. Not how a feature works (the code shows that), not what merged
+when (git and the PRs hold that), not known gaps (those are issues). What it claims must be
+true now: change or delete a line when it stops being true.
 
 ## Working Conventions
 
@@ -280,7 +308,8 @@ When using sub-agents for implementation:
   delegate freely. Cascading or hard to reverse → state it explicitly in the brief.
   (Architecture — how two components relate, e.g. whether one delegates to the other —
   is the case that's easiest to misclassify as "how" when it's actually load-bearing.)
-- Sub-agents follow all conventions in this file except they do not create PRs.
+- Sub-agents follow all conventions in this file except they do not create PRs and do not
+  edit this file.
 - After a sub-agent completes, review its diff and tests before creating the PR.
   This review is a genuine code review, not a compliance check — evaluate correctness,
   requirement alignment, and test quality independently.

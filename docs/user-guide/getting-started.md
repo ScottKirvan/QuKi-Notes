@@ -88,6 +88,8 @@ On Android, Windows and Linux, the first launch asks where your QuKis should liv
 - **Choose a folder**: pick any folder. QuKis are saved there as plain `.md` files you can open, back up or sync with anything you like.
 - **Use app storage**: QuKis go in a `qukis` folder inside your Documents folder.
 
+Either way, your QuKis are ordinary files in an ordinary folder, and uninstalling QuKi Notes leaves them where they are.
+
 
 **Android**
 
@@ -123,9 +125,23 @@ The editor's top bar, left to right:
 | Button                                 | What it does                                                                                                           |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | <i-lucide-file-stack /> **QuKis** (far left) | Opens your QuKis list. Greyed out until you start typing your first QuKi.                                                    |
-| <i-lucide-book-open /> <i-custom-markdown-mark /> <i-lucide-code-xml /> **Mode** | Switches between the rendered view and plain text. See [Capturing QuKis](/user-guide/capturing-qukis#plain-text-mode). |
+| <i-custom-markdown-mark /> <i-lucide-code-xml /> **Mode** | Switches between the rendered view and plain text, while editing or reading. See [Capturing QuKis](/user-guide/capturing-qukis#plain-text-mode). |
 | <i-lucide-plus /> **New QuKi** | Starts a new, blank QuKi                                                                                               |
 | <i-lucide-circle-help /> **Help** | Help: version, documentation, Discord, GitHub and support links                                                        |
 | <i-lucide-send /> **Send** | Sends the QuKi. See [Sending QuKis](/user-guide/sending-qukis).                                                        |
 | <i-lucide-settings /> **Settings** | Opens Settings                                                                                                         |
 | <i-lucide-trash-2 /> **Delete** (red, far right) | Moves the current QuKi to Trash. Greyed out until the QuKi has been saved at least once.                               |
+
+### Going back on Android
+
+On Android, the system Back (swipe in from the edge of the screen, or the Back button) takes you back through where you've been:
+
+- If a dialog is open, Back closes it, the same as tapping Cancel or Close.
+- Otherwise it steps back through the QuKis you've opened or started and the QuKis list, in the order you visited them. Starting a new QuKi and pressing Back takes you to the QuKi you were in before.
+- A QuKi you come back to opens for reading, scrolled to where you left it.
+- Settings and Trash are never stops. Back from either takes you to wherever you were before you opened them.
+- A QuKi you've deleted since is skipped.
+- A blank QuKi counts as a stop too, even if you never typed anything into it, including the one the app opens with. Back brings it back blank and ready for typing.
+- Pressing Back on the first place you visited closes the app.
+
+Your path is forgotten when the app closes. Each launch starts fresh.

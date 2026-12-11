@@ -1,7 +1,12 @@
 import { ArrowLeft } from "lucide";
 
+import type { ListOrder } from "quki-core";
+import { AWAY_CHOICES, parseAwayMinutes, serializeAwayMinutes, type AwayMinutes } from "../awayTimeout";
+import { FONT_SIZES, type FontSize } from "../fontSize";
 import { setIconButton } from "./icons";
+import type { FailureLogView } from "../failureLog";
 import type { ShowToast } from "./toast";
+import { recordFailure } from "../failureLog";
 
 export interface StorageLocationInfo {
   path: string;
@@ -26,6 +31,11 @@ export interface DeleteOrphanedImagesCallbacks {
   set: (value: boolean) => void;
 }
 
+export interface FontSizeCallbacks {
+  get: () => FontSize;
+  set: (value: FontSize) => void;
+}
+
 export interface SettingsViewCallbacks {
   onBack: () => void;
   onOpenTrash: () => void;
@@ -44,6 +54,16 @@ export interface SettingsViewCallbacks {
    * `storage` above.
    */
   deleteOrphanedImages: DeleteOrphanedImagesCallbacks;
+  /** The editor's text size; applied as soon as it changes. */
+  fontSize: FontSizeCallbacks;
+  /** Whether the editor shows its word and character count; applied as soon as it changes. */
+  showWordCount: { get: () => boolean; set: (value: boolean) => void };
+  /** How long the app must be out of sight before coming back starts a new QuKi. */
+  newQuKiAfterAway: { get: () => AwayMinutes; set: (value: AwayMinutes) => void };
+  /** Codex mode (BEHAVIOR_SPEC.md section 7): the book tabs and Move/Copy to book. Kept on this device. */
+  codexMode: { get: () => boolean; set: (value: boolean) => void };
+  /** The list order of the current book (the main list with Codex mode off), kept in that folder's `.quki/` configuration rather than on this device. */
+  listOrder: { get: () => Promise<ListOrder>; set: (value: ListOrder) => Promise<void> };
   /**
    * Settings -> Export (STORAGE_CONTRACT.md "The core API": "a single call
    * that produces the complete library... the backup story, and... also the
@@ -54,6 +74,14 @@ export interface SettingsViewCallbacks {
    * a generic failure toast if the returned promise rejects unexpectedly.
    */
   onExport: () => Promise<void>;
+  /**
+   * The local failure log (failureLog.ts), or null when the device gave the
+   * app nowhere to keep one. It is read only when the user opens it here,
+   * and nothing in this view sends it anywhere.
+   */
+  failureLog: FailureLogView | null;
+  /** Opens the "Report a problem" form (screens/reportDialog.ts). */
+  onReportProblem: () => void;
 }
 
 export interface SettingsView {
@@ -86,6 +114,8 @@ const STORAGE_NOTE =
 const FILESYSTEM_STORAGE_TITLE = "Filesystem storage";
 const APP_STORAGE_TITLE = "App storage (private)";
 const APP_STORAGE_SUBTITLE = "Files will be removed on uninstall. Change location.";
+
+const CODEX_HELP_URL = "https://www.scottkirvan.com/QuKi-Notes/user-guide/settings";
 
 export function createSettingsView(container: HTMLElement, callbacks: SettingsViewCallbacks): SettingsView {
   const storageSectionHtml = callbacks.storage
@@ -126,6 +156,16 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
           <span>Theme</span>
           <span class="settings-value">System</span>
         </div>
+        <label class="settings-row">
+          <span>Text size</span>
+          <select class="settings-select font-size-select">
+            ${FONT_SIZES.map((size) => `<option value="${size.id}">${size.label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="settings-row">
+          <span>Word and character count</span>
+          <input type="checkbox" class="word-count-toggle" />
+        </label>
       </section>
       ${storageSectionHtml}
       <section class="settings-section">
@@ -137,6 +177,50 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
           <span>Delete orphaned images</span>
           <input type="checkbox" class="delete-orphaned-images-toggle" />
         </label>
+        <label class="settings-row">
+          <span>New QuKi after being away</span>
+          <select class="settings-select away-select">
+            ${AWAY_CHOICES.map((c) => `<option value="${serializeAwayMinutes(c.minutes)}">${c.label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="settings-row">
+          <span>List order</span>
+          <select class="settings-select list-order-select">
+            <option value="newest">Newest first</option>
+            <option value="manual">Manual</option>
+          </select>
+        </label>
+      </section>
+      <section class="settings-section">
+        <h2>Codex mode</h2>
+        <label class="settings-row">
+          <span>Codex mode</span>
+          <input type="checkbox" class="codex-mode-toggle" />
+        </label>
+        <p class="settings-note codex-mode-note">
+          Group your QuKis into books, each with its own tab along the top of the QuKi list, and move or copy a QuKi between them.
+          With it off, the list shows every QuKi from every book, and nothing is hidden or deleted.
+          <a class="codex-mode-help" href="${CODEX_HELP_URL}" target="_blank" rel="noopener noreferrer">Learn more</a>
+        </p>
+      </section>
+      <section class="settings-section">
+        <h2>Diagnostics</h2>
+        ${
+          callbacks.failureLog
+            ? `<button type="button" class="settings-row settings-link failure-log-btn" aria-expanded="false">
+          <span>Failure log</span>
+        </button>
+        <div class="failure-log-panel" hidden>
+          <p class="settings-note">Errors and failed saves are recorded here, on this device only. Nothing is sent unless you tick it in a problem report and see it there. It holds no QuKi text or file names.</p>
+          <pre class="failure-log-text" tabindex="0"></pre>
+          <button type="button" class="settings-row settings-link failure-log-copy-btn"><span>Copy</span></button>
+          <button type="button" class="settings-row settings-link failure-log-clear-btn"><span>Clear</span></button>
+        </div>`
+            : ""
+        }
+        <button type="button" class="settings-row settings-link report-problem-btn">
+          <span>Report a problem</span>
+        </button>
       </section>
       <section class="settings-section">
         <h2>About</h2>
@@ -164,6 +248,56 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
   deleteOrphanedImagesToggle.addEventListener("change", () => {
     callbacks.deleteOrphanedImages.set(deleteOrphanedImagesToggle.checked);
   });
+
+  const fontSizeSelect = container.querySelector<HTMLSelectElement>(".font-size-select")!;
+  fontSizeSelect.value = callbacks.fontSize.get();
+  fontSizeSelect.addEventListener("change", () => {
+    callbacks.fontSize.set(fontSizeSelect.value as FontSize);
+  });
+
+  const wordCountToggle = container.querySelector<HTMLInputElement>(".word-count-toggle")!;
+  wordCountToggle.checked = callbacks.showWordCount.get();
+  wordCountToggle.addEventListener("change", () => {
+    callbacks.showWordCount.set(wordCountToggle.checked);
+  });
+
+  const codexModeToggle = container.querySelector<HTMLInputElement>(".codex-mode-toggle")!;
+  codexModeToggle.checked = callbacks.codexMode.get();
+  codexModeToggle.addEventListener("change", () => {
+    callbacks.codexMode.set(codexModeToggle.checked);
+    loadListOrder();
+  });
+
+  const awaySelect = container.querySelector<HTMLSelectElement>(".away-select")!;
+  awaySelect.value = serializeAwayMinutes(callbacks.newQuKiAfterAway.get());
+  awaySelect.addEventListener("change", () => {
+    callbacks.newQuKiAfterAway.set(parseAwayMinutes(awaySelect.value));
+  });
+
+  const listOrderSelect = container.querySelector<HTMLSelectElement>(".list-order-select")!;
+  const loadListOrder = (): void => {
+    void callbacks.listOrder.get().then(
+      (order) => {
+        listOrderSelect.value = order;
+      },
+      () => {
+        listOrderSelect.value = "newest";
+      },
+    );
+  };
+  listOrderSelect.addEventListener("change", () => {
+    const chosen: ListOrder = listOrderSelect.value === "manual" ? "manual" : "newest";
+    void callbacks.listOrder.set(chosen).catch((error: unknown) => {
+      console.error("QuKi list order could not be saved:", error);
+      recordFailure("list-order-save", error);
+      callbacks.showToast("Could not change the list order.", 3000);
+      loadListOrder();
+    });
+  });
+  loadListOrder();
+  new MutationObserver(() => {
+    if (!container.hidden) loadListOrder();
+  }).observe(container, { attributes: true, attributeFilter: ["hidden"] });
 
   if (callbacks.storage) {
     const storage = callbacks.storage;
@@ -200,6 +334,54 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
     });
   }
 
+  const failureLog = callbacks.failureLog;
+  if (failureLog) {
+    const toggleBtn = container.querySelector<HTMLButtonElement>(".failure-log-btn")!;
+    const panel = container.querySelector<HTMLElement>(".failure-log-panel")!;
+    const textEl = container.querySelector<HTMLElement>(".failure-log-text")!;
+    const loadLog = async (): Promise<void> => {
+      try {
+        textEl.textContent = await failureLog.readText();
+      } catch {
+        textEl.textContent = "The failure log could not be read.";
+      }
+    };
+    const setOpen = (open: boolean): void => {
+      panel.hidden = !open;
+      toggleBtn.setAttribute("aria-expanded", String(open));
+      if (open) void loadLog();
+    };
+    toggleBtn.addEventListener("click", () => setOpen(panel.hidden));
+    // The log is read when the user opens it, never in the background: leaving
+    // Settings closes it, so coming back shows nothing stale.
+    new MutationObserver(() => {
+      if (container.hidden && !panel.hidden) setOpen(false);
+    }).observe(container, { attributes: true, attributeFilter: ["hidden"] });
+    container.querySelector(".failure-log-copy-btn")!.addEventListener("click", () => {
+      void (async () => {
+        try {
+          await navigator.clipboard.writeText(textEl.textContent ?? "");
+          callbacks.showToast("Copied to clipboard.", 2000);
+        } catch {
+          callbacks.showToast("Could not copy the failure log.", 3000);
+        }
+      })();
+    });
+    container.querySelector(".failure-log-clear-btn")!.addEventListener("click", () => {
+      void (async () => {
+        try {
+          await failureLog.clear();
+          callbacks.showToast("Failure log cleared.", 2000);
+        } catch {
+          callbacks.showToast("Could not clear the failure log.", 3000);
+        }
+        await loadLog();
+      })();
+    });
+  }
+
+  container.querySelector(".report-problem-btn")!.addEventListener("click", () => callbacks.onReportProblem());
+
   const exportBtn = container.querySelector<HTMLButtonElement>(".export-btn")!;
   exportBtn.addEventListener("click", () => {
     void (async () => {
@@ -208,6 +390,7 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
         await callbacks.onExport();
       } catch (error) {
         console.error("QuKi export failed unexpectedly:", error);
+        recordFailure("export", error);
         callbacks.showToast("Export failed — unexpected error.", 4000);
       } finally {
         exportBtn.disabled = false;

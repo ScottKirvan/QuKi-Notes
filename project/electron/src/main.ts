@@ -2,20 +2,35 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } from 'electron';
 // quki-core is ESM-only; under Node16 module resolution a CommonJS file
 // importing *types* from an ESM package must say which condition
 // ("import") to resolve them under (TS1542) - this has no runtime effect,
 // it only tells tsc which of quki-core's package.json export conditions to
 // read the .d.ts from.
-import type { StorageBackend } from 'quki-core' with { 'resolution-mode': 'import' };
+import type { FailureInput, FailureLogStore, FailureRecorder, StorageBackend } from 'quki-core' with { 'resolution-mode': 'import' };
 
+import {
+  folderFromOpenResult,
+  folderFromSaveResult,
+  isExistingDirectory,
+  openDialogDefaultPath,
+  saveDialogDefaultPath,
+} from './dialogFolder.js';
+import { readFolderForImport } from './folderImport.js';
+import { postReport, reportRelayUrl } from './reportRelay.js';
+import { createFileFailureLogStore, FAILURE_LOG_FILE_NAME } from './failureLogFile.js';
 import { resolveMigratedStorageRoot } from './flutterMigration.js';
 import { PreferencesStore } from './preferences.js';
+import { clearServiceWorkerStorage } from './serviceWorkerStorage.js';
+import { spellingMenuTemplate } from './spellingMenu.js';
 import { isValidWritableDirectory } from './storageValidation.js';
 import {
   APP_LIFECYCLE_CHANNELS,
+  BOOK_CHANNELS,
   EXPORT_CHANNELS,
+  FAILURE_LOG_CHANNELS,
+  REPORT_CHANNELS,
   RESOLVE_PATH_SYNC_CHANNEL,
   SETUP_CHANNELS,
   STORAGE_CHANNELS,
@@ -93,11 +108,71 @@ let currentRoot: string | null = null;
  */
 let unreachableStoragePath: string | null = null;
 
+/**
+ * The local failure log (see failureLogFile.ts): this process's own failures
+ * and the renderer's, in one file in userData, on this device only. Starts
+ * as soon as quki-core has loaded; a failure before that waits for it.
+ */
+let failureLogStore: FailureLogStore | null = null;
+let failureRecorder: FailureRecorder | null = null;
+const failureLogReady: Promise<void> = (async () => {
+  const core = await import('quki-core');
+  failureLogStore = createFileFailureLogStore(path.join(app.getPath('userData'), FAILURE_LOG_FILE_NAME), core);
+  failureRecorder = core.createFailureRecorder(() => failureLogStore, {
+    version: app.getVersion(),
+    platform: process.platform,
+    backend: 'electron-fs',
+    process: 'main',
+  });
+})().catch(() => {});
+
+function recordMainFailure(input: FailureInput): void {
+  // Written straight away once ready, so a crash right after cannot lose it.
+  if (failureRecorder !== null) failureRecorder.record(input);
+  else void failureLogReady.then(() => failureRecorder?.record(input));
+}
+
+process.on('uncaughtExceptionMonitor', (error) => {
+  recordMainFailure({ kind: 'uncaught', op: 'main-process', error });
+});
+process.on('unhandledRejection', (reason) => {
+  recordMainFailure({ kind: 'unhandled-rejection', op: 'main-process', error: reason });
+  console.error('QuKi unhandled rejection in the main process:', reason);
+});
+
+function registerFailureLogIpc(): void {
+  ipcMain.on(FAILURE_LOG_CHANNELS.append, (_event, entry: unknown) => {
+    void failureLogReady.then(() => {
+      try {
+        void failureLogStore?.append(entry as never);
+      } catch {
+        // the log must never break the app
+      }
+    });
+  });
+  ipcMain.handle(FAILURE_LOG_CHANNELS.read, async () => {
+    await failureLogReady;
+    return failureLogStore ? failureLogStore.read() : [];
+  });
+  ipcMain.handle(FAILURE_LOG_CHANNELS.clear, async () => {
+    await failureLogReady;
+    await failureLogStore?.clear();
+  });
+}
+
+/** Posts a problem report to the relay from this process, when the user taps Send (never anywhere else, never automatically). */
+function registerReportIpc(): void {
+  ipcMain.handle(REPORT_CHANNELS.send, (_event, body: unknown) =>
+    postReport(body, (url, init) => net.fetch(url, init), reportRelayUrl(process.env)),
+  );
+}
+
 async function setBackendRoot(root: string): Promise<void> {
   const { NodeFsBackend } = await import('quki-core/node');
+  const { withFailureLogging } = await import('quki-core');
   const next = new NodeFsBackend(root);
   await next.mkdirp('');
-  backend = next;
+  backend = withFailureLogging(next, (op, error) => recordMainFailure({ kind: 'storage', op, error }));
   currentRoot = root;
   unreachableStoragePath = null;
 }
@@ -193,10 +268,13 @@ function registerSetupIpc(prefsStore: PreferencesStore): void {
       selected = forcedPath === '' ? null : forcedPath;
     } else {
       const win = BrowserWindow.getFocusedWindow();
-      const result = win
-        ? await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
-        : await dialog.showOpenDialog({ properties: ['openDirectory'] });
-      selected = result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]!;
+      const dialogOptions: Electron.OpenDialogOptions = {
+        properties: ['openDirectory'],
+        defaultPath: openDialogDefaultPath(prefsStore.read().lastDialogFolder, isExistingDirectory),
+      };
+      const result = win ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
+      selected = folderFromOpenResult(result);
+      if (selected !== null) prefsStore.setLastDialogFolder(selected);
     }
     if (selected === null) return null;
     await setBackendRoot(selected);
@@ -217,7 +295,7 @@ function registerSetupIpc(prefsStore: PreferencesStore): void {
  * the renderer already built the gzipped tar via core's exportLibrary() and
  * just needs a native "Save As" destination and a real write.
  */
-function registerExportIpc(): void {
+function registerExportIpc(prefsStore: PreferencesStore): void {
   ipcMain.handle(EXPORT_CHANNELS.saveExport, async (_event, bytes: Uint8Array, defaultFileName: string) => {
     // Test-only seam, matching SETUP_CHANNELS.chooseFilesystem's
     // QUKI_TEST_FORCE_DIALOG_PATH above: Playwright cannot drive an
@@ -228,13 +306,44 @@ function registerExportIpc(): void {
       destPath = forcedPath === '' ? null : forcedPath;
     } else {
       const win = BrowserWindow.getFocusedWindow();
-      const dialogOptions = { defaultPath: defaultFileName };
+      const dialogOptions = {
+        defaultPath: saveDialogDefaultPath(prefsStore.read().lastDialogFolder, defaultFileName, isExistingDirectory),
+      };
       const result = win ? await dialog.showSaveDialog(win, dialogOptions) : await dialog.showSaveDialog(dialogOptions);
       destPath = result.canceled || !result.filePath ? null : result.filePath;
+      const savedFolder = folderFromSaveResult(result);
+      if (savedFolder !== null) prefsStore.setLastDialogFolder(savedFolder);
     }
     if (destPath === null) return null;
     await fs.promises.writeFile(destPath, bytes);
     return destPath;
+  });
+}
+
+/**
+ * Codex mode's "Import a folder" (see storageIpc.ts's BOOK_CHANNELS doc
+ * comment): a native folder picker, then that folder's QuKi files read and
+ * handed back to the renderer, which writes them into a new book.
+ */
+function registerBookIpc(prefsStore: PreferencesStore): void {
+  ipcMain.handle(BOOK_CHANNELS.pickFolder, async () => {
+    // Test-only seam, as QUKI_TEST_FORCE_DIALOG_PATH above. Empty string stands in for cancelling.
+    const forcedPath = process.env.QUKI_TEST_FORCE_IMPORT_FOLDER_PATH;
+    let selected: string | null;
+    if (forcedPath !== undefined) {
+      selected = forcedPath === '' ? null : forcedPath;
+    } else {
+      const win = BrowserWindow.getFocusedWindow();
+      const dialogOptions: Electron.OpenDialogOptions = {
+        properties: ['openDirectory'],
+        defaultPath: openDialogDefaultPath(prefsStore.read().lastDialogFolder, isExistingDirectory),
+      };
+      const result = win ? await dialog.showOpenDialog(win, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
+      selected = folderFromOpenResult(result);
+      if (selected !== null) prefsStore.setLastDialogFolder(selected);
+    }
+    if (selected === null) return null;
+    return readFolderForImport(selected);
   });
 }
 
@@ -426,6 +535,16 @@ function attachExternalLinkHandling(win: BrowserWindow): void {
   });
 }
 
+function attachSpellingMenu(win: BrowserWindow): void {
+  win.webContents.on('context-menu', (_event, params) => {
+    const template = spellingMenuTemplate(params, {
+      replaceMisspelling: (word) => win.webContents.replaceMisspelling(word),
+      addToDictionary: (word) => win.webContents.session.addWordToSpellCheckerDictionary(word),
+    });
+    if (template.length > 0) Menu.buildFromTemplate(template).popup({ window: win });
+  });
+}
+
 // How long the main process waits for the renderer's onFlushBeforeQuit
 // acknowledgement (see attachQuitFlush) before giving up and closing anyway
 // - a hung or crashed renderer must never make the window unclosable.
@@ -482,10 +601,12 @@ async function createWindow(prefsStore: PreferencesStore): Promise<BrowserWindow
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      spellcheck: true,
     },
   });
   attachWindowBoundsPersistence(win, prefsStore);
   attachExternalLinkHandling(win);
+  attachSpellingMenu(win);
   attachQuitFlush(win);
 
   // Vite dev-server workflow (see project/scripts/electron-dev.mjs): when
@@ -577,14 +698,32 @@ app.whenReady().then(async () => {
     }
   }
 
+  registerFailureLogIpc();
+
+  registerReportIpc();
   registerStorageIpc();
   registerSetupIpc(prefsStore);
-  registerExportIpc();
+  registerExportIpc(prefsStore);
+  registerBookIpc(prefsStore);
+  // Every launch, before the first page load, so a stale service worker
+  // never serves it; with nothing registered this is a cheap no-op.
+  try {
+    await clearServiceWorkerStorage(session.defaultSession);
+  } catch (error: unknown) {
+    console.warn('QuKi could not clear stale service workers:', error);
+  }
   await createWindow(prefsStore);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow(prefsStore);
   });
+});
+
+app.on('render-process-gone', (_event, _webContents, details) => {
+  recordMainFailure({ kind: 'crash', op: 'render-process-gone', error: new Error(details.reason) });
+});
+app.on('child-process-gone', (_event, details) => {
+  recordMainFailure({ kind: 'crash', op: 'child-process-gone', error: new Error(`${details.type} ${details.reason}`) });
 });
 
 app.on('window-all-closed', () => {

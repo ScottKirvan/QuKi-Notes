@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SWIPE_CONFIG, classifyAxis, clampDragX, hasExceededTapThreshold, shouldCommitSwipe } from "./swipeGesture.js";
+import { DEFAULT_SWIPE_CONFIG, classifyAxis, clampDragX, clampTrayOffset, hasExceededTapThreshold, shouldCommitSwipe, shouldSettleTrayOpen } from "./swipeGesture.js";
 
 describe("classifyAxis", () => {
   it("reads a mostly-leftward drag as horizontal", () => {
@@ -92,5 +92,50 @@ describe("shouldCommitSwipe", () => {
     // distance-ratio commit, but a real flick that travelled somewhere,
     // not just a few pixels of jitter.
     expect(shouldCommitSwipe(-60, 300, 40, DEFAULT_SWIPE_CONFIG)).toBe(true);
+  });
+});
+
+describe("clampTrayOffset", () => {
+  it("follows a leftward drag from rest", () => {
+    expect(clampTrayOffset(0, -30, 112)).toBe(-30);
+  });
+
+  it("stops at the tray's width", () => {
+    expect(clampTrayOffset(0, -300, 112)).toBe(-112);
+  });
+
+  it("never goes right of rest", () => {
+    expect(clampTrayOffset(0, 40, 112)).toBe(0);
+    expect(clampTrayOffset(-112, 500, 112)).toBe(0);
+  });
+
+  it("drags an open tray back from its open offset", () => {
+    expect(clampTrayOffset(-112, 40, 112)).toBe(-72);
+  });
+});
+
+describe("shouldSettleTrayOpen", () => {
+  it("opens when let go past half the tray, however slowly", () => {
+    expect(shouldSettleTrayOpen(-60, -60, 112, 3000, DEFAULT_SWIPE_CONFIG)).toBe(true);
+  });
+
+  it("closes when let go short of half the tray, however slowly", () => {
+    expect(shouldSettleTrayOpen(-40, -40, 112, 3000, DEFAULT_SWIPE_CONFIG)).toBe(false);
+  });
+
+  it("opens on a leftward flick that stops short of half", () => {
+    expect(shouldSettleTrayOpen(-30, -30, 112, 40, DEFAULT_SWIPE_CONFIG)).toBe(true);
+  });
+
+  it("closes on a rightward flick from an open tray", () => {
+    expect(shouldSettleTrayOpen(-90, 40, 112, 50, DEFAULT_SWIPE_CONFIG)).toBe(false);
+  });
+
+  it("does not let a negligible, fast brush decide it", () => {
+    expect(shouldSettleTrayOpen(-12, -12, 112, 1, DEFAULT_SWIPE_CONFIG)).toBe(false);
+  });
+
+  it("stays closed with no tray to open", () => {
+    expect(shouldSettleTrayOpen(0, -50, 0, 100, DEFAULT_SWIPE_CONFIG)).toBe(false);
   });
 });

@@ -1,11 +1,17 @@
-import { ArrowLeft, CircleHelp, Plus, Settings, Trash2 } from "lucide";
-import type { QuKiStore, QuKiSummary } from "quki-core";
+import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
+import { findMatches, type ListOrder, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
+import type { RoutedStore } from "../bookRouter";
+import { orderItems, planMove } from "../listOrder";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
-import { createIcon, setIconButton } from "./icons";
-import { attachSwipeToDelete } from "./swipeToDelete";
+import type { ActionRegistry } from "./actionRegistry";
+import { setIconButton } from "./icons";
+import { attachRowDrag } from "./rowDrag";
+import { createRowMarks } from "./rowMarks";
+import { attachSwipeTray } from "./swipeTray";
+import type { TrayAction } from "./trayActions";
 
 export interface ListViewCallbacks {
   /** Flushes the current editor, opens the given QuKi, and returns to the editor. */
@@ -15,28 +21,58 @@ export interface ListViewCallbacks {
   onOpenSettings: () => void;
   /** BEHAVIOR_SPEC.md §5: the list's own Help action, opening the same help/about dialog as the editor's. */
   onOpenHelp: (opener: HTMLElement) => void;
-  /** Moves a QuKi to Trash; if it's the one open in the editor, resets the editor first. */
-  onDeleteQuKi: (id: string) => Promise<void>;
+  /** The buttons in a row's swipe tray (BEHAVIOR_SPEC.md §5), drawn in order; later features register theirs. */
+  trayActions: ActionRegistry<TrayAction>;
   onBack: () => void;
+  /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
+  onUnfoldAll: () => Promise<void>;
+  /** The book tabs (BEHAVIOR_SPEC.md section 5 "Books"), drawn under the header; they decide for themselves when to show. */
+  bookTabs?: { element: HTMLElement; refresh: () => Promise<void> };
+  /** Runs each time the list opens, before it reads the folder (the self-destruct check, STORAGE_CONTRACT.md rule 27). */
+  beforeOpen?: () => Promise<void>;
+  /** A drag could not be saved. */
+  onReorderError: (error: unknown) => void;
 }
 
 export interface ListView {
   element: HTMLElement;
   /** BEHAVIOR_SPEC.md §5: "The list refreshes from the folder each time it opens." */
   open: () => Promise<void>;
+  /** Re-reads the folder for the rows on screen, keeping the search text. */
+  reload: () => Promise<void>;
 }
 
-export function createListView(store: QuKiStore, container: HTMLElement, callbacks: ListViewCallbacks): ListView {
+function showHighlighted(target: HTMLElement, text: string, highlights: readonly SnippetRange[]): void {
+  target.replaceChildren();
+  let at = 0;
+  for (const { start, end } of highlights) {
+    if (start > at) target.append(text.slice(at, start));
+    const hit = document.createElement("mark");
+    hit.className = "search-hit";
+    hit.textContent = text.slice(start, end);
+    target.append(hit);
+    at = end;
+  }
+  if (at < text.length) target.append(text.slice(at));
+}
+
+interface ListEntry extends SearchMatch {
+  preview: string | null;
+}
+
+export function createListView(store: RoutedStore, container: HTMLElement, callbacks: ListViewCallbacks): ListView {
   container.innerHTML = `
     <header class="view-header">
       <button type="button" class="back-btn"></button>
       <h1>QuKis</h1>
       <div class="view-actions">
+        <button type="button" class="unfold-all-btn" hidden></button>
         <button type="button" class="new-btn"></button>
         <button type="button" class="help-btn"></button>
         <button type="button" class="settings-btn"></button>
       </div>
     </header>
+    <div class="book-tabs-slot"></div>
     <div class="search-bar">
       <input type="search" class="search-input" placeholder="Search QuKis" aria-label="Search QuKis" />
     </div>
@@ -44,13 +80,16 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
   `;
 
   const backBtn = container.querySelector<HTMLButtonElement>(".back-btn")!;
+  const unfoldAllBtn = container.querySelector<HTMLButtonElement>(".unfold-all-btn")!;
   const newBtn = container.querySelector<HTMLButtonElement>(".new-btn")!;
   const helpBtn = container.querySelector<HTMLButtonElement>(".help-btn")!;
   const settingsBtn = container.querySelector<HTMLButtonElement>(".settings-btn")!;
   const searchInput = container.querySelector<HTMLInputElement>(".search-input")!;
   const listBody = container.querySelector<HTMLDivElement>(".list-body")!;
+  if (callbacks.bookTabs) container.querySelector(".book-tabs-slot")!.append(callbacks.bookTabs.element);
 
   setIconButton(backBtn, ArrowLeft, "Back to editor");
+  setIconButton(unfoldAllBtn, BookmarkX, "Unfold all");
   setIconButton(newBtn, Plus, "New");
   setIconButton(helpBtn, CircleHelp, "Help");
   setIconButton(settingsBtn, Settings, "Settings");
@@ -58,38 +97,78 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
 
   let currentQuery = "";
 
-  const guardedFetch = guardLatest(
-    async (query: string): Promise<QuKiSummary[]> => (query === "" ? store.list() : store.search(query)),
-  );
+  // BEHAVIOR_SPEC.md §5: "the preview is read from the file per row". Every
+  // preview is read before any row is drawn, so the rows on screen are
+  // replaced in one step rather than blanking to placeholders first.
+  async function readPreview(id: string): Promise<string> {
+    try {
+      return extractPreview((await store.read(id)).body);
+    } catch {
+      return extractPreview(null);
+    }
+  }
+
+  let listOrder: ListOrder = "newest";
+  /** The QuKis as the list shows them with no search; what a drag is planned against. */
+  let shown: QuKiSummary[] = [];
+
+  const guardedFetch = guardLatest(async (query: string): Promise<{ entries: ListEntry[]; mode: ListOrder }> => {
+    const mode = await store.getListOrder();
+    const matches: SearchMatch[] =
+      query === ""
+        ? (await store.list()).map((item) => ({ item, snippet: null }))
+        : await store.searchWithSnippets(query);
+    const place = new Map(orderItems(matches.map((match) => match.item), mode).map((item, index) => [item.id, index]));
+    matches.sort((a, b) => place.get(a.item.id)! - place.get(b.item.id)!);
+    const entries = await Promise.all(
+      matches.map(async (match) => ({
+        ...match,
+        preview: match.snippet?.onFirstLine ? null : await readPreview(match.item.id),
+      })),
+    );
+    return { entries, mode };
+  });
+
+  async function reorder(id: string, toIndex: number): Promise<void> {
+    try {
+      const plan = planMove(shown, id, toIndex, listOrder, Date.now());
+      if (plan.size > 0) await store.setMarksMany(plan);
+    } catch (error) {
+      callbacks.onReorderError(error);
+    }
+    await refresh();
+  }
 
   async function refresh(): Promise<void> {
     const query = currentQuery;
     const results = await guardedFetch(query);
     if (results === undefined) return; // a newer search superseded this one
-    renderRows(results, query);
+    listOrder = results.mode;
+    if (query === "") shown = results.entries.map((entry) => entry.item);
+    renderRows(results.entries, query);
   }
 
-  function renderRows(items: QuKiSummary[], query: string): void {
-    listBody.innerHTML = "";
-    if (items.length === 0) {
+  function renderRows(entries: ListEntry[], query: string): void {
+    if (query === "") unfoldAllBtn.hidden = !entries.some((entry) => entry.item.marks.dogEaredAt !== undefined);
+    if (entries.length === 0) {
       const empty = document.createElement("p");
       empty.className = "empty-state";
       empty.textContent =
         query === "" ? "No QuKis yet.\nTap + to capture your first thought." : `No results for "${query}".`;
-      listBody.appendChild(empty);
+      listBody.replaceChildren(empty);
       return;
     }
-    for (const item of items) listBody.appendChild(renderRow(item));
+    listBody.replaceChildren(...entries.map((entry) => renderRow(entry, query)));
   }
 
-  function renderRow(item: QuKiSummary): HTMLElement {
+  function renderRow({ item, snippet, preview: previewText }: ListEntry, query: string): HTMLElement {
     const row = document.createElement("div");
     row.className = "list-row";
 
-    const swipeBg = document.createElement("div");
-    swipeBg.className = "list-row-swipe-bg";
-    swipeBg.setAttribute("aria-hidden", "true");
-    swipeBg.append(createIcon(Trash2, 20));
+    const tray = document.createElement("div");
+    tray.className = "list-row-tray";
+    tray.setAttribute("role", "group");
+    tray.setAttribute("aria-label", "QuKi actions");
 
     const content = document.createElement("div");
     content.className = "list-row-content";
@@ -101,27 +180,30 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
 
     const preview = document.createElement("div");
     preview.className = "list-row-preview";
-    preview.textContent = "…";
 
     const time = document.createElement("div");
     time.className = "list-row-time";
     time.textContent = formatRelativeTime(item.modifiedAt);
 
-    main.append(preview, time);
+    const rowMarks = createRowMarks(item.marks);
+    main.append(preview);
+    if (snippet && !snippet.onFirstLine) {
+      const matchingLine = document.createElement("div");
+      matchingLine.className = "list-row-snippet";
+      showHighlighted(matchingLine, snippet.text, snippet.highlights);
+      main.append(matchingLine);
+    }
+    main.append(time);
     content.append(main);
-    row.append(swipeBg, content);
+    if (rowMarks !== null) content.append(rowMarks);
+    row.append(tray, content);
 
-    // The preview requires reading the body, per row (BEHAVIOR_SPEC.md §5:
-    // "the preview is read from the file per row"). A read failure means
-    // "unreadable" - extractPreview(null) resolves that to "(empty)".
-    store.read(item.id).then(
-      (detail) => {
-        preview.textContent = extractPreview(detail.body);
-      },
-      () => {
-        preview.textContent = extractPreview(null);
-      },
-    );
+    if (snippet?.onFirstLine) {
+      showHighlighted(preview, snippet.text, snippet.highlights);
+    } else {
+      const text = previewText ?? extractPreview(null);
+      showHighlighted(preview, text, snippet ? findMatches(text, query) : []);
+    }
 
     const open = (): void => {
       void callbacks.onOpenQuKi(item.id);
@@ -133,17 +215,39 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       }
     });
 
-    // BEHAVIOR_SPEC.md §5: "Swiping right-to-left deletes it - red
-    // background, trash icon, no confirmation" - matching the same "QuKi
-    // moved to Trash." toast delete already uses elsewhere.
-    attachSwipeToDelete(content, {
-      onTap: open,
-      onCommit: () => {
-        void callbacks.onDeleteQuKi(item.id).then(() => refresh());
-      },
+    let rowDrag: { consumed: () => boolean } | null = null;
+    const swipeTray = attachSwipeTray(row, content, tray, { onTap: open, isDragging: () => rowDrag?.consumed() === true });
+    rowDrag = attachRowDrag(row, content, {
+      container: listBody,
+      enabled: () => currentQuery === "" && !swipeTray.isOpen(),
+      bounds: () => groupBounds(item),
+      onDrop: (toIndex) => reorder(item.id, toIndex),
     });
 
+    for (const action of callbacks.trayActions.list()) {
+      if (action.hidden?.() === true) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "list-row-tray-btn";
+      button.dataset.action = action.id;
+      const look = action.look?.(item) ?? action;
+      button.classList.toggle("list-row-tray-btn-danger", action.danger === true);
+      setIconButton(button, look.icon, look.label, 20);
+      button.disabled = action.disabled?.(item) === true;
+      button.addEventListener("click", () => {
+        swipeTray.close();
+        void Promise.resolve(action.run({ item, opener: button })).then(() => (action.changesList ? refresh() : undefined));
+      });
+      tray.append(button);
+    }
+
     return row;
+  }
+
+  /** The places a QuKi may be dropped on: among the pinned if it is pinned, otherwise among the rest. */
+  function groupBounds(item: QuKiSummary): { min: number; max: number } {
+    const pinned = shown.filter((other) => other.marks.pinnedAt !== undefined).length;
+    return item.marks.pinnedAt !== undefined ? { min: 0, max: pinned - 1 } : { min: pinned, max: shown.length - 1 };
   }
 
   searchInput.addEventListener("input", () => {
@@ -155,13 +259,19 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     void callbacks.onNewQuKi();
   });
   settingsBtn.addEventListener("click", () => callbacks.onOpenSettings());
+  unfoldAllBtn.addEventListener("click", () => {
+    void callbacks.onUnfoldAll().then(refresh);
+  });
 
   return {
     element: container,
     open: async (): Promise<void> => {
       searchInput.value = "";
       currentQuery = "";
+      await callbacks.beforeOpen?.();
+      await callbacks.bookTabs?.refresh();
       await refresh();
     },
+    reload: refresh,
   };
 }

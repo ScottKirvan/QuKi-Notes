@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.27.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.26.1...v0.27.0) (2026-11-27)
+
+
+### Features
+
+* add credits and a footer of links to the About dialog ([#575](https://github.com/ScottKirvan/QuKi-Notes/pull/575))
+* keep a local log of failures and crashes ([#574](https://github.com/ScottKirvan/QuKi-Notes/pull/574))
+* open the report form from the About dialog ([#579](https://github.com/ScottKirvan/QuKi-Notes/pull/579))
+* report a problem from inside the app ([#576](https://github.com/ScottKirvan/QuKi-Notes/pull/576)), closes [#513](https://github.com/ScottKirvan/QuKi-Notes/issues/513)
+* show a welcome in a new blank QuKi ([#571](https://github.com/ScottKirvan/QuKi-Notes/pull/571)), closes [#182](https://github.com/ScottKirvan/QuKi-Notes/issues/182)
+* show which formats are active at the caret in the toolbar ([#570](https://github.com/ScottKirvan/QuKi-Notes/pull/570)), closes [#248](https://github.com/ScottKirvan/QuKi-Notes/issues/248)
+
+
+### Bug Fixes
+
+* add a 7-day cooldown to Dependabot version updates ([#535](https://github.com/ScottKirvan/QuKi-Notes/pull/535))
+* compare Back's restored scroll with where the editor settled ([#532](https://github.com/ScottKirvan/QuKi-Notes/pull/532))
+* don't register the service worker in the desktop app ([#564](https://github.com/ScottKirvan/QuKi-Notes/pull/564))
+* draw a link in a heading at the heading's weight ([#568](https://github.com/ScottKirvan/QuKi-Notes/pull/568))
+* group Dependabot security fixes into one PR per folder ([#547](https://github.com/ScottKirvan/QuKi-Notes/pull/547))
+* include the Android libraries' licence notices in the APK ([#582](https://github.com/ScottKirvan/QuKi-Notes/pull/582))
+* keep DOM Backspace stepping through a line-end marker with @codemirror/view 6.43.14 ([#532](https://github.com/ScottKirvan/QuKi-Notes/pull/532))
+* link the licence notices from the Credits dialog ([#581](https://github.com/ScottKirvan/QuKi-Notes/pull/581))
+* remember the last folder used in file dialogs ([#556](https://github.com/ScottKirvan/QuKi-Notes/pull/556))
+* render a heading that ends with a link at heading size ([#568](https://github.com/ScottKirvan/QuKi-Notes/pull/568)), closes [#567](https://github.com/ScottKirvan/QuKi-Notes/issues/567)
+* replace the Flutter-era Dependabot config with npm and Actions updates ([#526](https://github.com/ScottKirvan/QuKi-Notes/pull/526))
+* ship third-party licence notices with every build ([#578](https://github.com/ScottKirvan/QuKi-Notes/pull/578))
+* style h4, h5 and h6 headings ([#569](https://github.com/ScottKirvan/QuKi-Notes/pull/569))
+
+## [0.26.1](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.26.0...v0.26.1) (2026-10-28)
+
+
+### Bug Fixes
+
+* image cleanup keeps images linked by the open editor's unsaved text ([#524](https://github.com/ScottKirvan/QuKi-Notes/pull/524)), closes [#523](https://github.com/ScottKirvan/QuKi-Notes/issues/523)
+
+## [0.26.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.25.1...v0.26.0) (2026-10-23)
+
+
+### Features
+
+* a search result keeps the QuKi's first line as its title ([#505](https://github.com/ScottKirvan/QuKi-Notes/pull/505)), closes [#269](https://github.com/ScottKirvan/QuKi-Notes/issues/269)
+* adjustable editor text size in Settings ([#508](https://github.com/ScottKirvan/QuKi-Notes/pull/508)), closes [#178](https://github.com/ScottKirvan/QuKi-Notes/issues/178)
+* Android Back returns to blank QuKis, including the one the app launches with ([#487](https://github.com/ScottKirvan/QuKi-Notes/pull/487))
+* Android Back walks back through the QuKis and list you visited ([#487](https://github.com/ScottKirvan/QuKi-Notes/pull/487))
+* colour code in fenced code blocks by language ([#507](https://github.com/ScottKirvan/QuKi-Notes/pull/507)), closes [#256](https://github.com/ScottKirvan/QuKi-Notes/issues/256)
+* optional word and character count in the editor ([7b7c10a](https://github.com/ScottKirvan/QuKi-Notes/commit/7b7c10a80acbd0067c0ae878440694b3a4fa97c9)), closes [#136](https://github.com/ScottKirvan/QuKi-Notes/issues/136)
+* render GitHub alerts (&gt; [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) ([#506](https://github.com/ScottKirvan/QuKi-Notes/pull/506)), closes [#243](https://github.com/ScottKirvan/QuKi-Notes/issues/243)
+* search results in the QuKi list show the matching line with the match highlighted ([#505](https://github.com/ScottKirvan/QuKi-Notes/pull/505)), closes [#269](https://github.com/ScottKirvan/QuKi-Notes/issues/269)
+* start a new QuKi after the app has been away ([#510](https://github.com/ScottKirvan/QuKi-Notes/pull/510)), closes [#79](https://github.com/ScottKirvan/QuKi-Notes/issues/79)
+* Undo and Redo buttons on the formatting toolbar ([#482](https://github.com/ScottKirvan/QuKi-Notes/pull/482))
+
+
+### Bug Fixes
+
+* a link with a URL in its label opens the link's own destination ([#501](https://github.com/ScottKirvan/QuKi-Notes/pull/501)), closes [#440](https://github.com/ScottKirvan/QuKi-Notes/issues/440)
+* a new empty list item is drawn at its depth straight away ([774cbeb](https://github.com/ScottKirvan/QuKi-Notes/commit/774cbeb5feeffb74f5aa142b70c7f6fd1052d8bc))
+* a tab-indented list item on the first line or under a paragraph is a list item ([#494](https://github.com/ScottKirvan/QuKi-Notes/pull/494))
+* Backspace deletes list, task and quote markers one character at a time ([#493](https://github.com/ScottKirvan/QuKi-Notes/pull/493))
+* Backspace from the DOM deletes a drawn list marker one character at a time ([#519](https://github.com/ScottKirvan/QuKi-Notes/pull/519))
+* Enter after an indented list item no longer doubles its indent ([#492](https://github.com/ScottKirvan/QuKi-Notes/pull/492))
+* Enter on an empty second list item ends the list instead of adding a blank line ([87a39a3](https://github.com/ScottKirvan/QuKi-Notes/commit/87a39a3e714be3556d22e786a84209ae271f6dab))
+* give the desktop app the QuKi icon instead of Electron's default ([#481](https://github.com/ScottKirvan/QuKi-Notes/pull/481))
+* install the Linux app icon at real sizes, not hicolor/0x0 ([#481](https://github.com/ScottKirvan/QuKi-Notes/pull/481))
+* keep the caret two lines above the toolbar and out from under the keyboard ([#488](https://github.com/ScottKirvan/QuKi-Notes/pull/488))
+* misspelled words are underlined in the editor ([#504](https://github.com/ScottKirvan/QuKi-Notes/pull/504)), closes [#477](https://github.com/ScottKirvan/QuKi-Notes/issues/477)
+* pasting from a web page keeps its formatting as markdown ([#503](https://github.com/ScottKirvan/QuKi-Notes/pull/503)), closes [#498](https://github.com/ScottKirvan/QuKi-Notes/issues/498)
+* spellcheck works in the Android app ([#519](https://github.com/ScottKirvan/QuKi-Notes/pull/519))
+* tapping a line while reading keeps the view and puts the cursor there ([#518](https://github.com/ScottKirvan/QuKi-Notes/pull/518))
+* tapping below the text starts a line where you tapped ([#486](https://github.com/ScottKirvan/QuKi-Notes/pull/486))
+* the Android storage permission screen no longer leaves a hidden copy behind each time it closes ([#500](https://github.com/ScottKirvan/QuKi-Notes/pull/500)), closes [#441](https://github.com/ScottKirvan/QuKi-Notes/issues/441)
+* the mode button keeps the keyboard up and only switches modes while editing ([#484](https://github.com/ScottKirvan/QuKi-Notes/pull/484))
+* the mode button switches modes while reading and keeps the text in place ([#517](https://github.com/ScottKirvan/QuKi-Notes/pull/517))
+* the mode button's icon shows rendered or plain text, not reading ([#517](https://github.com/ScottKirvan/QuKi-Notes/pull/517))
+* the QuKi list opens without blanking its rows to placeholders ([#515](https://github.com/ScottKirvan/QuKi-Notes/pull/515))
+* the save/error banner shows on every screen, not just the editor ([#502](https://github.com/ScottKirvan/QuKi-Notes/pull/502)), closes [#439](https://github.com/ScottKirvan/QuKi-Notes/issues/439)
+* the spelling suggestion popup keeps edit mode and brings the keyboard back ([#522](https://github.com/ScottKirvan/QuKi-Notes/pull/522))
+* the word-count toggle in Settings uses the interface font ([#509](https://github.com/ScottKirvan/QuKi-Notes/pull/509))
+* undo no longer reaches into the previously loaded QuKi ([#482](https://github.com/ScottKirvan/QuKi-Notes/pull/482))
+* unused-image cleanup no longer stops at, or deletes, subfolders of media/ ([#490](https://github.com/ScottKirvan/QuKi-Notes/pull/490))
+
 ## [0.25.1](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.25.0...v0.25.1) (2026-10-03)
 
 

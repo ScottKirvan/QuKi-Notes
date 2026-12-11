@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Extension, EditorState } from "@codemirror/state";
+import { type Extension, EditorState, RangeSet } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
@@ -38,7 +38,7 @@ function decorationsFor(doc: string, caret: number, plain = false, editMode?: bo
   const out: Deco[] = [];
   buildDecorations(state).between(0, doc.length, (from, to, value) => {
     const spec = value.spec as {
-      widget?: { checked?: boolean; label?: string; url?: string };
+      widget?: { checked?: boolean; label?: string; url?: string; alt?: string; src?: string };
       class?: string;
       attributes?: { style?: string };
     };
@@ -49,8 +49,8 @@ function decorationsFor(doc: string, caret: number, plain = false, editMode?: bo
       cls: spec.class ?? null,
       style: spec.attributes?.style ?? null,
       checked: spec.widget?.checked ?? null,
-      label: spec.widget?.label,
-      url: spec.widget?.url,
+      label: spec.widget?.label ?? spec.widget?.alt,
+      url: spec.widget?.url ?? spec.widget?.src,
     });
   });
   return out;
@@ -190,6 +190,19 @@ describe("reveal requires a real edit-mode caret, not just wherever it defaults 
   });
 });
 
+describe("image in a subfolder of media/", () => {
+  it("given an image linked from media/photos/, when decorated, then its widget asks the resolver for that exact nested path", () => {
+    const doc = "text\n\n![cat](media/photos/cat.png)";
+    const state = EditorState.create({ doc, selection: { anchor: 0 }, extensions: [markdown({ extensions: GFM }), plainTextMode] });
+    const sources: string[] = [];
+    buildDecorations(state).between(0, doc.length, (_from, _to, value) => {
+      const widget = (value.spec as { widget?: { src?: string } }).widget;
+      if (widget?.src !== undefined) sources.push(widget.src);
+    });
+    expect(sources).toEqual(["media/photos/cat.png"]);
+  });
+});
+
 function byClass(decos: Deco[], cls: string): Deco[] {
   return decos.filter((d) => d.cls === cls);
 }
@@ -256,13 +269,13 @@ describe("blockquote marker collapse", () => {
     const decos = decorationsFor("plain\n\n> > deep", 0);
     expect(hiddenRanges(decos)).toEqual([[7, 11]]);
     const [bar] = byClass(decos, "cm-quki-quote");
-    expect(bar.style).toContain("padding-left:32px");
+    expect(bar.style).toContain("padding-left:2em");
     expect(bar.style?.match(/linear-gradient/g)).toHaveLength(2);
   });
 
-  it("given a single-level quote, when collapsed, then the bar is one gradient and the content is indented 16px", () => {
+  it("given a single-level quote, when collapsed, then the bar is one gradient and the content is indented 1em", () => {
     const [bar] = byClass(decorationsFor("plain\n\n> q", 0), "cm-quki-quote");
-    expect(bar.style).toContain("padding-left:16px");
+    expect(bar.style).toContain("padding-left:1em");
     expect(bar.style?.match(/linear-gradient/g)).toHaveLength(1);
   });
 
@@ -347,10 +360,11 @@ function listLines(decos: Deco[]): Deco[] {
   return byClass(decos, "cm-quki-list-line");
 }
 
-// Content starts at CodeMirror's 6px line inset + 16px per depth level + the
-// 24px marker gutter; the first row is pulled back left by that gutter.
+// Content starts at CodeMirror's 6px line inset + 1em per depth level + the
+// 1.5em marker gutter; the first row is pulled back left by that gutter.
+// contentX is where the content starts at the 16px text size.
 function listStyle(contentX: number): string {
-  return `padding-left:${contentX}px;text-indent:-24px`;
+  return `padding-left:calc(6px + ${(contentX - 6) / 16}em);text-indent:-1.5em`;
 }
 
 describe("list item layout indentation", () => {
@@ -429,7 +443,7 @@ describe("list item layout indentation", () => {
     expect(listLines(decos).map((d) => d.from)).toEqual([0]);
     const [bar] = byClass(decos, "cm-quki-quote");
     expect(bar.from).toBe(5);
-    expect(bar.style).toContain("padding-left:16px");
+    expect(bar.style).toContain("padding-left:1em");
     expect(bar.style).not.toContain("text-indent");
   });
 
@@ -440,6 +454,38 @@ describe("list item layout indentation", () => {
 
   it("given plain-text mode, when decorated, then no line receives layout indentation", () => {
     expect(listLines(decorationsFor("- a\n\t- b", 0, true))).toEqual([]);
+  });
+});
+
+describe("an empty list item with the caret after its marker", () => {
+  it.each([
+    ["bullet", "- top\n\t- ", "BulletWidget"],
+    ["task", "- [ ] top\n\t- [ ] ", "CheckboxWidget"],
+    ["ordered", "1. top\n\t2. ", "OrderedMarkerWidget"],
+  ])("given a new empty indented %s item, when decorated, then it is drawn collapsed at its depth's indentation", (_kind, doc, widget) => {
+    const decos = decorationsFor(doc, doc.length);
+    const lineFrom = doc.lastIndexOf("\n") + 1;
+    expect(widgets(decos, widget).map((d) => [d.from, d.to])).toContainEqual([lineFrom, doc.length]);
+    expect(listLines(decos).filter((d) => d.from === lineFrom)).toEqual([
+      expect.objectContaining({ style: listStyle(46) }),
+    ]);
+    expect(hangLines(decos)).not.toContain(lineFrom);
+  });
+
+  it("given a new empty item at depth 0, when decorated, then it is drawn collapsed too", () => {
+    const doc = "- a\n- ";
+    expect(widgets(decorationsFor(doc, doc.length), "BulletWidget").map((d) => d.from)).toEqual([0, 4]);
+  });
+
+  it("given the caret at the start of an empty item, when decorated, then its raw marker shows", () => {
+    const doc = "- top\n\t- ";
+    const decos = decorationsFor(doc, 6);
+    expect(widgets(decos, "BulletWidget").map((d) => d.from)).toEqual([0]);
+  });
+
+  it("given the caret inside an empty task's marker, when decorated, then its raw marker shows", () => {
+    const doc = "- [ ] ";
+    expect(widgets(decorationsFor(doc, 3), "CheckboxWidget")).toEqual([]);
   });
 });
 
@@ -558,6 +604,46 @@ describe("bare autolinks", () => {
     expect(widgets(decos, "LinkWidget")).toHaveLength(1);
     const [link] = widgets(decos, "LinkWidget");
     expect(link.label).toBe("see https://example.com here");
+  });
+});
+
+describe("link destination with a URL in the label (issue #440)", () => {
+  it("given a link whose label contains a bare URL, when decorated, then the href is the link's own destination", () => {
+    const doc = "plain\n[see http://example.com for more](https://real.example.org)";
+    const [link] = widgets(decorationsFor(doc, 0), "LinkWidget");
+    expect(link.label).toBe("see http://example.com for more");
+    expect(link.url).toBe("https://real.example.org");
+  });
+
+  it("given a link whose label contains a bare email address, when decorated, then the href is the link's own destination", () => {
+    const doc = "plain\n[mail foo@bar.com](https://real.example.org)";
+    const [link] = widgets(decorationsFor(doc, 0), "LinkWidget");
+    expect(link.url).toBe("https://real.example.org");
+  });
+
+  it("given a link on a heading line whose label contains a bare URL, when decorated, then the href is the link's own destination", () => {
+    const doc = "plain\n# [see www.example.com](https://real.example.org)";
+    const [link] = widgets(decorationsFor(doc, 0), "LinkWidget");
+    expect(link.url).toBe("https://real.example.org");
+  });
+
+  it("given an image whose alt text contains a bare URL, when decorated, then its source is the image's own destination", () => {
+    const doc = "plain\n![from http://example.com](https://real.example.org/p.png)";
+    const [image] = widgets(decorationsFor(doc, 0), "ImageWidget");
+    expect(image.label).toBe("from http://example.com");
+    expect(image.url).toBe("https://real.example.org/p.png");
+  });
+
+  it("given an angle-bracket autolink, when decorated, then the href is its URL", () => {
+    const doc = "plain\n<https://auto.example.org>";
+    const [link] = widgets(decorationsFor(doc, 0), "LinkWidget");
+    expect(link.url).toBe("https://auto.example.org");
+  });
+
+  it("given a reference-style link with no destination of its own, when decorated, then a URL in its label is not used as the href", () => {
+    const doc = "plain\n[see http://example.com][ref]\n\n[ref]: https://real.example.org";
+    const links = widgets(decorationsFor(doc, 0), "LinkWidget");
+    expect(links.map((l) => l.url)).not.toContain("http://example.com");
   });
 });
 
@@ -768,6 +854,43 @@ describe("backslash escape collapse", () => {
   it("given plain-text mode, when decorated, then an escape gets no decoration at all", () => {
     expect(decorationsFor("\\*x", 0, true)).toEqual([]);
   });
+
+  it.each(["\\# foo", "\\- item", "\\> quote"])(
+    "given %j and the caret elsewhere, when decorated, then only the backslash is hidden - no heading, bullet or quote rendering",
+    (doc) => {
+      const decos = decorationsFor(`plain\n${doc}`, 0);
+      expect(decos).toEqual([{ from: 6, to: 7, widget: null, cls: null, style: null, checked: null, label: undefined, url: undefined }]);
+    },
+  );
+
+  it("given \\1. item and the caret elsewhere, when decorated, then nothing is decorated - a backslash before a digit is literal and the line is no numbered item", () => {
+    expect(decorationsFor("plain\n\\1. item", 0)).toEqual([]);
+  });
+
+  it.each([
+    ["\\*foo*", "cm-quki-em"],
+    ["\\_foo_", "cm-quki-em"],
+    ["\\_foo\\_", "cm-quki-em"],
+    ["\\`code\\`", "cm-quki-code"],
+    ["\\~~strike\\~~", "cm-quki-strike"],
+  ])("given %j and the caret elsewhere, when decorated, then no %s styling is applied", (doc, cls) => {
+    expect(byClass(decorationsFor(`plain\n${doc}`, 0), cls)).toEqual([]);
+  });
+
+  it("given \\**foo** and the caret elsewhere, when decorated, then no bold styling is applied", () => {
+    expect(byClass(decorationsFor("plain\n\\**foo**", 0), "cm-quki-strong")).toEqual([]);
+  });
+
+  it("given an escaped link opener and the caret elsewhere, when decorated, then no link widget is drawn", () => {
+    expect(widgets(decorationsFor("plain\n\\[link](page.md)", 0), "LinkWidget")).toEqual([]);
+  });
+
+  it.each(["—", "¿"])(
+    "given a backslash before the non-ASCII punctuation character %j and the caret elsewhere, when decorated, then nothing is hidden",
+    (ch) => {
+      expect(hiddenRanges(decorationsFor(`plain\n\\${ch}x`, 0))).toEqual([]);
+    },
+  );
 });
 
 describe("fenced code block collapse", () => {
@@ -992,5 +1115,114 @@ describe("reveal after the background parser catches up", () => {
       after.push([from, to]);
     });
     expect(after).toEqual([[tableStart, doc.length]]);
+  });
+});
+
+describe("GitHub callouts", () => {
+  const doc = "plain\n\n> [!WARNING]\n> Careful *now*";
+
+  it("given a callout and the caret elsewhere, when decorated, then the marker line becomes the title widget", () => {
+    expect(widgets(decorationsFor(doc, 0), "CalloutTitleWidget")).toEqual([
+      expect.objectContaining({ from: 7, to: 19 }),
+    ]);
+  });
+
+  it("given a collapsed callout, when decorated, then every line carries a bar in the callout's colour", () => {
+    const bars = byClass(decorationsFor(doc, 0), "cm-quki-quote cm-quki-callout");
+    expect(bars.map((d) => d.from)).toEqual([7, 20]);
+    for (const bar of bars) {
+      expect(bar.style).toContain("rgb(var(--callout-warning))");
+      expect(bar.style).not.toContain("--blockquote-border-color");
+    }
+  });
+
+  it("given a collapsed callout, when decorated, then the body text is not muted like a quote's", () => {
+    expect(byClass(decorationsFor(doc, 0), "cm-quki-quote-text")).toEqual([]);
+  });
+
+  it("given a callout, when decorated, then emphasis in its body still renders", () => {
+    expect(byClass(decorationsFor(doc, 0), "cm-quki-em")).toHaveLength(1);
+  });
+
+  it.each([7, 12, 19])("given the caret at %i on the marker line, when decorated, then that line shows raw", (caret) => {
+    const decos = decorationsFor(doc, caret);
+    expect(widgets(decos, "CalloutTitleWidget")).toEqual([]);
+    expect(byClass(decos, "cm-quki-quote cm-quki-callout").map((d) => d.from)).toEqual([20]);
+    expect(widgets(decos, "LinkWidget")).toEqual([]);
+  });
+
+  it("given the caret in the body, when decorated, then the title stays rendered", () => {
+    expect(widgets(decorationsFor(doc, 30), "CalloutTitleWidget")).toHaveLength(1);
+  });
+
+  it("given a nested quote inside a callout, when collapsed, then only the outer bar takes the callout's colour", () => {
+    const [, nested] = byClass(decorationsFor("plain\n\n> [!TIP]\n> > deep", 0), "cm-quki-quote cm-quki-callout");
+    expect(nested.style).toContain("rgb(var(--callout-tip))");
+    expect(nested.style).toContain("var(--blockquote-border-color)");
+  });
+
+  it.each([
+    ["NOTE", "--callout-default"],
+    ["tip", "--callout-tip"],
+    ["Important", "--callout-important"],
+    ["WARNING", "--callout-warning"],
+    ["caution", "--callout-error"],
+  ])("given a [!%s] callout, when decorated, then its bar uses %s", (type, variable) => {
+    const [bar] = byClass(decorationsFor(`plain\n\n> [!${type}]\n> x`, 0), "cm-quki-quote cm-quki-callout");
+    expect(bar.style).toContain(`rgb(var(${variable}))`);
+  });
+
+  it("given an unknown type, when decorated, then it stays an ordinary quote", () => {
+    const decos = decorationsFor("plain\n\n> [!FOO]\n> x", 0);
+    expect(widgets(decos, "CalloutTitleWidget")).toEqual([]);
+    expect(byClass(decos, "cm-quki-quote cm-quki-callout")).toEqual([]);
+    expect(byClass(decos, "cm-quki-quote")).toHaveLength(2);
+  });
+
+  it("given a marker line with no body, when decorated, then it still renders as a title", () => {
+    expect(widgets(decorationsFor("plain\n\n> [!NOTE]", 0), "CalloutTitleWidget")).toHaveLength(1);
+  });
+
+  it("given plain-text mode, when decorated, then a callout gets no decorations", () => {
+    expect(decorationsFor(doc, 0, true)).toEqual([]);
+  });
+});
+
+// RangeSet.spans is the walk CodeMirror's view builds the line DOM from: the
+// `active` marks it hands a point are the mark elements its widget is drawn in.
+function marksAroundWidgets(doc: string, caret: number, widgetName: string): string[][] {
+  const state = EditorState.create({ doc, selection: { anchor: caret }, extensions: [markdown({ extensions: GFM }), plainTextMode] });
+  const found: string[][] = [];
+  RangeSet.spans([buildDecorations(state)], 0, doc.length, {
+    span() {},
+    point(_from, _to, value, active) {
+      const widget = (value.spec as { widget?: object }).widget;
+      if (widget?.constructor.name !== widgetName) return;
+      found.push(active.map((mark) => (mark.spec as { class?: string }).class ?? ""));
+    },
+  });
+  return found;
+}
+
+describe("a link drawn inside a heading (issue #567)", () => {
+  it.each([
+    ["a link ending the heading", "# Start [end](https://example.com)\n\nlast"],
+    ["a link that is the whole heading", "# [only](https://example.com)\n\nlast"],
+    ["a bare URL heading", "## https://example.com\n\nlast"],
+    ["a link mid-heading", "### Start [mid](https://example.com) end\n\nlast"],
+    ["a link starting the heading", "###### [start](https://example.com) end\n\nlast"],
+  ])("given %s and the caret elsewhere, when the line is drawn, then the link widget sits inside the heading mark", (_name, doc) => {
+    const level = doc.indexOf(" ");
+    expect(marksAroundWidgets(doc, doc.length, "LinkWidget")).toEqual([[`cm-quki-heading cm-quki-heading-${level}`]]);
+  });
+
+  it("given an image ending the heading and the caret elsewhere, when the line is drawn, then the image widget sits inside the heading mark", () => {
+    const doc = "# Pic ![alt](https://example.com/p.png)\n\nlast";
+    expect(marksAroundWidgets(doc, doc.length, "ImageWidget")).toEqual([["cm-quki-heading cm-quki-heading-1"]]);
+  });
+
+  it("given a link outside a heading, when the line is drawn, then the link widget sits in no mark", () => {
+    const doc = "see [x](https://example.com)\n\nlast";
+    expect(marksAroundWidgets(doc, doc.length, "LinkWidget")).toEqual([[]]);
   });
 });

@@ -16,7 +16,7 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 
-import type { ElectronExportApi, ElectronStorageApi, ResolvePathSyncResult, StorageLocationState } from './storageIpc.js';
+import type { ElectronBookApi, ElectronExportApi, ElectronStorageApi, ResolvePathSyncResult, StorageLocationState } from './storageIpc.js';
 
 const RESOLVE_PATH_SYNC_CHANNEL = 'quki:resolvePathSync';
 
@@ -110,6 +110,11 @@ const exportApi: ElectronExportApi = {
 
 contextBridge.exposeInMainWorld('electronExportAPI', exportApi);
 
+const bookApi: ElectronBookApi = {
+  pickFolder: () => ipcRenderer.invoke('quki:book:pickFolder'),
+};
+contextBridge.exposeInMainWorld('electronBookAPI', bookApi);
+
 const FLUSH_BEFORE_QUIT_CHANNEL = 'quki:app:flushBeforeQuit';
 const FLUSH_COMPLETE_CHANNEL = 'quki:app:flushComplete';
 
@@ -142,3 +147,19 @@ const lifecycleApi: ElectronLifecycleApi = {
 };
 
 contextBridge.exposeInMainWorld('electronLifecycleAPI', lifecycleApi);
+
+/**
+ * The local failure log bridge (see storageIpc.ts's FAILURE_LOG_CHANNELS).
+ * append is fire-and-forget: recording a failure must never wait on, or
+ * break, the renderer.
+ */
+contextBridge.exposeInMainWorld('electronFailureLogAPI', {
+  append: (entry: unknown) => ipcRenderer.send('quki:failureLog:append', entry),
+  read: () => ipcRenderer.invoke('quki:failureLog:read'),
+  clear: () => ipcRenderer.invoke('quki:failureLog:clear'),
+});
+
+/** The report-a-problem bridge (see storageIpc.ts's REPORT_CHANNELS). */
+contextBridge.exposeInMainWorld('electronReportAPI', {
+  send: (body: string) => ipcRenderer.invoke('quki:report:send', body),
+});

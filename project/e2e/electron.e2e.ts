@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -35,11 +36,11 @@ function mkTempStorageDir(): string {
 const childEnv = { ...process.env, QUKI_ELECTRON_DIR: "" };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 
-async function launch(storageDir: string): Promise<{ app: ElectronApplication; page: Page }> {
+async function launch(storageDir: string, userDataDir: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     executablePath: electronExecutablePath,
     args: [electronMain],
-    env: { ...childEnv, QUKI_ELECTRON_DIR: storageDir },
+    env: { ...childEnv, QUKI_ELECTRON_DIR: storageDir, QUKI_ELECTRON_USERDATA_DIR: userDataDir },
   });
   const page = await app.firstWindow();
   await page.waitForSelector(".cm-content");
@@ -59,10 +60,13 @@ async function main(): Promise<void> {
 
   const storageDir = mkTempStorageDir();
   console.log(`[e2e] Electron QUKI_ELECTRON_DIR: ${storageDir}`);
+  // One userData folder for the whole file: scenario 8 restarts the app and
+  // must find the preferences the first launch wrote.
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "quki-electron-e2e-userdata-"));
 
   // --- Scenario 1: create a QuKi in the real Electron app; confirm a real
   // .md file appears on disk at the expected path with the expected content. ---
-  let { app, page } = await launch(storageDir);
+  let { app, page } = await launch(storageDir, userDataDir);
 
   // main.ts suppresses the default Electron menu only when app.isPackaged -
   // this e2e run always launches the unpackaged dist/main.js directly, so
@@ -73,6 +77,12 @@ async function main(): Promise<void> {
   const hasDefaultMenuInDev = await app.evaluate(({ Menu }) => Menu.getApplicationMenu() !== null);
   assert(hasDefaultMenuInDev, "the default Electron menu should still be present in an unpackaged/dev run");
   console.log("[e2e] PASS: default menu is untouched in dev (app.isPackaged is false) - packaged suppression not exercised by this run");
+
+  const spellcheckerOn = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.session.isSpellCheckerEnabled());
+  const editorSpellcheck = await page.evaluate(() => document.querySelector(".cm-content")!.getAttribute("spellcheck"));
+  assert(spellcheckerOn, "Electron's spellchecker should be enabled for the window's session");
+  assert(editorSpellcheck === "true", `the editor should ask for spellcheck, got spellcheck="${editorSpellcheck}"`);
+  console.log("[e2e] PASS: Electron's spellchecker is on and the editor asks for spellcheck");
 
   const marker = `Electron e2e proof ${Date.now()}`;
   await page.click(".cm-content");
@@ -113,7 +123,7 @@ async function main(): Promise<void> {
 
   // --- Scenario 4: settings -> trash navigation, both backed by the same
   // IPC store; trash starts empty. ---
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   await page.click(".trash-btn");
   await page.waitForSelector("#view-trash:not([hidden])");
@@ -220,8 +230,23 @@ async function main(): Promise<void> {
   // Deliberately no wait for the 2s auto-save debounce: close immediately
   // while the save is still only pending, so it's the quit handshake - not
   // the debounce - that has to get it onto disk.
+  //
+  // Waits for the Electron process's own exit, not Playwright's "close"
+  // event: that one fires only once every copy of the process's stdout and
+  // stderr pipes is closed, and on Linux the browser xdg-open started for
+  // scenarios 5 and 6 inherits those pipes and outlives the app.
+  const appProcess = app.process();
+  const appExited = new Promise<number | null>((resolve, reject) => {
+    if (appProcess.exitCode !== null) return resolve(appProcess.exitCode);
+    const timer = setTimeout(() => reject(new Error("the app process did not exit within 30s of closing its window")), 30_000);
+    appProcess.once("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
+  });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
-  await app.waitForEvent("close");
+  const exitCode = await appExited;
+  assert(exitCode === 0, `closing the last window should quit the app cleanly, exit code: ${exitCode}`);
   assert(
     fs.readFileSync(mdPath, "utf8") === unflushedMarker,
     "quitting immediately after an edit should still flush it to disk before the app actually closes",
@@ -229,20 +254,37 @@ async function main(): Promise<void> {
   console.log("[e2e] PASS: quit-time flush handshake saved a still-pending edit before the app closed");
 
   // --- Scenario 8: restart the app (a real process restart, not a page
-  // reload) and confirm the edited content survives - proving the file on
-  // disk is the real source of truth, not in-memory state. ---
-  ({ app, page } = await launch(storageDir));
+  // reload). The editor starts blank (BEHAVIOR_SPEC.md §3, a blank canvas
+  // on launch), and the saved QuKi is still on disk and opens from the QuKi
+  // list with its content - the file on disk is the source of truth, not
+  // in-memory state. Opening it also puts it in the editor for scenario 9. ---
+  ({ app, page } = await launch(storageDir, userDataDir));
   const bodyAfterRestart = await readEditorBody(page);
+  assert(bodyAfterRestart === "", `the editor should be blank right after a real process restart, got: ${bodyAfterRestart}`);
+  mdFiles = fs.readdirSync(storageDir).filter((f) => f.endsWith(".md"));
   assert(
-    bodyAfterRestart === edited,
-    `editor should reload the most-recently-modified QuKi from disk after a real process restart, got: ${bodyAfterRestart}`,
+    mdFiles.length === 1 && path.join(storageDir, mdFiles[0]!) === mdPath,
+    `the restart should leave exactly the one saved .md file, found: ${mdFiles.join(", ")}`,
   );
-  console.log("[e2e] PASS: content survived a real Electron process restart (loaded from disk, not memory)");
+  assert(fs.readFileSync(mdPath, "utf8") === unflushedMarker, "the saved QuKi's file should still hold its content after the restart");
+  console.log("[e2e] PASS: after a real Electron process restart the editor is blank and the saved file is unchanged on disk");
+
+  await page.click("#btn-quki-list");
+  await page.waitForSelector("#view-list:not([hidden])");
+  await page.waitForFunction(() => document.querySelectorAll("#view-list .list-row").length === 1);
+  await page.click("#view-list .list-row-content");
+  await page.waitForSelector("#view-editor:not([hidden])");
+  const bodyOpenedFromList = await readEditorBody(page);
+  assert(
+    bodyOpenedFromList === unflushedMarker,
+    `opening the QuKi from the list after the restart should show its saved text, got: ${bodyOpenedFromList}`,
+  );
+  console.log("[e2e] PASS: the saved QuKi opened from the QuKi list after the restart with its text (loaded from disk, not memory)");
 
   // --- Scenario 9: delete via the editor's Delete button moves the real
   // file into .trash/ on disk; the trash screen then shows it and restoring
   // it moves the real file back. ---
-  await page.click("#btn-delete");
+  await clickMenuEntry(page, "delete");
   await page.waitForTimeout(300);
 
   mdFiles = fs.readdirSync(storageDir).filter((f) => f.endsWith(".md"));
@@ -250,10 +292,10 @@ async function main(): Promise<void> {
   const trashDir = path.join(storageDir, ".trash");
   const trashedFiles = fs.readdirSync(trashDir).filter((f) => f.endsWith(".md"));
   assert(trashedFiles.length === 1, `expected exactly one .md file in ${trashDir}, found: ${trashedFiles.join(", ")}`);
-  assert(fs.readFileSync(path.join(trashDir, trashedFiles[0]!), "utf8") === edited, "trashed file should retain its content");
+  assert(fs.readFileSync(path.join(trashDir, trashedFiles[0]!), "utf8") === unflushedMarker, "trashed file should retain its content");
   console.log("[e2e] PASS: Delete moved the real file into .trash/ on disk");
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   await page.click(".trash-btn");
   await page.waitForSelector("#view-trash:not([hidden])");
@@ -276,6 +318,7 @@ async function main(): Promise<void> {
 
   await app.close();
   fs.rmSync(storageDir, { recursive: true, force: true });
+  fs.rmSync(userDataDir, { recursive: true, force: true });
 }
 
 main()

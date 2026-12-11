@@ -54,6 +54,8 @@ export interface CapacitorStoragePlugin {
   getFlutterMigrationInfo(): Promise<{ locationChosen: boolean; basePath: string | null; appDocumentsPath: string }>;
   /** Real write-probe validation of a candidate migrated storage root - see storageValidation.ts's isValidWritableDirectory for the desktop equivalent this mirrors. */
   isValidWritableDirectory(options: { path: string }): Promise<{ valid: boolean }>;
+  /** The system folder picker, resolved to the folder's path (null when dismissed); Codex mode's "Import a folder". */
+  pickFolder(): Promise<{ path: string | null }>;
   /**
    * `context.filesDir.absolutePath` - bare, unsuffixed. androidSetupApi.ts
    * composes "/QuKi_Notes" (app storage) or "/quki_settings.json" (the

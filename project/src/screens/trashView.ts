@@ -1,5 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide";
-import type { QuKiStore, TrashedQuKiSummary } from "quki-core";
+import type { DeleteOptions, TrashedQuKiSummary } from "quki-core";
+
+import type { RoutedStore } from "../bookRouter";
 
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
@@ -7,6 +9,7 @@ import type { Confirm } from "./confirmDialog";
 import { createIcon, setIconButton } from "./icons";
 import { attachSwipeToDelete } from "./swipeToDelete";
 import type { ShowToast } from "./toast";
+import { recordFailure } from "../failureLog";
 
 export interface TrashViewCallbacks {
   onBack: () => void;
@@ -14,6 +17,11 @@ export interface TrashViewCallbacks {
   confirm: Confirm;
   /** STORAGE_CONTRACT.md rule 13's user-facing "delete orphaned images" setting. */
   getDeleteOrphanedImages: () => boolean;
+  /**
+   * The open editor's current text, saved or not. STORAGE_CONTRACT.md rule
+   * 13: an image it links is referenced, so orphan cleanup must keep it.
+   */
+  getOpenEditorText: () => string;
 }
 
 export interface TrashView {
@@ -39,6 +47,7 @@ export async function performTrashAction<T>(action: () => Promise<T>, showToast:
     return await action();
   } catch (error) {
     console.error(`QuKi trash action failed: ${failureMessage}`, error);
+    recordFailure("trash-action", error);
     showToast(failureMessage, 4000);
     return null;
   }
@@ -54,7 +63,7 @@ export async function performTrashAction<T>(action: () => Promise<T>, showToast:
  * as permanent single delete - it's irreversible and bulk. The spec is
  * silent on whether this one needs a confirmation at all.
  */
-export function createTrashView(store: QuKiStore, container: HTMLElement, callbacks: TrashViewCallbacks): TrashView {
+export function createTrashView(store: RoutedStore, container: HTMLElement, callbacks: TrashViewCallbacks): TrashView {
   container.innerHTML = `
     <header class="view-header">
       <button type="button" class="back-btn"></button>
@@ -72,6 +81,13 @@ export function createTrashView(store: QuKiStore, container: HTMLElement, callba
 
   setIconButton(backBtn, ArrowLeft, "Back to Settings");
 
+  function imageCleanupOptions(): DeleteOptions {
+    return {
+      deleteOrphanedImages: callbacks.getDeleteOrphanedImages(),
+      keepImagesReferencedBy: [callbacks.getOpenEditorText()],
+    };
+  }
+
   async function refresh(): Promise<void> {
     // Trash is where a user goes to reason about deleted/cleaned-up state,
     // and every entry point here (opening Trash, restoring, permanently
@@ -81,9 +97,11 @@ export function createTrashView(store: QuKiStore, container: HTMLElement, callba
     // before its first save), which the candidate-based cleanup below
     // can never catch on its own. Gated on the same setting as the rest of
     // orphan cleanup (rule 13).
-    if (callbacks.getDeleteOrphanedImages()) {
-      await store.sweepOrphanedImages().catch((error: unknown) => {
+    const cleanup = imageCleanupOptions();
+    if (cleanup.deleteOrphanedImages) {
+      await store.sweepOrphanedImages(cleanup).catch((error: unknown) => {
         console.error("QuKi orphaned-image sweep (Trash refresh) failed unexpectedly:", error);
+        recordFailure("orphaned-image-sweep-trash-refresh", error);
       });
     }
     const items = await store.listTrash();
@@ -187,7 +205,7 @@ export function createTrashView(store: QuKiStore, container: HTMLElement, callba
             return;
           }
           await performTrashAction(
-            () => store.permanentlyDelete(item.id, { deleteOrphanedImages: callbacks.getDeleteOrphanedImages() }),
+            () => store.permanentlyDelete(item.id, imageCleanupOptions()),
             callbacks.showToast,
             "Could not delete — an unexpected error occurred.",
           );
@@ -211,7 +229,7 @@ export function createTrashView(store: QuKiStore, container: HTMLElement, callba
       });
       if (!confirmed) return;
       await performTrashAction(
-        () => store.emptyTrash({ deleteOrphanedImages: callbacks.getDeleteOrphanedImages() }),
+        () => store.emptyTrash(imageCleanupOptions()),
         callbacks.showToast,
         "Could not empty Trash — an unexpected error occurred.",
       );
