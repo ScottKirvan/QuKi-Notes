@@ -106,6 +106,11 @@ async function main(): Promise<void> {
     await page.waitForTimeout(2500);
     assert(await page.locator("#dog-ear-corner").isEnabled(), "the corner must be enabled on a saved QuKi");
     assert((await page.locator("#dog-ear-corner").getAttribute("aria-pressed")) === "false", "a fresh QuKi must not be dog-eared");
+    const crease = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector("#dog-ear-corner")!, "::before");
+      return { mask: style.maskImage || style.webkitMaskImage, clip: style.clipPath };
+    });
+    assert(/svg/.test(crease.mask) && crease.clip === "none", `an unfolded corner is a dotted crease, not a triangle: ${JSON.stringify(crease)}`);
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-editor-unfolded.png` });
 
     // --- With none dog-eared, flipping goes through the list order (newest first: charlie, bravo, alpha) ---
@@ -169,6 +174,11 @@ async function main(): Promise<void> {
     await page.click("#dog-ear-corner");
     await page.waitForTimeout(300);
     assert((await page.locator("#dog-ear-corner").getAttribute("aria-pressed")) === "true", "tapping the corner must dog-ear the QuKi");
+    const folded = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector("#dog-ear-corner")!, "::before");
+      return { mask: style.maskImage || style.webkitMaskImage, clip: style.clipPath };
+    });
+    assert(folded.mask === "none" && folded.clip !== "none", `a folded corner keeps the filled triangle: ${JSON.stringify(folded)}`);
     assert((await page.locator("#dog-ear-corner").getAttribute("aria-label")) === "Unfold", "a dog-eared corner offers Unfold");
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-editor-dogeared.png` });
     await page.click("#dog-ear-corner");
