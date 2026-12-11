@@ -759,8 +759,54 @@ button.settings-row {
   color: var(--text-muted);
 }
 
+.properties-dialog {
+  box-sizing: border-box;
+  max-height: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--modal-border-color);
+}
+
+.properties-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 0 16px;
+}
+
 .properties-section + .properties-section {
-  margin-top: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.properties-dialog button {
+  font: inherit;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.properties-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.properties-dialog input[type="text"],
+.properties-dialog select {
+  box-sizing: border-box;
+  min-height: 40px;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+  color: var(--text-normal);
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
 }
 
 .confirm-actions {
