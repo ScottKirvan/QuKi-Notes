@@ -11,7 +11,7 @@ export interface PropertiesContext {
 /**
  * One block of the Properties screen (BEHAVIOR_SPEC.md §4 "Properties").
  * Later steps register their controls (Lock, Dog-ear, Pin, Self-destruct,
- * book) as sections; returning null leaves the section out.
+ * notebook) as sections; returning null leaves the section out.
  */
 export interface PropertiesSection extends OrderedAction {
   title: string | null;
@@ -22,7 +22,7 @@ export const PROPERTIES_ORDER = {
   marks: 100,
   lock: 200,
   selfDestruct: 300,
-  book: 400,
+  notebook: 400,
   details: 900,
 } as const;
 

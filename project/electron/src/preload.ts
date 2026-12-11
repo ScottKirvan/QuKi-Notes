@@ -16,7 +16,7 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 
-import type { ElectronBookApi, ElectronExportApi, ElectronStorageApi, ResolvePathSyncResult, StorageLocationState } from './storageIpc.js';
+import type { ElectronNotebookApi, ElectronExportApi, ElectronStorageApi, ResolvePathSyncResult, StorageLocationState } from './storageIpc.js';
 
 const RESOLVE_PATH_SYNC_CHANNEL = 'quki:resolvePathSync';
 
@@ -110,10 +110,10 @@ const exportApi: ElectronExportApi = {
 
 contextBridge.exposeInMainWorld('electronExportAPI', exportApi);
 
-const bookApi: ElectronBookApi = {
-  pickFolder: () => ipcRenderer.invoke('quki:book:pickFolder'),
+const notebookApi: ElectronNotebookApi = {
+  pickFolder: () => ipcRenderer.invoke('quki:notebook:pickFolder'),
 };
-contextBridge.exposeInMainWorld('electronBookAPI', bookApi);
+contextBridge.exposeInMainWorld('electronNotebookAPI', notebookApi);
 
 const FLUSH_BEFORE_QUIT_CHANNEL = 'quki:app:flushBeforeQuit';
 const FLUSH_COMPLETE_CHANNEL = 'quki:app:flushComplete';

@@ -60,7 +60,7 @@ export async function writeImage(
 
 /**
  * Copies the images `refs` (`media/<name>` links in a QuKi's text) from one
- * book's folder into another's media/, keeping each name so the text's links
+ * notebook's folder into another's media/, keeping each name so the text's links
  * stay valid without being rewritten (rule 8). A link whose file is missing
  * is skipped. A name already in use in the target with different bytes cannot
  * be resolved without rewriting the text, so it throws before anything is
@@ -85,7 +85,7 @@ export async function copyImages(from: StorageBackend, to: StorageBackend, refs:
         existing = null;
       }
       if (existing !== null && existing.length === bytes.length && existing.every((b, i) => b === bytes[i])) continue;
-      throw new Error(`An image named ${ref} that differs already exists in the target book`);
+      throw new Error(`An image named ${ref} that differs already exists in the target notebook`);
     }
     pending.push({ ref, bytes });
   }

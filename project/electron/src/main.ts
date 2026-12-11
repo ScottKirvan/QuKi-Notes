@@ -27,7 +27,7 @@ import { spellingMenuTemplate } from './spellingMenu.js';
 import { isValidWritableDirectory } from './storageValidation.js';
 import {
   APP_LIFECYCLE_CHANNELS,
-  BOOK_CHANNELS,
+  NOTEBOOK_CHANNELS,
   EXPORT_CHANNELS,
   FAILURE_LOG_CHANNELS,
   REPORT_CHANNELS,
@@ -321,12 +321,12 @@ function registerExportIpc(prefsStore: PreferencesStore): void {
 }
 
 /**
- * Codex mode's "Import a folder" (see storageIpc.ts's BOOK_CHANNELS doc
+ * Codex mode's "Import a folder" (see storageIpc.ts's NOTEBOOK_CHANNELS doc
  * comment): a native folder picker, then that folder's QuKi files read and
- * handed back to the renderer, which writes them into a new book.
+ * handed back to the renderer, which writes them into a new notebook.
  */
-function registerBookIpc(prefsStore: PreferencesStore): void {
-  ipcMain.handle(BOOK_CHANNELS.pickFolder, async () => {
+function registerNotebookIpc(prefsStore: PreferencesStore): void {
+  ipcMain.handle(NOTEBOOK_CHANNELS.pickFolder, async () => {
     // Test-only seam, as QUKI_TEST_FORCE_DIALOG_PATH above. Empty string stands in for cancelling.
     const forcedPath = process.env.QUKI_TEST_FORCE_IMPORT_FOLDER_PATH;
     let selected: string | null;
@@ -704,7 +704,7 @@ app.whenReady().then(async () => {
   registerStorageIpc();
   registerSetupIpc(prefsStore);
   registerExportIpc(prefsStore);
-  registerBookIpc(prefsStore);
+  registerNotebookIpc(prefsStore);
   // Every launch, before the first page load, so a stale service worker
   // never serves it; with nothing registered this is a cheap no-op.
   try {

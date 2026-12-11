@@ -25,7 +25,7 @@ QuKis, and this app, embody four key principles:
 
 QuKi-Notes can be a zibaldone: a loose-leaf collection of mixed pages, kept in one place. Leonardo da Vinci began one in 1508 as "a collection without order … hoping to arrange them later each in its place" (Codex Arundel, folio 1r).
 
-Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a book.
+Some QuKis turn out to be worth keeping. A QuKi might be dog-eared to flip back to, pinned, locked, or filed into a notebook.
 
 ---
 

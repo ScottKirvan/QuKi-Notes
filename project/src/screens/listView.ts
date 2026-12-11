@@ -2,7 +2,7 @@ import { ArrowLeft, BookmarkX, CircleHelp, Plus, Settings } from "lucide";
 import { findMatches, isPinned, orderItems, planMove, type ListOrder, type QuKiSummary, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
-import type { RoutedStore } from "../bookRouter";
+import type { RoutedStore } from "../notebookRouter";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import type { ActionRegistry } from "./actionRegistry";
@@ -25,8 +25,8 @@ export interface ListViewCallbacks {
   onBack: () => void;
   /** Clears every dog-ear (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"); the list re-reads after it. */
   onUnfoldAll: () => Promise<void>;
-  /** The book tabs (BEHAVIOR_SPEC.md section 5 "Books"), drawn under the header; they decide for themselves when to show. */
-  bookTabs?: { element: HTMLElement; refresh: () => Promise<void> };
+  /** The notebook tabs (BEHAVIOR_SPEC.md section 5 "Notebooks"), drawn under the header; they decide for themselves when to show. */
+  notebookTabs?: { element: HTMLElement; refresh: () => Promise<void> };
   /** Runs each time the list opens, before it reads the folder (the self-destruct check, STORAGE_CONTRACT.md rule 27). */
   beforeOpen?: () => Promise<void>;
   /** A drag could not be saved. */
@@ -71,7 +71,7 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
         <button type="button" class="settings-btn"></button>
       </div>
     </header>
-    <div class="book-tabs-slot"></div>
+    <div class="notebook-tabs-slot"></div>
     <div class="search-bar">
       <input type="search" class="search-input" placeholder="Search QuKis" aria-label="Search QuKis" />
     </div>
@@ -85,7 +85,7 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
   const settingsBtn = container.querySelector<HTMLButtonElement>(".settings-btn")!;
   const searchInput = container.querySelector<HTMLInputElement>(".search-input")!;
   const listBody = container.querySelector<HTMLDivElement>(".list-body")!;
-  if (callbacks.bookTabs) container.querySelector(".book-tabs-slot")!.append(callbacks.bookTabs.element);
+  if (callbacks.notebookTabs) container.querySelector(".notebook-tabs-slot")!.append(callbacks.notebookTabs.element);
 
   setIconButton(backBtn, ArrowLeft, "Back to editor");
   setIconButton(unfoldAllBtn, BookmarkX, "Unfold all");
@@ -268,7 +268,7 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
       searchInput.value = "";
       currentQuery = "";
       await callbacks.beforeOpen?.();
-      await callbacks.bookTabs?.refresh();
+      await callbacks.notebookTabs?.refresh();
       await refresh();
     },
     reload: refresh,

@@ -28,12 +28,12 @@ import { resolveMigratedStorageRoot, type AndroidFlutterMigrationDeps } from "./
 import { createAndroidSetupApi } from "./androidSetupApi";
 import { AndroidSettingsStore } from "./androidSettingsStore";
 import { AppSettingsStore } from "./appSettings";
-import { BookRouter, bookOfRef, linkPrefix } from "./bookRouter";
-import { importFolderAsBook, readFolderThrough, type FolderFiles } from "./folderImport";
-import "./electronBookApi";
-import { createBookDialogs } from "./screens/bookDialogs";
-import { createBookTabs } from "./screens/bookTabs";
-import { createBookChange, createBookSection, createCopyToBookTrayAction, createMoveToBookTrayAction } from "./screens/bookActions";
+import { NotebookRouter, notebookOfRef, linkPrefix } from "./notebookRouter";
+import { importFolderAsNotebook, readFolderThrough, type FolderFiles } from "./folderImport";
+import "./electronNotebookApi";
+import { createNotebookDialogs } from "./screens/notebookDialogs";
+import { createNotebookTabs } from "./screens/notebookTabs";
+import { createNotebookChange, createNotebookSection, createCopyToNotebookTrayAction, createMoveToNotebookTrayAction } from "./screens/notebookActions";
 import { editorFontSizeTheme } from "./fontSize";
 import type { ElectronSetupApi } from "./electronSetupApi";
 import { applyDedent, applyIndent } from "./toolbar/indentDedent";
@@ -579,12 +579,12 @@ async function init(): Promise<void> {
           recordStorageFailure,
         )
       : withFailureLogging(new OpfsBackend("quki"), recordStorageFailure);
-  const store = new BookRouter(new QuKiStore(backend));
+  const store = new NotebookRouter(new QuKiStore(backend));
   const appSettings = new AppSettingsStore(window.localStorage);
   store.setCodex(appSettings.getCodexMode());
-  await store.refreshBooks().catch((error: unknown) => {
-    console.error("QuKi books could not be read at startup:", error);
-    recordFailure("book-list-startup", error);
+  await store.refreshNotebooks().catch((error: unknown) => {
+    console.error("QuKi notebooks could not be read at startup:", error);
+    recordFailure("notebook-list-startup", error);
   });
 
   // STORAGE_CONTRACT.md rule 14 / BEHAVIOR_SPEC.md §6: the 30-day trash
@@ -642,14 +642,14 @@ async function init(): Promise<void> {
   let suppressAutoSaveNotify = false;
   let caretMemory: CaretMemory | undefined;
   let hasSavedQuKis = false;
-  // A QuKi's images are linked relative to its own book (`media/x.png`), so
-  // the folder prefix of the book the editor's QuKi is in comes before them.
+  // A QuKi's images are linked relative to its own notebook (`media/x.png`), so
+  // the folder prefix of the notebook the editor's QuKi is in comes before them.
   // Set before the document is loaded: the images ask as it loads.
   let editorRef: string | null = null;
-  const setEditorBook = (ref: string | null): void => {
+  const setEditorNotebook = (ref: string | null): void => {
     editorRef = ref;
   };
-  const editorLinkPrefix = (): string => linkPrefix(editorRef, store.createBookId);
+  const editorLinkPrefix = (): string => linkPrefix(editorRef, store.createNotebookId);
 
   // Forward-declared and assigned once `view` exists (just below), the same
   // pattern `autoSave` already uses in this function: the closures inside
@@ -1185,7 +1185,7 @@ async function init(): Promise<void> {
       const fromId = autoSave.currentId;
       let items;
       try {
-        items = await store.listOfBookOf(fromId);
+        items = await store.listOfNotebookOf(fromId);
       } catch (error) {
         console.error("Flip could not read the list:", error);
         recordFailure("flip-list", error);
@@ -1231,7 +1231,7 @@ async function init(): Promise<void> {
   /** The text a flip in that direction would reveal, read ahead so the sliding page is never blank. */
   async function peekFlipTarget(direction: FlipDirection): Promise<{ text: string } | null> {
     const fromId = autoSave.currentId;
-    const target = flipTarget(flipSet(await store.listOfBookOf(fromId)), fromId, direction);
+    const target = flipTarget(flipSet(await store.listOfNotebookOf(fromId)), fromId, direction);
     return target === null ? null : { text: (await store.read(target)).body };
   }
 
@@ -1363,7 +1363,7 @@ async function init(): Promise<void> {
       if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before deleting this QuKi."))) {
         return;
       }
-      setEditorBook(null);
+      setEditorNotebook(null);
       loadDocumentIntoEditor("");
       autoSave.resetBaseline({ id: null, body: "", modifiedAt: null });
       caretMemory?.setQuKi(null, 0);
@@ -1481,7 +1481,7 @@ async function init(): Promise<void> {
       showSaveStatus("Could not open that QuKi — an unexpected error occurred.");
       return false;
     }
-    setEditorBook(detail.id);
+    setEditorNotebook(detail.id);
     loadDocumentIntoEditor(detail.body, detail.marks);
     const caret = clampCaret(detail.marks.caret, view.state.doc.length);
     if (caret > 0) view.dispatch({ selection: { anchor: caret } });
@@ -1555,7 +1555,7 @@ async function init(): Promise<void> {
     if (plan.target === "blank") {
       if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before switching QuKis."))) return;
       if (!backHistory.commit(plan)) return;
-      setEditorBook(null);
+      setEditorNotebook(null);
       loadDocumentIntoEditor("");
       autoSave.resetBaseline(blankInitialQuKi());
       caretMemory?.setQuKi(null, 0);
@@ -1585,7 +1585,7 @@ async function init(): Promise<void> {
   function showBlankQuKi(): void {
     rememberEditorScroll();
     const blank: InitialQuKi = { id: null, body: "", modifiedAt: null };
-    setEditorBook(null);
+    setEditorNotebook(null);
     loadDocumentIntoEditor("");
     autoSave.resetBaseline(blank);
     caretMemory?.setQuKi(null, 0);
@@ -1657,7 +1657,7 @@ async function init(): Promise<void> {
       return;
     }
     rememberEditorScroll();
-    setEditorBook(result.id);
+    setEditorNotebook(result.id);
     loadDocumentIntoEditor(text);
     autoSave.resetBaseline({ id: result.id, body: text, modifiedAt: result.modifiedAt });
     caretMemory?.setQuKi(result.id, 0);
@@ -1736,9 +1736,9 @@ async function init(): Promise<void> {
     if (chosenPath === null) return; // cancelled; nothing changed
 
     const blank = blankInitialQuKi();
-    setEditorBook(null);
-    store.setCurrentBook("");
-    void store.refreshBooks();
+    setEditorNotebook(null);
+    store.setCurrentNotebook("");
+    void store.refreshNotebooks();
     loadDocumentIntoEditor(blank.body);
     autoSave.resetBaseline(blank);
     caretMemory?.setQuKi(null, 0);
@@ -1795,13 +1795,13 @@ async function init(): Promise<void> {
       showToast("Could not change the pin.", 2000);
     },
   };
-  // Codex mode: books (BEHAVIOR_SPEC.md sections 5 and 7). The router makes
-  // every screen follow the right book; what is here is the UI around it.
-  const bookDialogs = createBookDialogs(overlayHost, backDismiss);
+  // Codex mode: notebooks (BEHAVIOR_SPEC.md sections 5 and 7). The router makes
+  // every screen follow the right notebook; what is here is the UI around it.
+  const notebookDialogs = createNotebookDialogs(overlayHost, backDismiss);
 
-  /** Resets the editor to a blank QuKi without leaving the screen it is on, for a QuKi whose book was removed under it. */
+  /** Resets the editor to a blank QuKi without leaving the screen it is on, for a QuKi whose notebook was removed under it. */
   function clearEditorInPlace(): void {
-    setEditorBook(null);
+    setEditorNotebook(null);
     loadDocumentIntoEditor("");
     autoSave.resetBaseline(blankInitialQuKi());
     updateDeleteButtonState();
@@ -1810,8 +1810,8 @@ async function init(): Promise<void> {
     else backHistory.holdInEditor(null);
   }
 
-  const pickFolderToImport: (() => Promise<FolderFiles | null>) | null = window.electronBookAPI
-    ? () => window.electronBookAPI!.pickFolder()
+  const pickFolderToImport: (() => Promise<FolderFiles | null>) | null = window.electronNotebookAPI
+    ? () => window.electronNotebookAPI!.pickFolder()
     : isAndroid
       ? async () => {
           if (!(await CapacitorStorage.isExternalStorageManager()).granted && !(await ensureAndroidStorageAccess(overlayHost))) return null;
@@ -1822,9 +1822,9 @@ async function init(): Promise<void> {
         }
       : null;
 
-  const bookTabs = createBookTabs({
+  const notebookTabs = createNotebookTabs({
     router: store,
-    dialogs: bookDialogs,
+    dialogs: notebookDialogs,
     host: overlayHost,
     backDismiss,
     showToast,
@@ -1835,35 +1835,35 @@ async function init(): Promise<void> {
             try {
               const picked = await pickFolderToImport();
               if (picked === null) return;
-              const created = await importFolderAsBook({ backend, router: store }, picked);
+              const created = await importFolderAsNotebook({ backend, router: store }, picked);
               if (created === null) {
                 showToast("That folder has no QuKis to import.", 3500);
                 return;
               }
-              await bookTabs.showBook(created.id);
+              await notebookTabs.showNotebook(created.id);
             } catch (error) {
               console.error("QuKi folder import failed unexpectedly:", error);
-              recordFailure("book-import", error);
+              recordFailure("notebook-import", error);
               showToast("Could not import the folder.", 3500);
             }
           },
     onSelect: () => void listView.reload(),
-    beforeRemove: async (bookId) => {
+    beforeRemove: async (notebookId) => {
       const open = autoSave.currentId;
-      if (open !== null && bookOfRef(open) === bookId) {
-        return flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before removing this book.");
+      if (open !== null && notebookOfRef(open) === notebookId) {
+        return flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before removing this notebook.");
       }
       return true;
     },
-    afterRemove: (bookId) => {
+    afterRemove: (notebookId) => {
       const open = autoSave.currentId;
-      if (open !== null && bookOfRef(open) === bookId) clearEditorInPlace();
+      if (open !== null && notebookOfRef(open) === notebookId) clearEditorInPlace();
     },
   });
 
-  const bookActionDeps = {
+  const notebookActionDeps = {
     router: store,
-    dialogs: bookDialogs,
+    dialogs: notebookDialogs,
     showToast,
     beforeChange: async (ref: string): Promise<boolean> => {
       if (ref === autoSave.currentId) return flushAutoSaveOrBlock("Could not save your changes — resolve the save issue first.");
@@ -1873,20 +1873,20 @@ async function init(): Promise<void> {
     afterMove: async (oldRef: string, newRef: string): Promise<void> => {
       if (autoSave.currentId !== oldRef) return;
       const detail = await store.read(newRef);
-      setEditorBook(newRef);
+      setEditorNotebook(newRef);
       autoSave.resetBaseline({ id: newRef, body: detail.body, modifiedAt: detail.modifiedAt });
       if (navigator_.current === "editor") backHistory.visitQuKi(newRef);
       else backHistory.holdInEditor(newRef);
     },
   };
-  const changeBook = createBookChange(bookActionDeps);
+  const changeNotebook = createNotebookChange(notebookActionDeps);
 
   const propertiesSections = createActionRegistry<PropertiesSection>();
   propertiesSections.register(createDogEarSection(dogEarDeps));
   propertiesSections.register(createPinSection(pinDeps));
   propertiesSections.register(createLockSection(lockDeps));
   propertiesSections.register(createSelfDestructSection(selfDestructDeps));
-  propertiesSections.register(createBookSection(bookActionDeps, changeBook));
+  propertiesSections.register(createNotebookSection(notebookActionDeps, changeNotebook));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
     read: (id) => store.read(id),
@@ -1909,7 +1909,7 @@ async function init(): Promise<void> {
     run: async ({ id }) => {
       if (id === null) return;
       if (id === autoSave.currentId) await autoSave.flush();
-      await store.refreshBooks().catch(() => []);
+      await store.refreshNotebooks().catch(() => []);
       await propertiesDialog.open(id);
     },
   });
@@ -1942,8 +1942,8 @@ async function init(): Promise<void> {
   trayActions.register(createDogEarTrayAction(dogEarDeps));
   trayActions.register(createPinTrayAction(pinDeps));
   trayActions.register(createLockTrayAction(lockDeps));
-  trayActions.register(createMoveToBookTrayAction(bookActionDeps, changeBook));
-  trayActions.register(createCopyToBookTrayAction(bookActionDeps, changeBook));
+  trayActions.register(createMoveToNotebookTrayAction(notebookActionDeps, changeNotebook));
+  trayActions.register(createCopyToNotebookTrayAction(notebookActionDeps, changeNotebook));
   trayActions.register({
     id: "more",
     order: TRAY_ORDER.more,
@@ -1974,7 +1974,7 @@ async function init(): Promise<void> {
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
     trayActions,
-    bookTabs,
+    notebookTabs,
     beforeOpen: async () => {
       await runExpirySweep();
     },
@@ -2050,7 +2050,7 @@ async function init(): Promise<void> {
       set: (value) => {
         appSettings.setCodexMode(value);
         store.setCodex(value);
-        void store.refreshBooks().catch(() => []);
+        void store.refreshNotebooks().catch(() => []);
       },
     },
     listOrder: { get: () => store.getListOrder(), set: (value) => store.setListOrder(value) },

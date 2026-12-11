@@ -6,41 +6,41 @@ import { QuKiStore } from "quki-core";
 import { NodeFsBackend } from "quki-core/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BookRouter, bookOfRef, linkPrefix, makeRef, splitRef } from "./bookRouter";
+import { NotebookRouter, notebookOfRef, linkPrefix, makeRef, splitRef } from "./notebookRouter";
 
 const dirs: string[] = [];
 let backend: NodeFsBackend;
 let root: QuKiStore;
-let router: BookRouter;
+let router: NotebookRouter;
 
 beforeEach(async () => {
   const dir = await fsp.mkdtemp(path.join(tmpdir(), "quki-router-test-"));
   dirs.push(dir);
   backend = new NodeFsBackend(dir);
   root = new QuKiStore(backend);
-  router = new BookRouter(root);
+  router = new NotebookRouter(root);
 });
 
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map((d) => fsp.rm(d, { recursive: true, force: true })));
 });
 
-async function saveIn(bookId: string, body: string): Promise<string> {
-  const result = await (await root.book(bookId)).save({ id: null, body });
+async function saveIn(notebookId: string, body: string): Promise<string> {
+  const result = await (await root.notebook(notebookId)).save({ id: null, body });
   if (result.status !== "saved") throw new Error("unreachable");
-  return makeRef(bookId, result.id);
+  return makeRef(notebookId, result.id);
 }
 
 describe("refs", () => {
-  it("name a QuKi by its id in the main folder and by book and id elsewhere", () => {
+  it("name a QuKi by its id in the main folder and by notebook and id elsewhere", () => {
     expect(makeRef("", "abc")).toBe("abc");
     expect(makeRef("Work", "abc")).toBe("Work/abc");
-    expect(splitRef("abc")).toEqual({ bookId: "", id: "abc" });
-    expect(splitRef("Work/abc")).toEqual({ bookId: "Work", id: "abc" });
-    expect(bookOfRef("Work/abc")).toBe("Work");
+    expect(splitRef("abc")).toEqual({ notebookId: "", id: "abc" });
+    expect(splitRef("Work/abc")).toEqual({ notebookId: "Work", id: "abc" });
+    expect(notebookOfRef("Work/abc")).toBe("Work");
   });
 
-  it("give the folder prefix of the QuKi's book, or of the book a new QuKi goes to", () => {
+  it("give the folder prefix of the QuKi's notebook, or of the notebook a new QuKi goes to", () => {
     expect(linkPrefix("Work/abc", "")).toBe("Work/");
     expect(linkPrefix("abc", "Work")).toBe("");
     expect(linkPrefix(null, "Work")).toBe("Work/");
@@ -48,35 +48,35 @@ describe("refs", () => {
   });
 });
 
-describe("BookRouter with Codex mode off", () => {
+describe("NotebookRouter with Codex mode off", () => {
   beforeEach(async () => {
-    await root.createBook({ folder: "Work" });
+    await root.createNotebook({ folder: "Work" });
   });
 
-  it("lists every book's QuKis, newest first, and creates new ones in the main folder", async () => {
+  it("lists every notebook's QuKis, newest first, and creates new ones in the main folder", async () => {
     const main = await saveIn("", "main one");
     await new Promise((r) => setTimeout(r, 15));
     const work = await saveIn("Work", "work one");
     expect((await router.list()).map((q) => q.id)).toEqual([work, main]);
 
     const created = await router.save({ id: null, body: "fresh" });
-    expect(created.status === "saved" && bookOfRef(created.id)).toBe("");
-    expect((await root.listBook("")).length).toBe(2);
+    expect(created.status === "saved" && notebookOfRef(created.id)).toBe("");
+    expect((await root.listNotebook("")).length).toBe(2);
   });
 
-  it("reads, edits and deletes a QuKi of another book in place", async () => {
+  it("reads, edits and deletes a QuKi of another notebook in place", async () => {
     const ref = await saveIn("Work", "first");
     const detail = await router.read(ref);
     expect(detail).toMatchObject({ id: ref, body: "first" });
     const saved = await router.save({ id: ref, body: "second", expectedModifiedAt: detail.modifiedAt });
     expect(saved).toMatchObject({ status: "saved", id: ref });
-    expect((await (await root.book("Work")).read(splitRef(ref).id)).body).toBe("second");
+    expect((await (await root.notebook("Work")).read(splitRef(ref).id)).body).toBe("second");
     await router.moveToTrash(ref);
     expect(await router.list()).toEqual([]);
     expect((await router.listTrash()).map((t) => t.id)).toEqual([ref]);
   });
 
-  it("keeps two QuKis with the same id in different books apart", async () => {
+  it("keeps two QuKis with the same id in different notebooks apart", async () => {
     const a = await saveIn("", "in main");
     const b = makeRef("Work", splitRef(a).id);
     await backend.writeTextAtomic(`Work/${splitRef(a).id}.md`, "in work");
@@ -84,15 +84,15 @@ describe("BookRouter with Codex mode off", () => {
     expect((await router.read(b)).body).toBe("in work");
   });
 
-  it("searches every book", async () => {
+  it("searches every notebook", async () => {
     await saveIn("", "needle in main");
     await saveIn("Work", "needle in work");
     await saveIn("Work", "nothing");
     const matches = await router.searchWithSnippets("needle");
-    expect(matches.map((m) => bookOfRef(m.item.id)).sort()).toEqual(["", "Work"]);
+    expect(matches.map((m) => notebookOfRef(m.item.id)).sort()).toEqual(["", "Work"]);
   });
 
-  it("shows every book's trash together and empties all of it", async () => {
+  it("shows every notebook's trash together and empties all of it", async () => {
     await router.moveToTrash(await saveIn("", "a"));
     await router.moveToTrash(await saveIn("Work", "b"));
     expect((await router.listTrash()).length).toBe(2);
@@ -101,57 +101,57 @@ describe("BookRouter with Codex mode off", () => {
   });
 
   it("uses the main list's order setting", async () => {
-    await (await root.book("Work")).setListOrder("manual");
+    await (await root.notebook("Work")).setListOrder("manual");
     expect(await router.getListOrder()).toBe("newest");
     await router.setListOrder("manual");
     expect(await root.getListOrder()).toBe("manual");
   });
 });
 
-describe("BookRouter with Codex mode on", () => {
+describe("NotebookRouter with Codex mode on", () => {
   beforeEach(async () => {
-    await root.createBook({ folder: "Work" });
+    await root.createNotebook({ folder: "Work" });
     router.setCodex(true);
-    await router.refreshBooks();
+    await router.refreshNotebooks();
   });
 
-  it("shows only the current book and creates new QuKis in it", async () => {
+  it("shows only the current notebook and creates new QuKis in it", async () => {
     const main = await saveIn("", "main one");
     const work = await saveIn("Work", "work one");
     expect((await router.list()).map((q) => q.id)).toEqual([main]);
-    router.setCurrentBook("Work");
+    router.setCurrentNotebook("Work");
     expect((await router.list()).map((q) => q.id)).toEqual([work]);
 
     const created = await router.save({ id: null, body: "new" });
-    expect(created.status === "saved" && bookOfRef(created.id)).toBe("Work");
-    expect(await root.listBook("")).toHaveLength(1);
-    expect(await root.listBook("Work")).toHaveLength(2);
+    expect(created.status === "saved" && notebookOfRef(created.id)).toBe("Work");
+    expect(await root.listNotebook("")).toHaveLength(1);
+    expect(await root.listNotebook("Work")).toHaveLength(2);
   });
 
-  it("searches, lists the trash and sweeps within the current book", async () => {
+  it("searches, lists the trash and sweeps within the current notebook", async () => {
     await saveIn("", "needle main");
     const work = await saveIn("Work", "needle work");
     await router.moveToTrash(await saveIn("", "bin main"));
     await router.moveToTrash(work);
-    router.setCurrentBook("Work");
+    router.setCurrentNotebook("Work");
     expect((await router.searchWithSnippets("needle")).map((m) => m.item.id)).toEqual([]);
     expect((await router.listTrash()).map((t) => t.id)).toEqual([work]);
-    router.setCurrentBook("");
-    expect((await router.listTrash()).map((t) => bookOfRef(t.id))).toEqual([""]);
+    router.setCurrentNotebook("");
+    expect((await router.listTrash()).map((t) => notebookOfRef(t.id))).toEqual([""]);
   });
 
-  it("keeps a list order for each book", async () => {
+  it("keeps a list order for each notebook", async () => {
     await router.setListOrder("manual");
-    router.setCurrentBook("Work");
+    router.setCurrentNotebook("Work");
     expect(await router.getListOrder()).toBe("newest");
     await router.setListOrder("manual");
-    expect((await router.refreshBooks()).map((b) => b.listOrder)).toEqual(["manual", "manual"]);
-    router.setCurrentBook("");
+    expect((await router.refreshNotebooks()).map((b) => b.listOrder)).toEqual(["manual", "manual"]);
+    router.setCurrentNotebook("");
     await router.setListOrder("newest");
-    expect((await router.refreshBooks()).map((b) => b.listOrder)).toEqual(["newest", "manual"]);
+    expect((await router.refreshNotebooks()).map((b) => b.listOrder)).toEqual(["newest", "manual"]);
   });
 
-  it("sets marks on QuKis of several books at once", async () => {
+  it("sets marks on QuKis of several notebooks at once", async () => {
     const a = await saveIn("", "a");
     const b = await saveIn("Work", "b");
     const at = new Date().toISOString();
@@ -165,64 +165,64 @@ describe("BookRouter with Codex mode on", () => {
     expect((await router.read(b)).marks.pinnedAt).toBe(at);
   });
 
-  it("flips within the book the open QuKi is in", async () => {
+  it("flips within the notebook the open QuKi is in", async () => {
     const work = await saveIn("Work", "work one");
-    expect((await router.listOfBookOf(work)).map((q) => q.id)).toEqual([work]);
-    expect((await router.listOfBookOf(null)).map((q) => bookOfRef(q.id))).toEqual([]);
+    expect((await router.listOfNotebookOf(work)).map((q) => q.id)).toEqual([work]);
+    expect((await router.listOfNotebookOf(null)).map((q) => notebookOfRef(q.id))).toEqual([]);
   });
 
-  it("falls back to the main folder when the current book is gone", async () => {
-    router.setCurrentBook("Work");
-    await root.removeBook("Work");
+  it("falls back to the main folder when the current notebook is gone", async () => {
+    router.setCurrentNotebook("Work");
+    await root.removeNotebook("Work");
     expect(await router.list()).toEqual([]);
-    expect(router.currentBook).toBe("");
-    expect(router.createBookId).toBe("");
+    expect(router.currentNotebook).toBe("");
+    expect(router.createNotebookId).toBe("");
   });
 
   it("moves and copies by ref, returning the new ref", async () => {
     const ref = await saveIn("", "travelling");
-    const moved = await router.moveToBook(ref, "Work");
-    expect(bookOfRef(moved.id)).toBe("Work");
+    const moved = await router.moveToNotebook(ref, "Work");
+    expect(notebookOfRef(moved.id)).toBe("Work");
     expect((await router.read(moved.id)).body).toBe("travelling");
-    const copied = await router.copyToBook(moved.id, "");
-    expect(bookOfRef(copied.id)).toBe("");
+    const copied = await router.copyToNotebook(moved.id, "");
+    expect(notebookOfRef(copied.id)).toBe("");
     expect((await router.read(copied.id)).body).toBe("travelling");
     expect((await router.read(moved.id)).body).toBe("travelling");
   });
 
-  it("writes a pasted image into the book of the QuKi it is pasted into, or the current book for a new one", async () => {
+  it("writes a pasted image into the notebook of the QuKi it is pasted into, or the current notebook for a new one", async () => {
     const work = await saveIn("Work", "w");
     const png = new Uint8Array([1, 2, 3]);
     const forWork = await router.writeImage(png, "png", work);
     expect(await backend.exists(`Work/${forWork.relativePath}`)).toBe(true);
-    router.setCurrentBook("Work");
+    router.setCurrentNotebook("Work");
     const forNew = await router.writeImage(png, "png", null);
     expect(await backend.exists(`Work/${forNew.relativePath}`)).toBe(true);
     expect(await backend.exists(forNew.relativePath)).toBe(false);
   });
 });
 
-describe("BookRouter with any mode", () => {
-  it("sweeps self-destruct and trash over every book whichever book is shown", async () => {
-    await root.createBook({ folder: "Work" });
+describe("NotebookRouter with any mode", () => {
+  it("sweeps self-destruct and trash over every notebook whichever notebook is shown", async () => {
+    await root.createNotebook({ folder: "Work" });
     router.setCodex(true);
     const work = await saveIn("Work", "due");
     await router.setMarks(work, { expiresAt: new Date(Date.now() - 1000).toISOString() });
     const result = await router.trashExpired();
     expect(result.trashedIds).toEqual([work]);
-    router.setCurrentBook("Work");
+    router.setCurrentNotebook("Work");
     expect((await router.listTrash()).map((t) => t.id)).toEqual([work]);
   });
 
   it("keeps an open QuKi out of the sweep by ref", async () => {
-    await root.createBook({ folder: "Work" });
+    await root.createNotebook({ folder: "Work" });
     const work = await saveIn("Work", "due");
     await router.setMarks(work, { expiresAt: new Date(Date.now() - 1000).toISOString() });
     expect((await router.trashExpired({ skipIds: new Set([work]) })).trashedIds).toEqual([]);
   });
 
-  it("hasAny is true when any book holds a QuKi", async () => {
-    await root.createBook({ folder: "Work" });
+  it("hasAny is true when any notebook holds a QuKi", async () => {
+    await root.createNotebook({ folder: "Work" });
     expect(await router.hasAny()).toBe(false);
     await saveIn("Work", "x");
     expect(await router.hasAny()).toBe(true);

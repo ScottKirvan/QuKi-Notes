@@ -11,13 +11,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const serverPath = fileURLToPath(new URL('../dist/server.js', import.meta.url));
 
-describe('quki-mcp with books, marks, locks and self-destruct', () => {
+describe('quki-mcp with notebooks, marks, locks and self-destruct', () => {
   let dir: string;
   let client: Client;
   let store: QuKiStore;
 
   beforeEach(async () => {
-    dir = await fsp.mkdtemp(path.join(tmpdir(), 'quki-mcp-books-'));
+    dir = await fsp.mkdtemp(path.join(tmpdir(), 'quki-mcp-notebooks-'));
     store = new QuKiStore(new NodeFsBackend(dir));
     client = new Client({ name: 'quki-mcp-test-client', version: '0.0.0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverPath, dir] }));
@@ -34,76 +34,76 @@ describe('quki-mcp with books, marks, locks and self-destruct', () => {
     return { isError: Boolean(r.isError), data: r.structuredContent, text };
   }
 
-  const create = async (body: string, book?: string): Promise<string> => {
-    const r = await call('quki_save', { body, ...(book ? { book } : {}) });
+  const create = async (body: string, notebook?: string): Promise<string> => {
+    const r = await call('quki_save', { body, ...(notebook ? { notebook } : {}) });
     expect(r.isError).toBe(false);
     return r.data.id as string;
   };
 
-  it('lists the book, mark, move and copy tools', async () => {
+  it('lists the notebook, mark, move and copy tools', async () => {
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
         'quki_set_marks',
-        'quki_list_books',
-        'quki_create_book',
-        'quki_update_book',
-        'quki_remove_book',
+        'quki_list_notebooks',
+        'quki_create_notebook',
+        'quki_update_notebook',
+        'quki_remove_notebook',
         'quki_move',
         'quki_copy',
       ]),
     );
   });
 
-  it('manages books: create, list, update, remove', async () => {
-    const created = await call('quki_create_book', { folder: 'Work', name: 'Work stuff', listOrder: 'manual' });
+  it('manages notebooks: create, list, update, remove', async () => {
+    const created = await call('quki_create_notebook', { folder: 'Work', name: 'Work stuff', listOrder: 'manual' });
     expect(created.data).toMatchObject({ id: 'Work', name: 'Work stuff', listOrder: 'manual' });
-    expect((await call('quki_list_books')).data.books.map((b: { id: string }) => b.id)).toEqual(['', 'Work']);
-    expect((await call('quki_update_book', { book: 'Work', label: 'Q', name: null })).data).toMatchObject({ label: 'Q', name: null });
+    expect((await call('quki_list_notebooks')).data.notebooks.map((b: { id: string }) => b.id)).toEqual(['', 'Work']);
+    expect((await call('quki_update_notebook', { notebook: 'Work', label: 'Q', name: null })).data).toMatchObject({ label: 'Q', name: null });
     const id = await create('x', 'Work');
-    const removed = await call('quki_remove_book', { book: 'Work', moveQuKisToMain: true });
+    const removed = await call('quki_remove_notebook', { notebook: 'Work', moveQuKisToMain: true });
     expect(removed.data.moved).toHaveLength(1);
     expect((await call('quki_list_active')).data.qukis.map((q: { id: string }) => q.id)).toEqual([removed.data.moved[0].to]);
     expect(id).toBeTruthy();
   });
 
-  it('lists, reads, searches, edits, trashes and restores QuKis in any book, reporting the book', async () => {
-    await call('quki_create_book', { folder: 'Work', label: 'W' });
+  it('lists, reads, searches, edits, trashes and restores QuKis in any notebook, reporting the notebook', async () => {
+    await call('quki_create_notebook', { folder: 'Work', label: 'W' });
     const main = await create('alpha main');
     const work = await create('alpha work', 'Work');
 
-    const listed = (await call('quki_list_active')).data.qukis as Array<{ id: string; bookId: string; bookLabel: string }>;
-    expect(listed.map((q) => [q.id, q.bookId, q.bookLabel]).sort()).toEqual(
+    const listed = (await call('quki_list_active')).data.qukis as Array<{ id: string; notebookId: string; notebookLabel: string }>;
+    expect(listed.map((q) => [q.id, q.notebookId, q.notebookLabel]).sort()).toEqual(
       [
         [main, '', 'A'],
         [work, 'Work', 'W'],
       ].sort(),
     );
-    expect((await call('quki_list_active', { book: 'Work' })).data.qukis).toHaveLength(1);
+    expect((await call('quki_list_active', { notebook: 'Work' })).data.qukis).toHaveLength(1);
     expect((await call('quki_search', { query: 'alpha' })).data.results).toHaveLength(2);
-    expect((await call('quki_search', { query: 'alpha', book: 'main' })).data.results.map((q: { id: string }) => q.id)).toEqual([main]);
+    expect((await call('quki_search', { query: 'alpha', notebook: 'main' })).data.results.map((q: { id: string }) => q.id)).toEqual([main]);
 
     const read = (await call('quki_read', { id: work })).data;
-    expect(read).toMatchObject({ body: 'alpha work', bookId: 'Work', locked: false });
+    expect(read).toMatchObject({ body: 'alpha work', notebookId: 'Work', locked: false });
     const saved = await call('quki_save', { id: work, body: 'edited', expectedModifiedAt: read.modifiedAt });
-    expect(saved.data).toMatchObject({ status: 'saved', bookId: 'Work' });
-    expect((await call('quki_trash', { id: work })).data).toMatchObject({ status: 'trashed', bookId: 'Work' });
-    expect((await call('quki_list_trash')).data.qukis.map((q: { id: string; bookId: string }) => [q.id, q.bookId])).toEqual([[work, 'Work']]);
+    expect(saved.data).toMatchObject({ status: 'saved', notebookId: 'Work' });
+    expect((await call('quki_trash', { id: work })).data).toMatchObject({ status: 'trashed', notebookId: 'Work' });
+    expect((await call('quki_list_trash')).data.qukis.map((q: { id: string; notebookId: string }) => [q.id, q.notebookId])).toEqual([[work, 'Work']]);
     expect((await call('quki_read_trash', { id: work })).data.body).toBe('edited');
-    expect((await call('quki_restore', { id: work })).data).toMatchObject({ status: 'restored', bookId: 'Work' });
+    expect((await call('quki_restore', { id: work })).data).toMatchObject({ status: 'restored', notebookId: 'Work' });
     await call('quki_trash', { id: work });
-    expect((await call('quki_delete', { id: work })).data).toMatchObject({ status: 'deleted', bookId: 'Work' });
+    expect((await call('quki_delete', { id: work })).data).toMatchObject({ status: 'deleted', notebookId: 'Work' });
     expect((await call('quki_empty_trash')).isError).toBe(true);
-    expect((await call('quki_empty_trash', { allBooks: true })).data).toEqual({ deletedCount: 0 });
+    expect((await call('quki_empty_trash', { allNotebooks: true })).data).toEqual({ deletedCount: 0 });
   });
 
-  it('moves and copies between books and exports every book', async () => {
-    await call('quki_create_book', { folder: 'Work' });
+  it('moves and copies between notebooks and exports every notebook', async () => {
+    await call('quki_create_notebook', { folder: 'Work' });
     const id = await create('text');
-    const moved = await call('quki_move', { id, toBook: 'Work' });
-    expect(moved.data).toMatchObject({ fromBook: '', toBook: 'Work' });
-    const copy = await call('quki_copy', { id: moved.data.id, toBook: 'main' });
-    expect(copy.data).toMatchObject({ fromBook: 'Work', toBook: '' });
+    const moved = await call('quki_move', { id, toNotebook: 'Work' });
+    expect(moved.data).toMatchObject({ fromNotebook: '', toNotebook: 'Work' });
+    const copy = await call('quki_copy', { id: moved.data.id, toNotebook: 'main' });
+    expect(copy.data).toMatchObject({ fromNotebook: 'Work', toNotebook: '' });
     const out = path.join(dir, '..', `quki-mcp-export-${Date.now()}.tar.gz`);
     const exported = await call('quki_export', { outputPath: out });
     await fsp.rm(out, { force: true });
@@ -125,17 +125,17 @@ describe('quki-mcp with books, marks, locks and self-destruct', () => {
     expect((await call('quki_set_marks', { id: a, selfDestruct: 'soon' })).isError).toBe(true);
   });
 
-  it('lists a Manual book in its manual order', async () => {
-    await call('quki_create_book', { folder: 'Work', listOrder: 'manual' });
+  it('lists a Manual notebook in its manual order', async () => {
+    await call('quki_create_notebook', { folder: 'Work', listOrder: 'manual' });
     const x = await create('x', 'Work');
     const y = await create('y', 'Work');
     await call('quki_set_marks', { id: x, order: 2 });
     await call('quki_set_marks', { id: y, order: 1 });
-    expect((await call('quki_list_active', { book: 'Work' })).data.qukis.map((q: { id: string }) => q.id)).toEqual([y, x]);
+    expect((await call('quki_list_active', { notebook: 'Work' })).data.qukis.map((q: { id: string }) => q.id)).toEqual([y, x]);
   });
 
   it('refuses to edit, trash or move a locked QuKi, allows copy, and unlocks only on request', async () => {
-    await call('quki_create_book', { folder: 'Work' });
+    await call('quki_create_notebook', { folder: 'Work' });
     const id = await create('keep', 'Work');
     expect((await call('quki_set_marks', { id, lock: true })).data.locked).toBe(true);
     const modifiedAt = (await call('quki_read', { id })).data.modifiedAt;
@@ -145,9 +145,9 @@ describe('quki-mcp with books, marks, locks and self-destruct', () => {
     expect(edit.text).toMatch(/locked/);
     expect(edit.text).toMatch(/quki_set_marks/);
     expect((await call('quki_trash', { id })).isError).toBe(true);
-    expect((await call('quki_move', { id, toBook: 'main' })).isError).toBe(true);
+    expect((await call('quki_move', { id, toNotebook: 'main' })).isError).toBe(true);
     expect(await fsp.readFile(path.join(dir, 'Work', `${id}.md`), 'utf8')).toBe('keep');
-    expect((await call('quki_copy', { id, toBook: 'main' })).isError).toBe(false);
+    expect((await call('quki_copy', { id, toNotebook: 'main' })).isError).toBe(false);
 
     expect((await call('quki_set_marks', { id, lock: false })).data.locked).toBe(false);
     const modified = (await call('quki_read', { id })).data.modifiedAt;
@@ -155,13 +155,13 @@ describe('quki-mcp with books, marks, locks and self-destruct', () => {
   });
 
   it('sends expired QuKis to Trash at the start of any tool call, a locked one too', async () => {
-    await call('quki_create_book', { folder: 'Work' });
+    await call('quki_create_notebook', { folder: 'Work' });
     const a = await create('a');
     const b = await create('b', 'Work');
     const c = await create('c');
     const past = new Date(Date.now() - 1000).toISOString();
     await store.setMarks(a, { expiresAt: past });
-    await (await store.book('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
+    await (await store.notebook('Work')).setMarks(b, { expiresAt: past, lockedAt: past });
     expect((await call('quki_read', { id: a })).isError).toBe(true);
     expect((await call('quki_list_active')).data.qukis.map((q: { id: string }) => q.id)).toEqual([c]);
     expect((await call('quki_list_trash')).data.qukis.map((q: { id: string }) => q.id).sort()).toEqual([a, b].sort());

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import type { PickedFolder, PickedFolderFile } from './storageIpc.js';
 
 /**
- * The files of a flat QuKi folder worth importing as a book: its top-level
+ * The files of a flat QuKi folder worth importing as a notebook: its top-level
  * .md files and the files directly inside its media/ folder. Anything else
  * (sidecars, trash, other folders, hidden files) is left where it is.
  */

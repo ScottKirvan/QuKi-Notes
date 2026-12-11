@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { QuKiStore } from '../src/index.js';
 import { NodeFsBackend } from '../src/node.js';
-import { describeBooks } from './booksSuite.js';
+import { describeNotebooks } from './notebooksSuite.js';
 import { cleanupTempDir, makeTempQuKiDir } from './helpers.js';
 
 const dirs: string[] = [];
@@ -19,14 +19,14 @@ async function makeBackend(): Promise<NodeFsBackend> {
   return new NodeFsBackend(dir);
 }
 
-describeBooks('Node fs', makeBackend);
+describeNotebooks('Node fs', makeBackend);
 
-describe('export everything covers every book', () => {
-  it('holds each book with its QuKis, sidecars, trash, media and configuration', async () => {
+describe('export everything covers every notebook', () => {
+  it('holds each notebook with its QuKis, sidecars, trash, media and configuration', async () => {
     const backend = await makeBackend();
     const store = new QuKiStore(backend);
-    await store.createBook({ folder: 'Work' });
-    const work = await store.book('Work');
+    await store.createNotebook({ folder: 'Work' });
+    const work = await store.notebook('Work');
     const img = await work.writeImage(new Uint8Array([1, 2, 3]), 'png');
     const saved = await work.save({ id: null, body: `![x](${img.relativePath})` });
     if (saved.status !== 'saved') throw new Error('unreachable');
@@ -44,7 +44,7 @@ describe('export everything covers every book', () => {
       `Work/.trash/${trashed.id}.md`,
       `Work/.trash/.meta/${trashed.id}.json`,
       `Work/${img.relativePath}`,
-      'Work/.quki/book.json',
+      'Work/.quki/notebook.json',
     ]) {
       expect(tar, path).toContain(path);
     }

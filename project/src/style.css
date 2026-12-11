@@ -2117,9 +2117,9 @@ a.credits-name {
   display: none;
 }
 
-/* Book tabs (BEHAVIOR_SPEC.md section 5 "Books"). The colour of a tab is the
-   book's own, set on the element; everything else follows the theme. */
-.book-tabs {
+/* Notebook tabs (BEHAVIOR_SPEC.md section 5 "Notebooks"). The colour of a tab is the
+   notebook's own, set on the element; everything else follows the theme. */
+.notebook-tabs {
   display: flex;
   align-items: flex-end;
   gap: 4px;
@@ -2130,15 +2130,15 @@ a.credits-name {
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.book-tabs::-webkit-scrollbar {
+.notebook-tabs::-webkit-scrollbar {
   display: none;
 }
 
-.book-tabs[hidden] {
+.notebook-tabs[hidden] {
   display: none;
 }
 
-.book-tab {
+.notebook-tab {
   flex: 0 0 auto;
   box-sizing: border-box;
   min-width: 44px;
@@ -2159,28 +2159,28 @@ a.credits-name {
   -webkit-touch-callout: none;
 }
 
-.book-tab:hover:not(.book-tab-current) {
+.notebook-tab:hover:not(.notebook-tab-current) {
   background: var(--background-modifier-hover);
 }
 
-.book-tab:focus-visible {
+.notebook-tab:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
 }
 
-.book-tab-plus {
+.notebook-tab-plus {
   color: var(--text-muted);
   font-size: 20px;
   font-weight: 400;
 }
 
-.book-menu-title {
+.notebook-menu-title {
   padding: 8px 12px 4px;
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.book-chip {
+.notebook-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2195,16 +2195,16 @@ a.credits-name {
   color: var(--text-on-accent);
 }
 
-.book-dialog-list,
-.book-dialog-stack {
+.notebook-dialog-list,
+.notebook-dialog-stack {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 12px;
 }
 
-.book-dialog-row,
-.book-dialog-stack button {
+.notebook-dialog-row,
+.notebook-dialog-stack button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2220,7 +2220,7 @@ a.credits-name {
   cursor: pointer;
 }
 
-.book-dialog-field {
+.notebook-dialog-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2229,7 +2229,7 @@ a.credits-name {
   color: var(--text-muted);
 }
 
-.book-dialog-input {
+.notebook-dialog-input {
   box-sizing: border-box;
   width: 100%;
   min-height: 40px;
@@ -2242,14 +2242,14 @@ a.credits-name {
   font-size: 15px;
 }
 
-.book-dialog-swatches {
+.notebook-dialog-swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 16px;
 }
 
-.book-swatch {
+.notebook-swatch {
   width: 44px;
   height: 44px;
   border-radius: 8px;
@@ -2257,28 +2257,28 @@ a.credits-name {
   cursor: pointer;
 }
 
-.book-swatch[aria-pressed="true"] {
+.notebook-swatch[aria-pressed="true"] {
   border-color: var(--text-normal);
 }
 
-.book-dialog-ok:disabled {
+.notebook-dialog-ok:disabled {
   opacity: 0.5;
 }
 
-.properties-book {
+.properties-notebook {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 14px;
 }
 
-.properties-book-current {
+.properties-notebook-current {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.properties-book-actions {
+.properties-notebook-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

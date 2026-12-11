@@ -108,7 +108,7 @@ export class AppSettingsStore {
     }
   }
 
-  /** The book navigation interface (BEHAVIOR_SPEC.md section 7 "Codex mode"); off by default. */
+  /** The notebook navigation interface (BEHAVIOR_SPEC.md section 7 "Codex mode"); off by default. */
   getCodexMode(): boolean {
     try {
       return this.storage.getItem(CODEX_MODE_KEY) === "true";

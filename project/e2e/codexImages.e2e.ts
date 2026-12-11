@@ -47,9 +47,9 @@ async function main(): Promise<void> {
     await clickFirstLine(page);
     await page.keyboard.type("main text");
     await page.click("#btn-quki-list");
-    await page.locator("#view-list .book-tab-plus").click();
-    await page.locator(".book-dialog .book-dialog-input").fill("Pics");
-    await page.locator(".book-dialog .book-dialog-ok").click();
+    await page.locator("#view-list .notebook-tab-plus").click();
+    await page.locator(".notebook-dialog .notebook-dialog-input").fill("Pics");
+    await page.locator(".notebook-dialog .notebook-dialog-ok").click();
     await page.waitForTimeout(500);
 
     await page.click("#view-list .new-btn");
@@ -67,10 +67,10 @@ async function main(): Promise<void> {
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("tail");
-    assert(await renderedImageLoaded(page), "an image pasted into a QuKi in a book renders from that book's media/");
-    assert((await opfsFiles(page, "Pics/media")).length === 1, "the image is in the book's own media/");
+    assert(await renderedImageLoaded(page), "an image pasted into a QuKi in a notebook renders from that notebook's media/");
+    assert((await opfsFiles(page, "Pics/media")).length === 1, "the image is in the notebook's own media/");
     assert(!(await opfsFiles(page, "")).includes("media"), "and not in the main folder's media/");
-    console.log(`${tag} PASS: a pasted image goes into the book's media/ and renders`);
+    console.log(`${tag} PASS: a pasted image goes into the notebook's media/ and renders`);
 
     await page.click("#btn-quki-list");
     await page.locator("#view-list .list-row").first().waitFor();
@@ -83,11 +83,11 @@ async function main(): Promise<void> {
     for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + box.width - 10 - (250 * i) / 12, y);
     await page.mouse.up();
     await page.waitForTimeout(350);
-    await row.locator(".list-row-tray-btn[data-action=move-to-book]").click();
-    await page.locator(".book-dialog .book-dialog-row").click();
+    await row.locator(".list-row-tray-btn[data-action=move-to-notebook]").click();
+    await page.locator(".notebook-dialog .notebook-dialog-row").click();
     await page.waitForTimeout(600);
-    assert((await opfsFiles(page, "media")).length === 1, "a move brings the image into the target book's media/");
-    await page.locator("#view-list .book-tab[data-book='']").click();
+    assert((await opfsFiles(page, "media")).length === 1, "a move brings the image into the target notebook's media/");
+    await page.locator("#view-list .notebook-tab[data-notebook='']").click();
     await page.waitForTimeout(500);
     await page.locator("#view-list .list-row", { hasText: "![](media/" }).first().locator(".list-row-content").click({ position: { x: 150, y: 20 } });
     await page.waitForSelector("#view-editor:not([hidden])");

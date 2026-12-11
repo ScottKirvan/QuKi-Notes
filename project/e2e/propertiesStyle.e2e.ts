@@ -64,13 +64,13 @@ async function runScheme(scheme: "dark" | "light", url: string, shots: string | 
     await dialog.locator(".properties-close").click();
     dialog = await openProperties(page);
 
-    for (const section of ["dog-ear", "lock", "pin", "self-destruct", "book", "details"]) {
+    for (const section of ["dog-ear", "lock", "pin", "self-destruct", "notebook", "details"]) {
       assert((await dialog.locator(`[data-section="${section}"]`).count()) === 1, `${scheme}: Properties must show the ${section} section`);
     }
 
     const close = await look(dialog.locator(".properties-close"));
     const buttons = dialog.locator(
-      ".properties-lock-toggle, .properties-dog-ear-toggle, .properties-pin-toggle, .properties-self-destruct-choice, .properties-self-destruct-set, .properties-book-move, .properties-book-copy",
+      ".properties-lock-toggle, .properties-dog-ear-toggle, .properties-pin-toggle, .properties-self-destruct-choice, .properties-self-destruct-set, .properties-notebook-move, .properties-notebook-copy",
     );
     const count = await buttons.count();
     assert(count >= 7, `${scheme}: expected every section button, found ${count}`);

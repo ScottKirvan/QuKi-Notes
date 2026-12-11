@@ -1,23 +1,23 @@
 import { exportLibrary as buildExport } from './export.js';
 import { copyImages, findImageReferences, isOrphanCandidate, isReadableFile, writeImage as writeImageFile } from './media.js';
 import { bodyMatches, buildSearchSnippet } from './searchSnippet.js';
-import { PrefixedBackend } from './bookBackend.js';
+import { PrefixedBackend } from './notebookBackend.js';
 import {
-  assertValidBookFolder,
+  assertValidNotebookFolder,
   assertValidPosition,
-  orderBooks,
+  orderNotebooks,
   assertValidColour,
   assertValidLabel,
   assertValidName,
-  discoverBookFolders,
-  InvalidBookError,
+  discoverNotebookFolders,
+  InvalidNotebookError,
   LockedError,
-  MAIN_BOOK_ID,
+  MAIN_NOTEBOOK_ID,
   nextColour,
   nextFreeLabel,
-  parseBookConfig,
-  type BookInfo,
-} from './books.js';
+  parseNotebookConfig,
+  type NotebookInfo,
+} from './notebooks.js';
 import {
   DEFAULT_LIST_ORDER,
   FOLDER_CONFIG_PATH,
@@ -41,7 +41,7 @@ import type { FileStat, StorageBackend } from './storageBackend.js';
 import {
   InvalidIdError,
   NotFoundError,
-  type BookedQuKiSummary,
+  type NotebookQuKiSummary,
   type DeleteOptions,
   type ExportResult,
   type ImageCleanupOptions,
@@ -87,15 +87,15 @@ function assertValidId(id: string): void {
 
 export class QuKiStore {
   private readonly queues = new Map<string, Promise<unknown>>();
-  private readonly bookStores = new Map<string, QuKiStore>();
-  private readonly bookFolder: string | null;
+  private readonly notebookStores = new Map<string, QuKiStore>();
+  private readonly notebookFolder: string | null;
 
-  /** `options.bookFolder` is for the store `book()` makes over a book folder; callers pass only a backend. */
+  /** `options.notebookFolder` is for the store `notebook()` makes over a notebook folder; callers pass only a backend. */
   constructor(
     private readonly backend: StorageBackend,
-    options: { bookFolder?: string } = {},
+    options: { notebookFolder?: string } = {},
   ) {
-    this.bookFolder = options.bookFolder ?? null;
+    this.notebookFolder = options.notebookFolder ?? null;
   }
 
   private runExclusive<T>(id: string, fn: () => Promise<T>): Promise<T> {
@@ -387,9 +387,9 @@ export class QuKiStore {
 
   async setListOrder(order: ListOrder): Promise<void> {
     await this.runExclusive('.quki', async () => {
-      // A book whose marker was removed must not get it back from a stale handle.
-      if (this.bookFolder !== null && !(await this.backend.exists(FOLDER_CONFIG_PATH))) {
-        throw new NotFoundError(`Book not found: ${this.bookFolder}`);
+      // A notebook whose marker was removed must not get it back from a stale handle.
+      if (this.notebookFolder !== null && !(await this.backend.exists(FOLDER_CONFIG_PATH))) {
+        throw new NotFoundError(`Notebook not found: ${this.notebookFolder}`);
       }
       await writeListOrder(this.backend, order);
     });
@@ -687,17 +687,17 @@ export class QuKiStore {
     return matches;
   }
 
-  // ---- Books (STORAGE_CONTRACT.md rules 28 to 31) ----------------------
-  // A book is a flat QuKi folder, so every operation on a QuKi in a book is
-  // this class run over that folder (book(id)): its own .meta, .trash, media
-  // and .quki. Only the QuKi folder's store has the book methods below.
+  // ---- Notebooks (STORAGE_CONTRACT.md rules 28 to 31) ----------------------
+  // A notebook is a flat QuKi folder, so every operation on a QuKi in a notebook is
+  // this class run over that folder (notebook(id)): its own .meta, .trash, media
+  // and .quki. Only the QuKi folder's store has the notebook methods below.
 
   private assertMainFolder(): void {
-    if (this.bookFolder !== null) throw new InvalidBookError('Books are one level deep: a book never contains books');
+    if (this.notebookFolder !== null) throw new InvalidNotebookError('Notebooks are one level deep: a notebook never contains notebooks');
   }
 
-  private pathIn(bookId: string, relPath: string): string {
-    return bookId === MAIN_BOOK_ID ? relPath : `${bookId}/${relPath}`;
+  private pathIn(notebookId: string, relPath: string): string {
+    return notebookId === MAIN_NOTEBOOK_ID ? relPath : `${notebookId}/${relPath}`;
   }
 
   private async isMarked(folder: string): Promise<boolean> {
@@ -705,59 +705,59 @@ export class QuKiStore {
   }
 
   /**
-   * The store for one book folder; `''` is the QuKi folder itself. Every
+   * The store for one notebook folder; `''` is the QuKi folder itself. Every
    * method of the returned store (read, save, trash, search, marks, images,
-   * sweeps) works inside that book. Throws NotFoundError when the folder is
-   * not a book, which includes one whose marker was removed.
+   * sweeps) works inside that notebook. Throws NotFoundError when the folder is
+   * not a notebook, which includes one whose marker was removed.
    */
-  async book(bookId: string): Promise<QuKiStore> {
+  async notebook(notebookId: string): Promise<QuKiStore> {
     this.assertMainFolder();
-    if (bookId === MAIN_BOOK_ID) return this;
-    assertValidBookFolder(bookId);
-    if (!(await this.isMarked(bookId))) throw new NotFoundError(`Book not found: ${bookId}`);
-    let store = this.bookStores.get(bookId);
+    if (notebookId === MAIN_NOTEBOOK_ID) return this;
+    assertValidNotebookFolder(notebookId);
+    if (!(await this.isMarked(notebookId))) throw new NotFoundError(`Notebook not found: ${notebookId}`);
+    let store = this.notebookStores.get(notebookId);
     if (!store) {
-      store = new QuKiStore(new PrefixedBackend(this.backend, bookId), { bookFolder: bookId });
-      this.bookStores.set(bookId, store);
+      store = new QuKiStore(new PrefixedBackend(this.backend, notebookId), { notebookFolder: notebookId });
+      this.notebookStores.set(notebookId, store);
     }
     return store;
   }
 
   /** The main folder first, then every marked subfolder by name. Only the markers decide (rule 28). */
-  async listBooks(): Promise<BookInfo[]> {
+  async listNotebooks(): Promise<NotebookInfo[]> {
     this.assertMainFolder();
-    const folders = await discoverBookFolders(this.backend);
+    const folders = await discoverNotebookFolders(this.backend);
     const configs = await Promise.all([
       readFolderConfig(this.backend),
       ...folders.map((f) => readFolderConfig(new PrefixedBackend(this.backend, f))),
     ]);
-    return orderBooks([MAIN_BOOK_ID, ...folders].map((id, i) => parseBookConfig(configs[i]!, id, i)));
+    return orderNotebooks([MAIN_NOTEBOOK_ID, ...folders].map((id, i) => parseNotebookConfig(configs[i]!, id, i)));
   }
 
-  async getBook(bookId: string): Promise<BookInfo> {
-    const found = (await this.listBooks()).find((b) => b.id === bookId);
-    if (!found) throw new NotFoundError(`Book not found: ${bookId}`);
+  async getNotebook(notebookId: string): Promise<NotebookInfo> {
+    const found = (await this.listNotebooks()).find((b) => b.id === notebookId);
+    if (!found) throw new NotFoundError(`Notebook not found: ${notebookId}`);
     return found;
   }
 
   /**
-   * Makes `folder` a book by creating it, if needed, and writing its marker.
+   * Makes `folder` a notebook by creating it, if needed, and writing its marker.
    * The label defaults to the next free letter and the colour to the next
    * rainbow colour. A folder that exists without a marker is adopted (that is
    * also how a lost marker is restored); nothing in it is touched. Throws
-   * InvalidBookError for a bad name, label or colour, a name that is already
-   * a book, or one taken by a file.
+   * InvalidNotebookError for a bad name, label or colour, a name that is already
+   * a notebook, or one taken by a file.
    */
-  async createBook(params: {
+  async createNotebook(params: {
     folder: string;
     label?: string;
     name?: string;
     colour?: string;
     listOrder?: ListOrder;
-  }): Promise<BookInfo> {
+  }): Promise<NotebookInfo> {
     this.assertMainFolder();
     const { folder } = params;
-    assertValidBookFolder(folder);
+    assertValidNotebookFolder(folder);
     if (params.label !== undefined) assertValidLabel(params.label);
     if (params.colour !== undefined) assertValidColour(params.colour);
     if (params.name !== undefined) assertValidName(params.name);
@@ -773,10 +773,10 @@ export class QuKiStore {
             isFolder = false;
           }
         }
-        if (!isFolder) throw new InvalidBookError(`Something named ${JSON.stringify(clash)} already exists`);
-        if (await this.isMarked(folder)) throw new InvalidBookError(`Already a book: ${folder}`);
+        if (!isFolder) throw new InvalidNotebookError(`Something named ${JSON.stringify(clash)} already exists`);
+        if (await this.isMarked(folder)) throw new InvalidNotebookError(`Already a notebook: ${folder}`);
       }
-      const existing = await this.listBooks();
+      const existing = await this.listNotebooks();
       const config: Record<string, unknown> = {
         label: params.label ?? nextFreeLabel(existing.map((b) => b.label)),
         colour: params.colour ?? nextColour(existing.map((b) => b.colour)),
@@ -784,43 +784,43 @@ export class QuKiStore {
       };
       if (params.name !== undefined) config.name = params.name;
       await updateFolderConfig(new PrefixedBackend(this.backend, folder), config);
-      return this.getBook(folder);
+      return this.getNotebook(folder);
     });
   }
 
-  /** Changes only the fields named; `name: null` clears the name. Every other field of the book's configuration is kept. */
-  async updateBook(
-    bookId: string,
+  /** Changes only the fields named; `name: null` clears the name. Every other field of the notebook's configuration is kept. */
+  async updateNotebook(
+    notebookId: string,
     patch: { label?: string; name?: string | null; colour?: string; listOrder?: ListOrder; position?: number },
-  ): Promise<BookInfo> {
+  ): Promise<NotebookInfo> {
     this.assertMainFolder();
     if (patch.label !== undefined) assertValidLabel(patch.label);
     if (patch.colour !== undefined) assertValidColour(patch.colour);
     if (patch.name !== undefined && patch.name !== null) assertValidName(patch.name);
     if (patch.position !== undefined) assertValidPosition(patch.position);
     if (patch.listOrder !== undefined && patch.listOrder !== 'newest' && patch.listOrder !== 'manual') {
-      throw new InvalidBookError(`Invalid list order: ${JSON.stringify(patch.listOrder)}`);
+      throw new InvalidNotebookError(`Invalid list order: ${JSON.stringify(patch.listOrder)}`);
     }
-    const target = await this.book(bookId);
+    const target = await this.notebook(notebookId);
     // updateFolderConfig removes a field whose value is undefined, so only the fields named go in.
     const named = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
     await target.runExclusive('.quki', () => updateFolderConfig(target.backend, named));
-    return this.getBook(bookId);
+    return this.getNotebook(notebookId);
   }
 
   /**
-   * Removes a book's marker, so the folder stops being a book; no file is
-   * touched or deleted. With `moveQuKisToMain` the book's QuKis are first
+   * Removes a notebook's marker, so the folder stops being a notebook; no file is
+   * touched or deleted. With `moveQuKisToMain` the notebook's QuKis are first
    * moved into the main folder (a locked one stops this before anything
    * moves: LockedError). Trashed QuKis stay in the folder.
    */
-  async removeBook(
-    bookId: string,
+  async removeNotebook(
+    notebookId: string,
     options: DeleteOptions & { moveQuKisToMain?: boolean } = {},
   ): Promise<{ moved: { from: string; to: string }[] }> {
     this.assertMainFolder();
-    if (bookId === MAIN_BOOK_ID) throw new InvalidBookError('The main folder is a book and cannot be removed');
-    const target = await this.book(bookId);
+    if (notebookId === MAIN_NOTEBOOK_ID) throw new InvalidNotebookError('The main folder is a notebook and cannot be removed');
+    const target = await this.notebook(notebookId);
     const moved: { from: string; to: string }[] = [];
     if (options.moveQuKisToMain) {
       const items = await target.list();
@@ -828,100 +828,100 @@ export class QuKiStore {
         throw new LockedError('A locked QuKi cannot be moved; unlock it first');
       }
       for (const item of items) {
-        const result = await this.moveToBook(item.id, bookId, MAIN_BOOK_ID, options);
+        const result = await this.moveToNotebook(item.id, notebookId, MAIN_NOTEBOOK_ID, options);
         moved.push({ from: item.id, to: result.id });
       }
     }
-    await this.backend.remove(`${bookId}/${FOLDER_CONFIG_PATH}`);
-    this.bookStores.delete(bookId);
+    await this.backend.remove(`${notebookId}/${FOLDER_CONFIG_PATH}`);
+    this.notebookStores.delete(notebookId);
     return { moved };
   }
 
-  /** The QuKis of one book (`''` for the main folder), newest first. */
-  async listBook(bookId: string): Promise<QuKiSummary[]> {
-    return (await this.book(bookId)).list();
+  /** The QuKis of one notebook (`''` for the main folder), newest first. */
+  async listNotebook(notebookId: string): Promise<QuKiSummary[]> {
+    return (await this.notebook(notebookId)).list();
   }
 
-  /** Every book's QuKis in one list, each tagged with its book: the list shown with Codex mode off. */
-  async listAll(): Promise<BookedQuKiSummary[]> {
-    const out: BookedQuKiSummary[] = [];
-    for (const { id } of await this.listBooks()) {
-      const store = await this.book(id);
-      for (const item of await store.list()) out.push({ ...item, bookId: id });
+  /** Every notebook's QuKis in one list, each tagged with its notebook: the list shown with Codex mode off. */
+  async listAll(): Promise<NotebookQuKiSummary[]> {
+    const out: NotebookQuKiSummary[] = [];
+    for (const { id } of await this.listNotebooks()) {
+      const store = await this.notebook(id);
+      for (const item of await store.list()) out.push({ ...item, notebookId: id });
     }
     return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   }
 
-  /** searchWithSnippets() across every book. */
-  async searchAll(query: string): Promise<SearchMatch<BookedQuKiSummary>[]> {
-    const out: SearchMatch<BookedQuKiSummary>[] = [];
-    for (const { id } of await this.listBooks()) {
-      const store = await this.book(id);
+  /** searchWithSnippets() across every notebook. */
+  async searchAll(query: string): Promise<SearchMatch<NotebookQuKiSummary>[]> {
+    const out: SearchMatch<NotebookQuKiSummary>[] = [];
+    for (const { id } of await this.listNotebooks()) {
+      const store = await this.notebook(id);
       for (const m of await store.searchWithSnippets(query)) {
-        out.push({ item: { ...m.item, bookId: id }, snippet: m.snippet });
+        out.push({ item: { ...m.item, notebookId: id }, snippet: m.snippet });
       }
     }
     return out.sort((a, b) => b.item.modifiedAt.localeCompare(a.item.modifiedAt));
   }
 
-  /** The self-destruct sweep over every book; `skip` lets a caller keep the QuKi it has open. */
+  /** The self-destruct sweep over every notebook; `skip` lets a caller keep the QuKi it has open. */
   async trashExpiredAll(
-    options: { now?: Date; skip?: (bookId: string, id: string) => boolean } = {},
-  ): Promise<{ trashed: { bookId: string; id: string }[]; nextExpiresAt: string | null }> {
-    const trashed: { bookId: string; id: string }[] = [];
+    options: { now?: Date; skip?: (notebookId: string, id: string) => boolean } = {},
+  ): Promise<{ trashed: { notebookId: string; id: string }[]; nextExpiresAt: string | null }> {
+    const trashed: { notebookId: string; id: string }[] = [];
     let next: string | null = null;
-    for (const { id: bookId } of await this.listBooks()) {
-      const store = await this.book(bookId);
+    for (const { id: notebookId } of await this.listNotebooks()) {
+      const store = await this.notebook(notebookId);
       const skipIds = new Set<string>();
-      if (options.skip) for (const q of await store.list()) if (options.skip(bookId, q.id)) skipIds.add(q.id);
+      if (options.skip) for (const q of await store.list()) if (options.skip(notebookId, q.id)) skipIds.add(q.id);
       const result = await store.trashExpired({ now: options.now, skipIds });
-      for (const id of result.trashedIds) trashed.push({ bookId, id });
+      for (const id of result.trashedIds) trashed.push({ notebookId, id });
       if (result.nextExpiresAt !== null && (next === null || result.nextExpiresAt < next)) next = result.nextExpiresAt;
     }
     return { trashed, nextExpiresAt: next };
   }
 
-  /** The 30-day trash purge over every book. */
+  /** The 30-day trash purge over every notebook. */
   async purgeExpiredTrashAll(
     options: DeleteOptions & { now?: Date } = {},
-  ): Promise<{ purged: { bookId: string; id: string }[] }> {
-    const purged: { bookId: string; id: string }[] = [];
-    for (const { id: bookId } of await this.listBooks()) {
-      const store = await this.book(bookId);
-      for (const id of (await store.purgeExpiredTrash(options)).purgedIds) purged.push({ bookId, id });
+  ): Promise<{ purged: { notebookId: string; id: string }[] }> {
+    const purged: { notebookId: string; id: string }[] = [];
+    for (const { id: notebookId } of await this.listNotebooks()) {
+      const store = await this.notebook(notebookId);
+      for (const id of (await store.purgeExpiredTrash(options)).purgedIds) purged.push({ notebookId, id });
     }
     return { purged };
   }
 
-  /** sweepOrphanedImages() over every book's own media/. */
+  /** sweepOrphanedImages() over every notebook's own media/. */
   async sweepOrphanedImagesAll(options: ImageCleanupOptions = {}): Promise<{ removedCount: number }> {
     let removedCount = 0;
-    for (const { id } of await this.listBooks()) {
-      removedCount += (await (await this.book(id)).sweepOrphanedImages(options)).removedCount;
+    for (const { id } of await this.listNotebooks()) {
+      removedCount += (await (await this.notebook(id)).sweepOrphanedImages(options)).removedCount;
     }
     return { removedCount };
   }
 
   /**
-   * Moves a QuKi to another book (rule 31): its file and sidecar together,
+   * Moves a QuKi to another notebook (rule 31): its file and sidecar together,
    * keeping its marks except `order`, `sortAt` and `sortAtFor`. The images it
    * links are copied into the target's media/ and then, as after a delete
-   * (rule 13), the old book's images nothing references any more are removed.
+   * (rule 13), the old notebook's images nothing references any more are removed.
    * A name taken in the target gets a new one. The file is renamed, not
    * rewritten, so its text and modification time are kept. A locked QuKi
    * cannot be moved (LockedError).
    */
-  async moveToBook(
+  async moveToNotebook(
     id: string,
-    fromBook: string,
-    toBook: string,
+    fromNotebook: string,
+    toNotebook: string,
     options: DeleteOptions = {},
   ): Promise<{ id: string; renamed: boolean }> {
     assertValidId(id);
     this.assertMainFolder();
-    if (fromBook === toBook) throw new InvalidBookError('The QuKi is already in that book');
-    const source = await this.book(fromBook);
-    const target = await this.book(toBook);
+    if (fromNotebook === toNotebook) throw new InvalidNotebookError('The QuKi is already in that notebook');
+    const source = await this.notebook(fromNotebook);
+    const target = await this.notebook(toNotebook);
     return source.runExclusive(id, async () => {
       if (!(await source.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
       const raw = await readRawSidecar(source.backend, `.meta/${id}.json`);
@@ -934,7 +934,7 @@ export class QuKiStore {
 
       const stat = await source.backend.stat(`${id}.md`);
       const newId = await target.uniqueId('', id);
-      await this.backend.rename(this.pathIn(fromBook, `${id}.md`), this.pathIn(toBook, `${newId}.md`));
+      await this.backend.rename(this.pathIn(fromNotebook, `${id}.md`), this.pathIn(toNotebook, `${newId}.md`));
 
       const carried: Record<string, unknown> = { ...raw, createdAt: source.resolveCreatedAt(stat, sidecar) };
       for (const name of ['order', 'sortAt', 'sortAtFor']) delete carried[name];
@@ -947,16 +947,16 @@ export class QuKiStore {
   }
 
   /**
-   * Copies a QuKi to another book (rule 31): a new QuKi with a new generated
+   * Copies a QuKi to another notebook (rule 31): a new QuKi with a new generated
    * name, the same text and no marks. The images it links are copied too.
    * The original is untouched, and a locked QuKi can be copied.
    */
-  async copyToBook(id: string, fromBook: string, toBook: string): Promise<{ id: string }> {
+  async copyToNotebook(id: string, fromNotebook: string, toNotebook: string): Promise<{ id: string }> {
     assertValidId(id);
     this.assertMainFolder();
-    if (fromBook === toBook) throw new InvalidBookError('The QuKi is already in that book');
-    const source = await this.book(fromBook);
-    const target = await this.book(toBook);
+    if (fromNotebook === toNotebook) throw new InvalidNotebookError('The QuKi is already in that notebook');
+    const source = await this.notebook(fromNotebook);
+    const target = await this.notebook(toNotebook);
     return source.runExclusive(id, async () => {
       if (!(await source.backend.exists(`${id}.md`))) throw new NotFoundError(`QuKi not found: ${id}`);
       const body = await source.backend.readText(`${id}.md`);
