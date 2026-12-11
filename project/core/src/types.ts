@@ -10,6 +10,11 @@ export interface QuKiSummary {
   marks: QuKiMarks;
 }
 
+/** A QuKi from the all-books list: which book it is in, as BookInfo.id. */
+export interface BookedQuKiSummary extends QuKiSummary {
+  bookId: string;
+}
+
 export interface TrashedQuKiSummary extends QuKiSummary {
   deletedAt: string | null;
   /**
