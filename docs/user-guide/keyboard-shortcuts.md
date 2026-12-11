@@ -1,8 +1,19 @@
 # Keyboard Shortcuts
 
-QuKi Notes has no app-wide shortcuts of its own, such as for New or Send. The shortcuts below all work in the editor on every platform with a keyboard. On a Mac keyboard, use **Cmd** where this page says **Ctrl**.
+On a Mac keyboard, use **Cmd** where the editing table below says **Ctrl**.
+
+## Windows and Linux desktop app
+
+These shortcuts work anywhere in the Windows and Linux desktop app (they aren't active in the web version, where the browser uses them itself):
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+N | Start a new, blank QuKi |
+| Ctrl+T | Send the current QuKi (copy to clipboard) |
 
 ## Editing
+
+The shortcuts below work in the QuKi editor on every platform with a keyboard (except on a [locked](/user-guide/properties#lock) QuKi, which is read-only):
 
 | Shortcut | Action |
 |---|---|
@@ -20,15 +31,18 @@ On a touchscreen, the Undo and Redo buttons at the left end of the [formatting t
 
 Because Tab and Shift+Tab indent and dedent, neither moves keyboard focus out of the editor. Use the mouse or touch to reach the top-bar buttons from the editor.
 
-## QuKis list and Trash
+## QuKi list and Trash
 
 | Shortcut | Action |
 |---|---|
 | Tab | Move between rows and buttons |
 | Enter or Space | Open the focused QuKi (in Trash: restore it) |
+| Left Arrow | Open the focused row's [swipe tray](/user-guide/qukis-list#the-swipe-tray) in the QuKi list |
+| Right Arrow or Escape | Close the open swipe tray |
 
-## Dialogs
+## Menus and dialogs
 
 | Shortcut | Action |
 |---|---|
-| Escape | Close the Help dialog |
+| Up Arrow / Down Arrow | Move between entries in the **More** menu |
+| Escape | Close the **More** menu, **Properties**, notebook dialogs, **Report a problem**, or the **Help** dialog |

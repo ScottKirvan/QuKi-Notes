@@ -57,7 +57,10 @@ export default defineConfig({
         items: [
           { text: 'Getting Started', link: '/user-guide/getting-started' },
           { text: 'Capturing QuKis', link: '/user-guide/capturing-qukis' },
-          { text: 'QuKis List', link: '/user-guide/qukis-list' },
+          { text: 'QuKi List', link: '/user-guide/qukis-list' },
+          { text: 'Dog-ears & Flipping', link: '/user-guide/dog-ears' },
+          { text: 'Properties, Lock & Self-destruct', link: '/user-guide/properties' },
+          { text: 'Notebooks & Codex Mode', link: '/user-guide/notebooks' },
           { text: 'Sending QuKis', link: '/user-guide/sending-qukis' },
           { text: 'Settings', link: '/user-guide/settings' },
           { text: 'Keyboard Shortcuts', link: '/user-guide/keyboard-shortcuts' },

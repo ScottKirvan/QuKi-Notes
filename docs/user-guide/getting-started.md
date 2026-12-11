@@ -112,32 +112,33 @@ If the folder you chose can't be found at launch (an unplugged drive, a disconne
 
 ## Every launch
 
-QuKi Notes always opens to a new, blank QuKi. Your earlier QuKis are one tap away in the QuKis list.
+QuKi Notes always opens to a new, blank QuKi. Your earlier QuKis are one tap away in the QuKi list.
 
 Your QuKi saves automatically as you type. When you're done, send it somewhere or just leave it; it'll be in the list next time.
 
 ## Navigation at a glance
 
-The editor is home. It doesn't have a back button.
+The QuKi editor is home. It doesn't have a back button.
 
 The editor's top bar, left to right:
 
 | Button                                 | What it does                                                                                                           |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| <i-lucide-file-stack /> **QuKis** (far left) | Opens your QuKis list. Greyed out until you start typing your first QuKi.                                                    |
+| <i-lucide-file-stack /> **QuKis** (far left) | Opens the QuKi list. Greyed out until you start typing your first QuKi.                                                    |
 | <i-custom-markdown-mark /> <i-lucide-code-xml /> **Mode** | Switches between the rendered view and plain text, while editing or reading. See [Capturing QuKis](/user-guide/capturing-qukis#plain-text-mode). |
 | <i-lucide-plus /> **New QuKi** | Starts a new, blank QuKi                                                                                               |
-| <i-lucide-circle-help /> **Help** | Help: version, documentation, Discord, GitHub and support links                                                        |
+| <i-lucide-circle-help /> **Help** | Help: version, documentation, Discord, problem reports and support links                                               |
 | <i-lucide-send /> **Send** | Sends the QuKi. See [Sending QuKis](/user-guide/sending-qukis).                                                        |
-| <i-lucide-settings /> **Settings** | Opens Settings                                                                                                         |
-| <i-lucide-trash-2 /> **Delete** (red, far right) | Moves the current QuKi to Trash. Greyed out until the QuKi has been saved at least once.                               |
+| <i-lucide-ellipsis /> **More** (far right) | Opens an icon-only menu: <i-lucide-sliders-horizontal /> **Properties**, <i-lucide-settings /> **Settings**, a separator, then <i-lucide-trash-2 /> **Delete** last. See [Capturing QuKis](/user-guide/capturing-qukis#the-more-menu). |
+
+At the top right of the editor's page is the dog-ear corner, and swiping sideways across the page flips between QuKis. See [Dog-ears & Flipping](/user-guide/dog-ears).
 
 ### Going back on Android
 
 On Android, the system Back (swipe in from the edge of the screen, or the Back button) takes you back through where you've been:
 
 - If a dialog is open, Back closes it, the same as tapping Cancel or Close.
-- Otherwise it steps back through the QuKis you've opened or started and the QuKis list, in the order you visited them. Starting a new QuKi and pressing Back takes you to the QuKi you were in before.
+- Otherwise it steps back through the QuKis you've opened or started and the QuKi list, in the order you visited them. Starting a new QuKi and pressing Back takes you to the QuKi you were in before. Flipping sideways between QuKis adds no stops; Back returns to where you were before flipping.
 - A QuKi you come back to opens for reading, scrolled to where you left it.
 - Settings and Trash are never stops. Back from either takes you to wherever you were before you opened them.
 - A QuKi you've deleted since is skipped.
