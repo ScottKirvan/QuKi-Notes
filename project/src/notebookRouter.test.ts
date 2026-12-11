@@ -171,6 +171,62 @@ describe("NotebookRouter with Codex mode on", () => {
     expect((await router.listOfNotebookOf(null)).map((q) => notebookOfRef(q.id))).toEqual([]);
   });
 
+  describe("the list flipping follows is the QuKi list in its own order (issue #629)", () => {
+    const apart = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+    async function three(notebookId: string): Promise<[string, string, string]> {
+      const oldest = await saveIn(notebookId, "oldest");
+      await apart();
+      const middle = await saveIn(notebookId, "middle");
+      await apart();
+      const newest = await saveIn(notebookId, "newest");
+      return [oldest, middle, newest];
+    }
+    const ids = async (ref: string | null): Promise<string[]> => (await router.listOfNotebookOf(ref)).map((q) => q.id);
+
+    it("puts a pinned QuKi first even when it is the oldest", async () => {
+      const [oldest, middle, newest] = await three("");
+      expect(await ids(newest)).toEqual([newest, middle, oldest]);
+      await root.setMarks(oldest, { pinnedAt: new Date().toISOString() });
+      expect(await ids(newest)).toEqual([oldest, newest, middle]);
+    });
+
+    it("follows the Manual order, not the modification time", async () => {
+      const [oldest, middle, newest] = await three("");
+      await router.setListOrder("manual");
+      await root.setMarks(newest, { order: 1 });
+      await root.setMarks(oldest, { order: 2 });
+      await root.setMarks(middle, { order: 3 });
+      expect(await ids(middle)).toEqual([newest, oldest, middle]);
+    });
+
+    it("honours a dragged position while the QuKi has not changed since", async () => {
+      const [oldest, middle, newest] = await three("");
+      const stamp = (await root.read(oldest)).modifiedAt;
+      await root.setMarks(oldest, { sortAt: new Date(Date.parse((await root.read(newest)).modifiedAt) + 1000).toISOString(), sortAtFor: stamp });
+      expect(await ids(middle)).toEqual([oldest, newest, middle]);
+    });
+
+    it("follows the same order with Codex mode off, across every notebook", async () => {
+      router.setCodex(false);
+      const [oldest, middle, newest] = await three("");
+      await root.setMarks(oldest, { pinnedAt: new Date().toISOString() });
+      expect(await ids(null)).toEqual([oldest, newest, middle]);
+      expect(await ids(middle)).toEqual([oldest, newest, middle]);
+    });
+
+    it("uses the open QuKi's own notebook and its list order with Codex mode on", async () => {
+      await root.updateNotebook("Work", { listOrder: "manual" });
+      const [oldest, middle, newest] = await three("Work");
+      const work = await root.notebook("Work");
+      await work.setMarks(splitRef(newest).id, { order: 1 });
+      await work.setMarks(splitRef(oldest).id, { order: 2 });
+      await work.setMarks(splitRef(middle).id, { order: 3 });
+      router.setCodex(true);
+      router.setCurrentNotebook("Work");
+      expect(await ids(middle)).toEqual([newest, oldest, middle]);
+    });
+  });
+
   it("falls back to the main folder when the current notebook is gone", async () => {
     router.setCurrentNotebook("Work");
     await root.removeNotebook("Work");

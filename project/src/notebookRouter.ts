@@ -1,6 +1,7 @@
 import {
   MAIN_NOTEBOOK_ID,
   NotFoundError,
+  orderItems,
   type NotebookInfo,
   type DeleteOptions,
   type ImageCleanupOptions,
@@ -144,10 +145,11 @@ export class NotebookRouter implements RoutedStore {
     return this.listNotebooksIn(await this.scope());
   }
 
-  /** The QuKis of the notebook `ref` is in, for flipping between them. */
+  /** The QuKis flipping steps through when none is dog-eared: the QuKi list in the order it shows them (pins first, then the list order). */
   async listOfNotebookOf(ref: string | null): Promise<QuKiSummary[]> {
-    if (!this.codex || ref === null) return this.list();
-    return this.listNotebooksIn([notebookOfRef(ref)]);
+    if (!this.codex || ref === null) return orderItems(await this.list(), await this.getListOrder());
+    const notebookId = notebookOfRef(ref);
+    return orderItems(await this.listNotebooksIn([notebookId]), await (await this.notebookStore(notebookId)).getListOrder());
   }
 
   private async listNotebooksIn(notebookIds: string[]): Promise<QuKiSummary[]> {
