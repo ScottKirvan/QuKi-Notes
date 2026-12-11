@@ -55,7 +55,8 @@ import { keepVisibleTextInPlace } from "./scrollAnchor";
 import { imageResolver } from "./reveal/imageResolver";
 import { createHtmlPastePlugin } from "./pasteHtml";
 import { createImagePastePlugin } from "./pasteImage";
-import { AutoSaveController, blankInitialQuKi, type InitialQuKi } from "./persistence";
+import { CaretMemory, clampCaret } from "./caretMemory";
+import { AutoSaveController, blankInitialQuKi, type InitialQuKi, type SaveOutcome } from "./persistence";
 import { createWelcome, type Welcome } from "./welcome/welcomeView";
 import { sendQuKi, selectShareTransport, createClipboardTransport } from "./send";
 import { shareTextViaAndroid } from "./androidShare";
@@ -626,6 +627,7 @@ async function init(): Promise<void> {
   // does not fire the change event - this is what stops a load from
   // triggering a save."
   let suppressAutoSaveNotify = false;
+  let caretMemory: CaretMemory | undefined;
   let hasSavedQuKis = false;
 
   // Forward-declared and assigned once `view` exists (just below), the same
@@ -725,6 +727,7 @@ async function init(): Promise<void> {
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !suppressAutoSaveNotify) autoSave.notifyChange();
+        if (update.selectionSet) caretMemory?.noteChange();
         if (update.docChanged) updateQuKisButtonState();
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
@@ -880,6 +883,7 @@ async function init(): Promise<void> {
       },
       onSaved: (info) => {
         backHistory.assignId(info.id);
+        caretMemory?.adoptId(info.id);
         hideSaveStatus();
         if (overwritePending) {
           overwritePending = false;
@@ -891,13 +895,27 @@ async function init(): Promise<void> {
     },
   );
   autoSave.start();
+  caretMemory = new CaretMemory({
+    setCaret: (id, caret) => store.setMarks(id, { caret }),
+    getOffset: () => view.state.selection.main.head,
+    onError: (error) => {
+      console.error("QuKi caret save failed unexpectedly:", error);
+      recordFailure("caret-save", error);
+    },
+  });
+  /** The caret is written after the text, so a QuKi saved for the first time has its id by then. */
+  async function flushAutoSaveAndCaret(): Promise<SaveOutcome> {
+    const result = await autoSave.flush();
+    await caretMemory?.flush();
+    return result;
+  }
 
   const awayTracker = new AwayTracker(() => Date.now());
   let sharedInCount = 0;
   let locationChangeInProgress = false;
 
   const flushOnHide = (): void => {
-    void autoSave.flush();
+    void flushAutoSaveAndCaret();
   };
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushOnHide();
@@ -911,7 +929,7 @@ async function init(): Promise<void> {
   // attachQuitFlush defers the real window close until this resolves (or a
   // timeout elapses), so this one, unlike flushOnHide, must be awaited.
   window.electronLifecycleAPI?.onFlushBeforeQuit(async () => {
-    await autoSave.flush();
+    await flushAutoSaveAndCaret();
   });
 
   // BEHAVIOR_SPEC.md §4: "a new, blank QuKi takes focus (edit mode), an
@@ -1265,7 +1283,7 @@ async function init(): Promise<void> {
    * screen describing a QuKi that's about to be replaced.
    */
   async function flushAutoSaveOrBlock(blockedMessage: string): Promise<boolean> {
-    const result = await autoSave.flush();
+    const result = await flushAutoSaveAndCaret();
     if (result.status === "conflict" || result.status === "error") {
       showToast(blockedMessage, 3000);
       return false;
@@ -1298,6 +1316,7 @@ async function init(): Promise<void> {
       }
       loadDocumentIntoEditor("");
       autoSave.resetBaseline({ id: null, body: "", modifiedAt: null });
+      caretMemory?.setQuKi(null, 0);
       updateDeleteButtonState();
       welcome?.showForBlankQuKi();
       if (navigator_.current === "editor") backHistory.visitQuKi(null);
@@ -1413,6 +1432,9 @@ async function init(): Promise<void> {
       return false;
     }
     loadDocumentIntoEditor(detail.body, detail.marks);
+    const caret = clampCaret(detail.marks.caret, view.state.doc.length);
+    if (caret > 0) view.dispatch({ selection: { anchor: caret } });
+    caretMemory?.setQuKi(detail.id, caret);
     autoSave.resetBaseline({ id: detail.id, body: detail.body, modifiedAt: detail.modifiedAt });
     updateDeleteButtonState();
     welcome?.hideForLoadedQuKi();
@@ -1484,6 +1506,7 @@ async function init(): Promise<void> {
       if (!backHistory.commit(plan)) return;
       loadDocumentIntoEditor("");
       autoSave.resetBaseline(blankInitialQuKi());
+      caretMemory?.setQuKi(null, 0);
       updateDeleteButtonState();
       welcome?.showForBlankQuKi();
       navigator_.popToRoot();
@@ -1512,6 +1535,7 @@ async function init(): Promise<void> {
     const blank: InitialQuKi = { id: null, body: "", modifiedAt: null };
     loadDocumentIntoEditor("");
     autoSave.resetBaseline(blank);
+    caretMemory?.setQuKi(null, 0);
     updateDeleteButtonState();
     welcome?.showForBlankQuKi();
     backHistory.visitQuKi(null);
@@ -1582,6 +1606,7 @@ async function init(): Promise<void> {
     rememberEditorScroll();
     loadDocumentIntoEditor(text);
     autoSave.resetBaseline({ id: result.id, body: text, modifiedAt: result.modifiedAt });
+    caretMemory?.setQuKi(result.id, 0);
     welcome?.hideForLoadedQuKi();
     updateDeleteButtonState();
     void refreshQuKisButton();
@@ -1621,7 +1646,7 @@ async function init(): Promise<void> {
     // need for flushAutoSaveOrBlock's blocking behavior, just the flush.
     navigator_.push("list");
     void (async () => {
-      await autoSave.flush();
+      await flushAutoSaveAndCaret();
       await listView.open();
     })();
   }
@@ -1659,6 +1684,7 @@ async function init(): Promise<void> {
     const blank = blankInitialQuKi();
     loadDocumentIntoEditor(blank.body);
     autoSave.resetBaseline(blank);
+    caretMemory?.setQuKi(null, 0);
     updateDeleteButtonState();
     welcome?.showForBlankQuKi();
     void refreshQuKisButton();
@@ -1908,7 +1934,10 @@ async function init(): Promise<void> {
     else onAppReturned();
   });
   if (isAndroid) {
-    void CapacitorApp.addListener("pause", () => awayTracker.hidden());
+    void CapacitorApp.addListener("pause", () => {
+      void flushAutoSaveAndCaret();
+      awayTracker.hidden();
+    });
     void CapacitorApp.addListener("resume", () => onAppReturned());
   }
 

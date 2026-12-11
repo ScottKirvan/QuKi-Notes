@@ -126,9 +126,9 @@ Actions, in this order:
 2. **New QuKi**
 3. **Help** — opens the help/about dialog
 4. **Send**
-5. **Settings**
-6. **More (…)** — the QuKi's menu, which opens as a menu even with one entry. For now it holds only **Properties** (§4); more will be added, and some actions may move into it from the bar. (Scott's decision, 2026-12-10.)
-7. **Delete** — disabled until the QuKi has been saved at least once. It sits last, separated from Send by every other action, so a mistaken tap can't land on it instead of the primary action. **Preserve that ordering.**
+5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
+   - **Delete** is disabled until the QuKi has been saved at least once, and for a locked QuKi. It sits last, below a separator, away from the other entries, so a mistaken tap can't land on it. **Preserve that ordering.**
+   - The list's tray More (…) (§5) opens the same menu with Properties only: the tray already has Delete, and Settings is not a per-QuKi action.
 
 ### Editing surface
 
@@ -233,7 +233,7 @@ Lock, Unlock and the checkbox setting are in the QuKi's Properties (§4), and Lo
 
 ### Self-destruct
 
-A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. The check runs at app launch and when the list loads (rule 27). It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
+A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. **A self-destruct time beats a lock** (Scott's decision, 2026-12-10): the lock stops the user's delete, not the timer, so a locked QuKi still goes to Trash when its time passes, including one open in the editor. The check runs at app launch, on resume, when the list loads, on a timer while the app is open, and at the start of every CLI command and MCP tool call (rule 27). Nothing runs while the app is closed: an expired QuKi stays in the folder until the next check. It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
 The self-destruct time is set as a **duration**, in the QuKi's Properties (§4): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one.
 
@@ -365,7 +365,7 @@ A right-to-left swipe slides the row aside to reveal a tray of actions, like lay
 
 ### Books
 
- Only with Codex mode on (§7), and only once there is more than one book. The QuKi list's top bar shows a narrow tab for each book, labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
+ Only with Codex mode on (§7). The QuKi list's top bar shows a narrow tab for each book once there is more than one book (with one book it shows only the "+" tab, so a second book can be made), labelled with a one or two character **label** (A, B, C …). A book keeps its label when books are reordered; a new book gets the next free letter, and the label can be changed. A book can also have a **name**, shown in menus such as Move to book and on a long-press of its tab, never on the tab itself. Each book has a **colour**, shown on its tab: assigned in rainbow order by default, changeable, and chosen to read in both the light and dark themes. The current book's tab is highlighted, and tapping a tab shows that book's QuKis. (Scott's decision to try this, 2026-12-10.) A book is a marked subfolder of the main folder (STORAGE_CONTRACT.md rule 28), so everything on this screen works within the current book: search, pins, order, the tray, and Trash. New QuKis are created in the current book. With Codex mode off, the list is a single list of every book's QuKis (§7).
 
  A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
@@ -424,7 +424,7 @@ Everything else is always available, with the switch off: **dog-ears** and flipp
 
 **With it off, the app is a single list, as today, and nothing disappears:** the list shows every QuKi from every book. A QuKi from another book opens, edits and deletes in place, and new QuKis go to the main folder (Settings → Storage).
 
- Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The tabs only appear once there is more than one book.
+ Turning it off hides the tabs and shows every book's QuKis in the one list. It deletes nothing, and the tabs are back when it is turned on again. The book tabs only appear once there is more than one book; with one book only the "+" tab shows.
 
 ### Help dialog
 
