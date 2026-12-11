@@ -2,10 +2,12 @@ import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 
 export const FONT_SIZES = [
+  { id: "teeny", label: "Teeny", px: 12 },
   { id: "small", label: "Small", px: 14 },
   { id: "normal", label: "Normal", px: 16 },
   { id: "large", label: "Large", px: 19 },
   { id: "extra-large", label: "Extra large", px: 22 },
+  { id: "huge", label: "Huge", px: 26 },
 ] as const;
 
 export type FontSize = (typeof FONT_SIZES)[number]["id"];

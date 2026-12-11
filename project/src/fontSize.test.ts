@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_FONT_SIZE, FONT_SIZES, fontSizePx, parseFontSize } from "./fontSize";
 
 describe("font size steps", () => {
-  it("offers Small, Normal, Large and Extra large, in that order", () => {
-    expect(FONT_SIZES.map((size) => size.label)).toEqual(["Small", "Normal", "Large", "Extra large"]);
+  it("offers Teeny, Small, Normal, Large, Extra large and Huge, in that order", () => {
+    expect(FONT_SIZES.map((size) => size.label)).toEqual(["Teeny", "Small", "Normal", "Large", "Extra large", "Huge"]);
   });
 
   it("keeps Normal at the editor's original 16px and defaults to it", () => {
     expect(DEFAULT_FONT_SIZE).toBe("normal");
     expect(fontSizePx("normal")).toBe(16);
+  });
+
+  it("sizes every step", () => {
+    expect(FONT_SIZES.map((size) => size.px)).toEqual([12, 14, 16, 19, 22, 26]);
   });
 
   it("grows strictly from each step to the next", () => {
@@ -23,7 +27,7 @@ describe("font size steps", () => {
 
   it("falls back to Normal for nothing stored or an unknown value", () => {
     expect(parseFontSize(null)).toBe("normal");
-    expect(parseFontSize("huge")).toBe("normal");
+    expect(parseFontSize("gigantic")).toBe("normal");
     expect(parseFontSize("")).toBe("normal");
   });
 });

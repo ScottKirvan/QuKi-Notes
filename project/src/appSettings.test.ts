@@ -131,6 +131,14 @@ describe("AppSettingsStore font size", () => {
     expect(new AppSettingsStore(storage).getFontSize()).toBe("extra-large");
   });
 
+  it("persists the Teeny and Huge steps", () => {
+    const storage = new FakeStorage();
+    new AppSettingsStore(storage).setFontSize("teeny");
+    expect(new AppSettingsStore(storage).getFontSize()).toBe("teeny");
+    new AppSettingsStore(storage).setFontSize("huge");
+    expect(new AppSettingsStore(storage).getFontSize()).toBe("huge");
+  });
+
   it("does not disturb the orphaned-images setting", () => {
     const storage = new FakeStorage();
     const store = new AppSettingsStore(storage);
