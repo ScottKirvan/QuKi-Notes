@@ -350,7 +350,7 @@ Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left
 
 A right-to-left swipe slides the row aside to reveal a tray of actions, like layers in a painting app. Delete is one of them. Rename is not an action: it would write into an existing QuKi, which the storage contract forbids. A tap anywhere else, or swiping the row back, closes the tray. (Scott's decision, 2026-11-26.)
 
-[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** appears only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's full options: [Proposed — unconfirmed] the same actions plus its self-destruct time and its lock's checkbox setting.
+[Proposed — unconfirmed] The actions, in this order: **Dog-ear** (or **Unfold**), **Pin** (or **Unpin**), **Lock** (or **Unlock**), **Move to book**, **Copy to book**, **More (…)**, then **Delete** last and set apart from the rest, as in §4. **Dog-ear**, **Pin** and **Lock** are always there; **Move to book** and **Copy to book** appear only with Codex mode on (§7). **More (…)** (Scott's suggestion, 2026-12-10) opens the QuKi's full options: [Proposed — unconfirmed] the same actions plus its self-destruct time and its lock's checkbox setting.
 
 **Delete** has no confirmation and shows the *"QuKi moved to Trash."* snackbar. If the deleted QuKi was the one open in the editor, the editor resets to blank. It is disabled for a locked QuKi.
 
@@ -362,7 +362,7 @@ A right-to-left swipe slides the row aside to reveal a tray of actions, like lay
 
 [Proposed — unconfirmed] A "+" tab at the end of the bar offers **New book** (an empty folder inside the main folder, named by the user) and **Import a folder** (copies an existing flat folder of `.md` files into the main folder as a book); the web version, which has no folder picker, offers New book only. A long-press on a tab offers rename, change label or colour, move left or right, and **Remove**, which asks whether to move the book's QuKis into the main folder or to leave them where they are, in which case the book's marker is removed and its QuKis leave the list; nothing is ever deleted.
 
-Open: moving or copying a QuKi to another book.
+**Move to book** and **Copy to book** (the tray and its More options) open a list of the other books, each with its label, colour and name. Move takes the QuKi, with its marks except its place in the list, out of this book and into the chosen one; Copy puts a new QuKi with the same text and no marks in the chosen book and leaves the original alone (STORAGE_CONTRACT.md rule 31). The images a QuKi links come along. [Proposed — unconfirmed] A snackbar confirms, *"Moved to B."* or *"Copied to B."*, with no undo, and a locked QuKi can be copied but not moved, since a move takes it out of the book it is locked in.
 
 ### Empty states
 
