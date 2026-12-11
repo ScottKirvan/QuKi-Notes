@@ -1,11 +1,13 @@
-import { ArrowLeft, CircleHelp, Plus, Settings, Trash2 } from "lucide";
+import { ArrowLeft, CircleHelp, Plus, Settings } from "lucide";
 import { findMatches, type QuKiStore, type SearchMatch, type SnippetRange } from "quki-core";
 
 import { guardLatest } from "../asyncGuard";
 import { extractPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
-import { createIcon, setIconButton } from "./icons";
-import { attachSwipeToDelete } from "./swipeToDelete";
+import type { ActionRegistry } from "./actionRegistry";
+import { setIconButton } from "./icons";
+import { attachSwipeTray } from "./swipeTray";
+import type { TrayAction } from "./trayActions";
 
 export interface ListViewCallbacks {
   /** Flushes the current editor, opens the given QuKi, and returns to the editor. */
@@ -15,8 +17,8 @@ export interface ListViewCallbacks {
   onOpenSettings: () => void;
   /** BEHAVIOR_SPEC.md §5: the list's own Help action, opening the same help/about dialog as the editor's. */
   onOpenHelp: (opener: HTMLElement) => void;
-  /** Moves a QuKi to Trash; if it's the one open in the editor, resets the editor first. */
-  onDeleteQuKi: (id: string) => Promise<void>;
+  /** The buttons in a row's swipe tray (BEHAVIOR_SPEC.md §5), drawn in order; later features register theirs. */
+  trayActions: ActionRegistry<TrayAction>;
   onBack: () => void;
 }
 
@@ -123,10 +125,10 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     const row = document.createElement("div");
     row.className = "list-row";
 
-    const swipeBg = document.createElement("div");
-    swipeBg.className = "list-row-swipe-bg";
-    swipeBg.setAttribute("aria-hidden", "true");
-    swipeBg.append(createIcon(Trash2, 20));
+    const tray = document.createElement("div");
+    tray.className = "list-row-tray";
+    tray.setAttribute("role", "group");
+    tray.setAttribute("aria-label", "QuKi actions");
 
     const content = document.createElement("div");
     content.className = "list-row-content";
@@ -152,7 +154,7 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
     }
     main.append(time);
     content.append(main);
-    row.append(swipeBg, content);
+    row.append(tray, content);
 
     if (snippet?.onFirstLine) {
       showHighlighted(preview, snippet.text, snippet.highlights);
@@ -171,15 +173,22 @@ export function createListView(store: QuKiStore, container: HTMLElement, callbac
       }
     });
 
-    // BEHAVIOR_SPEC.md §5: "Swiping right-to-left deletes it - red
-    // background, trash icon, no confirmation" - matching the same "QuKi
-    // moved to Trash." toast delete already uses elsewhere.
-    attachSwipeToDelete(content, {
-      onTap: open,
-      onCommit: () => {
-        void callbacks.onDeleteQuKi(item.id).then(() => refresh());
-      },
-    });
+    const swipeTray = attachSwipeTray(row, content, tray, { onTap: open });
+
+    for (const action of callbacks.trayActions.list()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "list-row-tray-btn";
+      button.dataset.action = action.id;
+      button.classList.toggle("list-row-tray-btn-danger", action.danger === true);
+      setIconButton(button, action.icon, action.label, 20);
+      button.disabled = action.disabled?.(item) === true;
+      button.addEventListener("click", () => {
+        swipeTray.close();
+        void Promise.resolve(action.run({ item, opener: button })).then(() => (action.changesList ? refresh() : undefined));
+      });
+      tray.append(button);
+    }
 
     return row;
   }
