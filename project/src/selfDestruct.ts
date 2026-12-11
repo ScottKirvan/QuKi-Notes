@@ -64,7 +64,7 @@ export function formatCountdown(remainingMs: number): string {
   return `${seconds}s`;
 }
 
-export function countdownText(expiresAt: number, now: number, locked: boolean): string {
-  if (expiresAt <= now) return locked ? "Self-destruct due: unlock to send it to Trash" : "Self-destructing";
+export function countdownText(expiresAt: number, now: number): string {
+  if (expiresAt <= now) return "Self-destructing";
   return `Self-destructs in ${formatCountdown(expiresAt - now)}`;
 }

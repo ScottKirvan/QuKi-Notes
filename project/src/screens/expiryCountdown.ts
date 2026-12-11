@@ -2,7 +2,7 @@ import { countdownText } from "../selfDestruct";
 
 export interface ExpiryCountdown {
   /** The open QuKi's self-destruct time and lock state; a null time hides the countdown. */
-  set(expiresAt: number | null, locked: boolean): void;
+  set(expiresAt: number | null): void;
   /** Redraws the text; call about once a second. */
   tick(now: number): void;
   /** Call when the toolbar shows or hides, or the editor's size changes. */
@@ -20,7 +20,6 @@ export function createExpiryCountdown(container: HTMLElement, toolbarHeight: () 
   container.appendChild(element);
 
   let expiresAt: number | null = null;
-  let locked = false;
 
   function reposition(): void {
     if (!element.hidden) element.style.bottom = `${toolbarHeight() + GAP_PX}px`;
@@ -28,13 +27,12 @@ export function createExpiryCountdown(container: HTMLElement, toolbarHeight: () 
 
   function tick(now: number): void {
     if (expiresAt === null) return;
-    element.textContent = countdownText(expiresAt, now, locked);
+    element.textContent = countdownText(expiresAt, now);
   }
 
   return {
-    set(next, nextLocked) {
+    set(next) {
       expiresAt = next;
-      locked = nextLocked;
       element.hidden = next === null;
       tick(Date.now());
       reposition();
