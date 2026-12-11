@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
 
   const { app, page } = await launch(storageDir, userDataDir, relay.url);
   try {
-    await page.click("#btn-settings");
+    await clickMenuEntry(page, "settings");
     await page.locator(".view:not([hidden]) .report-problem-btn").click();
     await page.locator(".report-dialog").waitFor();
     const details = await page.inputValue(".report-details");

@@ -1,6 +1,7 @@
 import { chromium, type Browser, type Page } from "playwright";
 
 import { assert, clickFirstLine, serveDist } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 type QukiView = {
   state: { doc: { length: number }; selection: { main: { head: number } } };
@@ -30,7 +31,7 @@ async function waitForText(page: Page, expected: string, what: string): Promise<
 }
 
 async function setWordCount(page: Page, on: boolean): Promise<void> {
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   const toggle = page.locator("#view-settings .word-count-toggle");
   await toggle.waitFor({ state: "visible" });
   if ((await toggle.isChecked()) !== on) await toggle.click();

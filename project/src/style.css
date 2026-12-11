@@ -180,14 +180,6 @@ body {
   gap: 8px;
 }
 
-/* Eight buttons plus the spacer no longer fit a 360px phone at the default padding and gap. */
-@media (max-width: 400px) {
-  .app-header {
-    padding: 6px 12px;
-    gap: 4px;
-  }
-}
-
 .app-header-spacer {
   flex: 1 1 auto;
 }
@@ -261,10 +253,6 @@ body {
 
 .back-btn[hidden] {
   display: none;
-}
-
-.app-bar-btn-danger {
-  color: var(--text-error);
 }
 
 .app-bar-btn-icon {
@@ -700,7 +688,6 @@ button.settings-row {
 
 .quki-menu {
   position: fixed;
-  min-width: 180px;
   padding: 4px;
   background: var(--modal-background);
   color: var(--text-normal);
@@ -714,6 +701,8 @@ button.settings-row {
   align-items: center;
   gap: 12px;
   width: 100%;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
   border: none;
@@ -724,6 +713,16 @@ button.settings-row {
   font-size: 14px;
   text-align: left;
   cursor: pointer;
+}
+
+.quki-menu-item[data-entry="delete"] {
+  color: var(--text-error);
+}
+
+.quki-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--background-modifier-border);
 }
 
 .quki-menu-item:hover:not(:disabled),
