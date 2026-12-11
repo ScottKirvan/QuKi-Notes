@@ -185,6 +185,38 @@ export function describeBooks(label: string, makeBackend: () => Promise<StorageB
         await expect(store.updateBook('Nope', { label: 'N' })).rejects.toBeInstanceOf(NotFoundError);
       });
 
+      it('updateBook with one field leaves every other field of the configuration alone', async () => {
+        await put('Work/.quki/book.json', JSON.stringify({ label: 'W', name: 'Old', colour: '#abcdef', listOrder: 'manual', position: 3 }));
+        await store.updateBook('Work', { name: 'New' });
+        await store.updateBook('Work', { position: 1 });
+        await store.updateBook('Work', { colour: '#123456' });
+        expect(JSON.parse(await backend.readText('Work/.quki/book.json'))).toEqual({
+          label: 'W',
+          name: 'New',
+          colour: '#123456',
+          listOrder: 'manual',
+          position: 1,
+        });
+      });
+
+      it('books are alphabetical, main first, until a position is stored; then the positions decide', async () => {
+        await store.createBook({ folder: 'Zed' });
+        await store.createBook({ folder: 'Alpha' });
+        expect((await store.listBooks()).map((b) => [b.id, b.position])).toEqual([
+          ['', null],
+          ['Alpha', null],
+          ['Zed', null],
+        ]);
+        await store.updateBook('Zed', { position: 0 });
+        await store.updateBook('', { position: 1 });
+        await store.updateBook('Alpha', { position: 2 });
+        expect((await store.listBooks()).map((b) => b.id)).toEqual(['Zed', '', 'Alpha']);
+        await store.createBook({ folder: 'Mid' });
+        expect((await store.listBooks()).map((b) => b.id)).toEqual(['Zed', '', 'Alpha', 'Mid']);
+        expect(JSON.parse(await backend.readText('Zed/.quki/book.json')).position).toBe(0);
+        await expect(store.updateBook('Zed', { position: Number.NaN })).rejects.toBeInstanceOf(InvalidBookError);
+      });
+
       it('each book has its own list order, and the main folder reuses the same file', async () => {
         await store.createBook({ folder: 'Work' });
         const work = await store.book('Work');
