@@ -1888,6 +1888,7 @@ a.credits-name {
   padding: 0;
   border: 0;
   background: transparent;
+  font: inherit;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
