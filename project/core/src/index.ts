@@ -1,4 +1,6 @@
 export { QuKiStore } from './quKiStore.js';
+export { listSortTime, MARK_NAMES } from './marks.js';
+export type { QuKiMarks, MarkName, MarksPatch } from './marks.js';
 export { findImageReferences, isOrphanCandidate } from './media.js';
 export { buildSearchSnippet, findMatches } from './searchSnippet.js';
 export type { SearchSnippet, SnippetRange } from './searchSnippet.js';

@@ -1,3 +1,4 @@
+import type { QuKiMarks } from './marks.js';
 import type { SearchSnippet } from './searchSnippet.js';
 
 export interface QuKiSummary {
@@ -5,6 +6,8 @@ export interface QuKiSummary {
   filename: string;
   createdAt: string;
   modifiedAt: string;
+  /** The QuKi's marks from its sidecar; only the fields that are set. */
+  marks: QuKiMarks;
 }
 
 export interface TrashedQuKiSummary extends QuKiSummary {
@@ -40,6 +43,7 @@ export interface QuKiDetail {
   body: string;
   createdAt: string;
   modifiedAt: string;
+  marks: QuKiMarks;
 }
 
 export type SaveResult =
