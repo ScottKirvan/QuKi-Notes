@@ -1,3 +1,5 @@
+import { PrefixedBackend } from './bookBackend.js';
+import { discoverBookFolders } from './books.js';
 import type { StorageBackend } from './storageBackend.js';
 import { buildTar, type TarEntry } from './tar.js';
 import type { ExportResult } from './types.js';
@@ -53,18 +55,15 @@ async function gzip(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(compressed);
 }
 
-/**
- * Produces a gzipped tar mirroring the QuKi folder layout exactly
- * (*.md, .meta/*.json, .trash/, media/, .quki/) - extracting it recreates a
- * usable QuKi folder with no translation step. This is the "one portable
- * bundle" required by STORAGE_CONTRACT.md; the destination to write it to is
- * left to the caller, since that is a filesystem-location decision outside
- * the QuKi folder the core is scoped to. `.quki/` is walked and included
- * whole (rule 20: "included as a whole, not item by item, so export never
- * has to be updated as `.quki/` grows"), not enumerated by known filename
- * patterns the way `.md`/`.meta` are.
- */
-export async function exportLibrary(backend: StorageBackend): Promise<ExportResult> {
+interface FolderContents {
+  entries: TarEntry[];
+  activeCount: number;
+  trashCount: number;
+  mediaCount: number;
+}
+
+/** One flat QuKi folder: its .md files, sidecars, trash, media/ and .quki/. */
+async function collectFolder(backend: StorageBackend): Promise<FolderContents> {
   const activeMdRel = await collectEntries(backend, '', (n) => n.endsWith('.md'));
   const activeMetaRel = await collectEntries(backend, '.meta', (n) => n.endsWith('.json'));
   const trashMdRel = await collectEntries(backend, '.trash', (n) => n.endsWith('.md'));
@@ -79,15 +78,42 @@ export async function exportLibrary(backend: StorageBackend): Promise<ExportResu
     collectFilesRecursive(backend, '.quki'),
   ]);
 
-  const entries = [...activeMdEntries, ...activeMetaEntries, ...trashMdEntries, ...trashMetaEntries, ...mediaEntries, ...quKiConfigEntries];
-
-  const tar = buildTar(entries);
-  const bytes = await gzip(tar);
-
   return {
-    bytes,
+    entries: [...activeMdEntries, ...activeMetaEntries, ...trashMdEntries, ...trashMetaEntries, ...mediaEntries, ...quKiConfigEntries],
     activeCount: activeMdRel.length,
     trashCount: trashMdRel.length,
     mediaCount: mediaEntries.length,
   };
+}
+
+/**
+ * Produces a gzipped tar mirroring the QuKi folder layout exactly
+ * (*.md, .meta/*.json, .trash/, media/, .quki/, and each book as a
+ * subfolder with the same layout) - extracting it recreates a usable QuKi
+ * folder with no translation step. This is the "one portable
+ * bundle" required by STORAGE_CONTRACT.md; the destination to write it to is
+ * left to the caller, since that is a filesystem-location decision outside
+ * the QuKi folder the core is scoped to. `.quki/` is walked and included
+ * whole (rule 20: "included as a whole, not item by item, so export never
+ * has to be updated as `.quki/` grows"), not enumerated by known filename
+ * patterns the way `.md`/`.meta` are. Books are the marked subfolders
+ * (rule 28); the counts cover every book.
+ */
+export async function exportLibrary(backend: StorageBackend): Promise<ExportResult> {
+  const main = await collectFolder(backend);
+  const entries = [...main.entries];
+  let { activeCount, trashCount, mediaCount } = main;
+
+  for (const folder of await discoverBookFolders(backend)) {
+    const book = await collectFolder(new PrefixedBackend(backend, folder));
+    entries.push(...book.entries.map((e) => ({ ...e, path: `${folder}/${e.path}` })));
+    activeCount += book.activeCount;
+    trashCount += book.trashCount;
+    mediaCount += book.mediaCount;
+  }
+
+  const tar = buildTar(entries);
+  const bytes = await gzip(tar);
+
+  return { bytes, activeCount, trashCount, mediaCount };
 }

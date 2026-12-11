@@ -68,13 +68,13 @@ describe('quki CLI (real subprocess against a real temp folder)', () => {
     expect(conflictData.status).toBe('conflict');
     expect(conflictData.currentBody).toBe('edited');
 
-    expect(run(dir, ['trash', id]).json).toEqual({ status: 'trashed', id });
+    expect(run(dir, ['trash', id]).json).toMatchObject({ status: 'trashed', id });
     expect((run(dir, ['list', '--trash']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([id]);
-    expect(run(dir, ['restore', id]).json).toEqual({ status: 'restored', id });
+    expect(run(dir, ['restore', id]).json).toMatchObject({ status: 'restored', id });
     expect((run(dir, ['list']).json as Array<{ id: string }>).map((q) => q.id)).toEqual([id]);
 
     run(dir, ['trash', id]);
-    expect(run(dir, ['delete', id]).json).toEqual({ status: 'deleted', id });
+    expect(run(dir, ['delete', id]).json).toMatchObject({ status: 'deleted', id });
     expect(run(dir, ['list', '--trash']).json).toEqual([]);
   });
 

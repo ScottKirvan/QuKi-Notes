@@ -1,4 +1,4 @@
-import type { QuKiStore } from "quki-core";
+import type { RoutedStore } from "./bookRouter";
 
 import { recordSaveConflict, recordSaveFailure } from "./failureLog";
 
@@ -133,7 +133,7 @@ export class AutoSaveController {
   private generation = 0;
 
   constructor(
-    private readonly store: QuKiStore,
+    private readonly store: RoutedStore,
     private readonly getBody: () => string,
     private readonly onConflict: ConflictHandler,
     initial: InitialQuKi,

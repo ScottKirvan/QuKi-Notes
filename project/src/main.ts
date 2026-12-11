@@ -6,7 +6,7 @@ import {
   keymap,
   type KeyBinding,
 } from "@codemirror/view";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type StateEffect } from "@codemirror/state";
 import { defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { indentOnInput, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdownEditing } from "./markdownEditing";
@@ -28,6 +28,12 @@ import { resolveMigratedStorageRoot, type AndroidFlutterMigrationDeps } from "./
 import { createAndroidSetupApi } from "./androidSetupApi";
 import { AndroidSettingsStore } from "./androidSettingsStore";
 import { AppSettingsStore } from "./appSettings";
+import { BookRouter, bookOfRef, linkPrefix } from "./bookRouter";
+import { importFolderAsBook, readFolderThrough, type FolderFiles } from "./folderImport";
+import "./electronBookApi";
+import { createBookDialogs } from "./screens/bookDialogs";
+import { createBookTabs } from "./screens/bookTabs";
+import { createBookChange, createBookSection, createCopyToBookTrayAction, createMoveToBookTrayAction } from "./screens/bookActions";
 import { editorFontSizeTheme } from "./fontSize";
 import type { ElectronSetupApi } from "./electronSetupApi";
 import { applyDedent, applyIndent } from "./toolbar/indentDedent";
@@ -35,6 +41,7 @@ import { runToolbarCommand } from "./toolbarAdapter";
 import { replaceDocumentAndForgetHistory, resettableHistory } from "./editorHistory";
 import { bodyWithoutUnusedPadding, forgetTapPadding, tapBelowTextStartsALine } from "./tapBelowText";
 import { keepCaretClearOfToolbar } from "./caretClearance";
+import { mapOffsetAcrossEdit } from "./flipMemory";
 import { createFormattingToolbar, type FormattingToolbarHandle } from "./screens/formattingToolbar";
 import { createWordCountReadout, type WordCountReadout } from "./screens/wordCountReadout";
 import { revealPlugin, blockRevealField } from "./reveal/decorations";
@@ -74,8 +81,17 @@ import { createListView } from "./screens/listView";
 import { createDetailsSection, createPropertiesDialog, type PropertiesSection } from "./screens/propertiesDialog";
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
+import { createSelfDestructSection } from "./screens/selfDestructActions";
+import { createExpiryCountdown, type ExpiryCountdown } from "./screens/expiryCountdown";
+import { expiresAtMs } from "./selfDestruct";
+import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
+import { flipSet, flipTarget, isDogEared, toggleDogEarPatch, unfoldPatch, type FlipDirection } from "./dogEar";
+import { createDogEarCorner } from "./dogEarCorner";
+import { attachFlipGesture } from "./flipGesture";
+import { createSlideController } from "./flipSlide";
+import { createDogEarSection, createDogEarTrayAction } from "./screens/dogEarActions";
 import { createSettingsView } from "./screens/settingsView";
 import { createSetupView } from "./screens/setupView";
 import { createAndroidPermissionView } from "./screens/androidPermissionView";
@@ -563,8 +579,13 @@ async function init(): Promise<void> {
           recordStorageFailure,
         )
       : withFailureLogging(new OpfsBackend("quki"), recordStorageFailure);
-  const store = new QuKiStore(backend);
+  const store = new BookRouter(new QuKiStore(backend));
   const appSettings = new AppSettingsStore(window.localStorage);
+  store.setCodex(appSettings.getCodexMode());
+  await store.refreshBooks().catch((error: unknown) => {
+    console.error("QuKi books could not be read at startup:", error);
+    recordFailure("book-list-startup", error);
+  });
 
   // STORAGE_CONTRACT.md rule 14 / BEHAVIOR_SPEC.md §6: the 30-day trash
   // hold is purged automatically at app launch, before anything (the list,
@@ -576,6 +597,14 @@ async function init(): Promise<void> {
     recordFailure("trash-purge", error);
   });
 
+  // STORAGE_CONTRACT.md rule 27: a QuKi whose self-destruct time passed while
+  // the app was closed goes to Trash at launch. Nothing runs while the app is
+  // closed (there is no background service), so this is the first check.
+  await store.trashExpired().catch((error: unknown) => {
+    console.error("QuKi self-destruct sweep (startup) failed unexpectedly:", error);
+    recordFailure("self-destruct-sweep-startup", error);
+  });
+
   // STORAGE_CONTRACT.md rule 13: an image pasted into a new QuKi that is
   // cleared before its first save (createNew never writes an empty body) has no .md file that
   // ever references it, so it can never become a candidate for the
@@ -585,7 +614,7 @@ async function init(): Promise<void> {
   // what gives that image a real path to eventual cleanup regardless of
   // whether any QuKi is ever deleted or Trash is ever opened.
   if (appSettings.getDeleteOrphanedImages()) {
-    await store.sweepOrphanedImages().catch((error: unknown) => {
+    await store.sweepOrphanedImagesEverywhere().catch((error: unknown) => {
       console.error("QuKi orphaned-image sweep (startup) failed unexpectedly:", error);
       recordFailure("orphaned-image-sweep-startup", error);
     });
@@ -613,6 +642,14 @@ async function init(): Promise<void> {
   let suppressAutoSaveNotify = false;
   let caretMemory: CaretMemory | undefined;
   let hasSavedQuKis = false;
+  // A QuKi's images are linked relative to its own book (`media/x.png`), so
+  // the folder prefix of the book the editor's QuKi is in comes before them.
+  // Set before the document is loaded: the images ask as it loads.
+  let editorRef: string | null = null;
+  const setEditorBook = (ref: string | null): void => {
+    editorRef = ref;
+  };
+  const editorLinkPrefix = (): string => linkPrefix(editorRef, store.createBookId);
 
   // Forward-declared and assigned once `view` exists (just below), the same
   // pattern `autoSave` already uses in this function: the closures inside
@@ -622,6 +659,7 @@ async function init(): Promise<void> {
   // synchronous setup below has finished running.
   let toolbarController: FormattingToolbarHandle | undefined;
   let wordCount: WordCountReadout | undefined;
+  let expiryCountdown: ExpiryCountdown | undefined;
   let welcome: Welcome | undefined;
   // Same forward-declared pattern, for the scroll-margin fix on the update
   // listener below.
@@ -689,7 +727,7 @@ async function init(): Promise<void> {
       // constructor, run before the tracker's own focus/keyboard listeners
       // ever fire) already agrees with it - see editModeField.ts.
       editModeField.init(() => shouldFocusOnOpen(initial.id)),
-      imageResolver.of((relPath) => backend.readBinary(relPath)),
+      imageResolver.of((relPath) => backend.readBinary(`${editorLinkPrefix()}${relPath}`)),
       revealPlugin,
       // Block-level widgets (e.g. a rendered table, issue #245) can only be
       // supplied by a StateField, never a ViewPlugin - see blockRevealField's
@@ -700,7 +738,7 @@ async function init(): Promise<void> {
       // same way [as text]": a pasted image is written into the shared
       // media/ folder and its link inserted at the cursor.
       createImagePastePlugin({
-        writeImage: (bytes, extension) => store.writeImage(bytes, extension),
+        writeImage: (bytes, extension) => store.writeImage(bytes, extension, autoSave.currentId),
         onError: () => {
           showSaveStatus("Could not paste image — an unexpected error occurred.");
         },
@@ -715,7 +753,10 @@ async function init(): Promise<void> {
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
         if (update.docChanged) wordCount?.refresh();
-        if (update.geometryChanged) wordCount?.reposition();
+        if (update.geometryChanged) {
+          wordCount?.reposition();
+          expiryCountdown?.reposition();
+        }
         // The first selection change after reading mode just switched to
         // edit mode (pendingToolbarScrollCheck, set below) may be the very
         // tap that caused the switch: the toolbar was hidden - scroll
@@ -806,6 +847,13 @@ async function init(): Promise<void> {
   lockIndicator.hidden = true;
   lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
   host.append(lockIndicator);
+  expiryCountdown = createExpiryCountdown(host, () => toolbarController?.scrollMarginBottom() ?? 0);
+  let openDogEared = false;
+  let openExpiresAt: number | null = null;
+  let sweeping: Promise<number> | null = null;
+  let sweepTimer: number | undefined;
+  let scheduledSweepAt: number | null = null;
+  const dogEarCorner = createDogEarCorner(host, () => void toggleDogEarOfOpenQuKi());
   wordCount = createWordCountReadout(
     host,
     view.scrollDOM,
@@ -916,6 +964,7 @@ async function init(): Promise<void> {
     view.dispatch({ effects: setEditMode.of(isEditMode) });
     toolbarController?.setVisible(isEditMode);
     wordCount?.reposition();
+    expiryCountdown?.reposition();
     // See pendingToolbarScrollCheck's declaration and the update listener
     // above. Cleared on leaving edit mode too, so a flag left pending by a
     // focus with no following selection change (rare, but possible) can't
@@ -950,6 +999,7 @@ async function init(): Promise<void> {
   welcome.showForBlankQuKi();
   toolbarController.setVisible(editModeTracker.isEditMode());
   wordCount.reposition();
+  expiryCountdown?.reposition();
 
   // --- Navigation: list / settings / trash, and the app bar actions that open them ---
 
@@ -966,9 +1016,7 @@ async function init(): Promise<void> {
   const newQuKiBtn = document.querySelector<HTMLButtonElement>("#btn-new-quki")!;
   const helpBtn = document.querySelector<HTMLButtonElement>("#btn-help")!;
   const sendBtn = document.querySelector<HTMLButtonElement>("#btn-send")!;
-  const settingsBtn = document.querySelector<HTMLButtonElement>("#btn-settings")!;
   const moreBtn = document.querySelector<HTMLButtonElement>("#btn-more")!;
-  const deleteBtn = document.querySelector<HTMLButtonElement>("#btn-delete")!;
 
   setButtonIcon(quKiListBtn, FileStack, "QuKis");
   setButtonIcon(newQuKiBtn, Plus, "New QuKi");
@@ -1010,9 +1058,7 @@ async function init(): Promise<void> {
   const isElectronDesktop = window.electronPlatform === "linux" || window.electronPlatform === "win32";
   const isUnsupportedElectronPlatform = window.electronPlatform !== undefined && !isElectronDesktop;
   sendBtn.disabled = isUnsupportedElectronPlatform;
-  setButtonIcon(settingsBtn, Settings, "Settings");
   setButtonIcon(moreBtn, Ellipsis, "More");
-  setButtonIcon(deleteBtn, Trash2, "Delete");
 
   /**
    * BEHAVIOR_SPEC.md §4: the icon shows the current format, the label names
@@ -1056,7 +1102,7 @@ async function init(): Promise<void> {
   });
 
   function updateDeleteButtonState(): void {
-    deleteBtn.disabled = autoSave.currentId === null || isLocked(view.state);
+    dogEarCorner.show({ dogEared: openDogEared, enabled: autoSave.currentId !== null });
   }
   updateDeleteButtonState();
 
@@ -1066,7 +1112,7 @@ async function init(): Promise<void> {
 
   async function refreshQuKisButton(): Promise<void> {
     try {
-      hasSavedQuKis = (await store.list()).length > 0;
+      hasSavedQuKis = await store.hasAny();
       updateQuKisButtonState();
     } catch (error) {
       console.error("QuKi list refresh (for the QuKis button state) failed unexpectedly:", error);
@@ -1089,7 +1135,104 @@ async function init(): Promise<void> {
     } finally {
       suppressAutoSaveNotify = false;
     }
+    openDogEared = isDogEared(marks);
     applyLock(marks);
+  }
+
+  /** The editor's corner follows the open QuKi's dog-ear mark (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"). */
+  function applyDogEar(marks: QuKiMarks): void {
+    openDogEared = isDogEared(marks);
+    updateDeleteButtonState();
+  }
+
+  async function toggleDogEarOfOpenQuKi(): Promise<void> {
+    const id = autoSave.currentId;
+    if (id === null) return;
+    try {
+      const marks = await store.setMarks(id, toggleDogEarPatch({ dogEaredAt: openDogEared ? "open" : undefined }, new Date()));
+      if (id === autoSave.currentId) applyDogEar(marks);
+    } catch (error) {
+      dogEarDeps.onError(error);
+    }
+  }
+
+  async function unfoldAll(): Promise<void> {
+    try {
+      for (const item of await store.list()) {
+        if (!isDogEared(item.marks)) continue;
+        const marks = await store.setMarks(item.id, unfoldPatch());
+        if (item.id === autoSave.currentId) applyDogEar(marks);
+      }
+    } catch (error) {
+      dogEarDeps.onError(error);
+    }
+  }
+
+  interface RememberedPage {
+    selection: { anchor: number; head: number };
+    scroll: StateEffect<unknown>;
+    text: string;
+  }
+  const rememberedPages = new Map<string, RememberedPage>();
+  let flipping = false;
+
+  /** BEHAVIOR_SPEC.md §4 "Dog-ear and flipping": same editor, no new stop, saved first, selections kept per QuKi. */
+  async function flip(direction: FlipDirection, before: { anchor: number; head: number }): Promise<boolean> {
+    if (flipping) return false;
+    flipping = true;
+    try {
+      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before flipping."))) return false;
+      const fromId = autoSave.currentId;
+      let items;
+      try {
+        items = await store.listOfBookOf(fromId);
+      } catch (error) {
+        console.error("Flip could not read the list:", error);
+        recordFailure("flip-list", error);
+        showToast("Could not flip to another QuKi.", 2000);
+        return false;
+      }
+      const target = flipTarget(flipSet(items), fromId, direction);
+      if (target === null) return false;
+      const leaving: RememberedPage = { selection: before, scroll: view.scrollSnapshot(), text: view.state.doc.toString() };
+      if (!(await switchEditorToQuKi(target))) return false;
+      if (fromId !== null) rememberedPages.set(fromId, leaving);
+      showRememberedPage(rememberedPages.get(target));
+      void refreshQuKisButton();
+      return true;
+    } finally {
+      flipping = false;
+    }
+  }
+
+  /**
+   * The editor keeps the old page's pixel scroll across a document swap, so a
+   * flipped-to page starts at its own place: where it was left this session
+   * (mapped across any edit made to its text meanwhile), else at the top with
+   * the caret at the start.
+   */
+  function showRememberedPage(remembered: RememberedPage | undefined): void {
+    if (!remembered) {
+      // Not visited this session: keep the caret the load placed (the stored `caret` mark, else the start).
+      if (view.state.selection.main.head > 0) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+      else view.scrollDOM.scrollTop = 0;
+      return;
+    }
+    const now = view.state.doc.toString();
+    const place = (offset: number): number => mapOffsetAcrossEdit(remembered.text, now, offset);
+    view.dispatch({ selection: { anchor: place(remembered.selection.anchor), head: place(remembered.selection.head) } });
+    if (now === remembered.text) {
+      view.dispatch({ effects: remembered.scroll });
+    } else {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+    }
+  }
+
+  /** The text a flip in that direction would reveal, read ahead so the sliding page is never blank. */
+  async function peekFlipTarget(direction: FlipDirection): Promise<{ text: string } | null> {
+    const fromId = autoSave.currentId;
+    const target = flipTarget(flipSet(await store.listOfBookOf(fromId)), fromId, direction);
+    return target === null ? null : { text: (await store.read(target)).body };
   }
 
   /** Makes the editor follow the open QuKi's lock marks (BEHAVIOR_SPEC.md §4 "Lock"). */
@@ -1102,7 +1245,73 @@ async function init(): Promise<void> {
       if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) void Keyboard.hide();
     }
     updateDeleteButtonState();
+    applyExpiry(marks);
   }
+
+  /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
+  function applyExpiry(marks: QuKiMarks): void {
+    openExpiresAt = expiresAtMs(marks);
+    expiryCountdown?.set(openExpiresAt);
+  }
+
+  /**
+   * One pass of the self-destruct check (BEHAVIOR_SPEC.md section 4): the open
+   * QuKi first, through deleteQuKi so it is flushed and the editor is reset
+   * before it moves to Trash, then every other expired QuKi. Returns how many
+   * went to Trash.
+   */
+  async function sweepExpired(): Promise<number> {
+    let trashed = 0;
+    const openId = autoSave.currentId;
+    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now()) {
+      await deleteQuKi(openId, { expired: true });
+      if (autoSave.currentId !== openId) trashed += 1;
+    }
+    const skipIds = new Set<string>(autoSave.currentId === null ? [] : [autoSave.currentId]);
+    try {
+      const result = await store.trashExpired({ skipIds });
+      trashed += result.trashedIds.length;
+      scheduledSweepAt = null;
+      requestSweepBy(result.nextExpiresAt === null ? null : Date.parse(result.nextExpiresAt));
+    } catch (error) {
+      console.error("QuKi self-destruct sweep failed unexpectedly:", error);
+      recordFailure("self-destruct-sweep", error);
+    }
+    if (trashed > 0) void refreshQuKisButton();
+    return trashed;
+  }
+
+  /** Never two passes at once; a caller that arrives meanwhile waits for the running one. */
+  function runExpirySweep(): Promise<number> {
+    sweeping ??= sweepExpired().finally(() => {
+      sweeping = null;
+    });
+    return sweeping;
+  }
+
+  async function sweepAndRefreshList(): Promise<void> {
+    if ((await runExpirySweep()) > 0 && navigator_.current === "list") await listView.reload();
+  }
+
+  const MAX_SWEEP_WAIT_MS = 60_000;
+  /** Wakes the sweep when the earliest known self-destruct time passes; a later time than one already scheduled changes nothing. */
+  function requestSweepBy(atMs: number | null): void {
+    if (atMs === null || Number.isNaN(atMs)) return;
+    if (scheduledSweepAt !== null && scheduledSweepAt <= atMs) return;
+    window.clearTimeout(sweepTimer);
+    scheduledSweepAt = atMs;
+    const wait = Math.min(Math.max(0, atMs - Date.now()) + 100, MAX_SWEEP_WAIT_MS);
+    sweepTimer = window.setTimeout(() => {
+      scheduledSweepAt = null;
+      void sweepAndRefreshList();
+    }, wait);
+  }
+
+  window.setInterval(() => {
+    const now = Date.now();
+    expiryCountdown?.tick(now);
+    if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
+  }, 1000);
 
   /**
    * Flushes auto-save and reports whether it's safe for the caller to go on
@@ -1143,8 +1352,8 @@ async function init(): Promise<void> {
    * resave the still-displayed body back under the id that was just
    * trashed).
    */
-  async function deleteQuKi(id: string): Promise<void> {
-    if (autoSave.currentId === id && isLocked(view.state)) return;
+  async function deleteQuKi(id: string, options: { expired?: boolean } = {}): Promise<void> {
+    if (options.expired !== true && autoSave.currentId === id && isLocked(view.state)) return;
     // Only the "deleting the currently open QuKi" branch below discards
     // anything (it's the only one that replaces the editor/resets the
     // baseline) - deleting a different QuKi from the list doesn't touch what's
@@ -1154,6 +1363,7 @@ async function init(): Promise<void> {
       if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before deleting this QuKi."))) {
         return;
       }
+      setEditorBook(null);
       loadDocumentIntoEditor("");
       autoSave.resetBaseline({ id: null, body: "", modifiedAt: null });
       caretMemory?.setQuKi(null, 0);
@@ -1271,6 +1481,7 @@ async function init(): Promise<void> {
       showSaveStatus("Could not open that QuKi — an unexpected error occurred.");
       return false;
     }
+    setEditorBook(detail.id);
     loadDocumentIntoEditor(detail.body, detail.marks);
     const caret = clampCaret(detail.marks.caret, view.state.doc.length);
     if (caret > 0) view.dispatch({ selection: { anchor: caret } });
@@ -1344,6 +1555,7 @@ async function init(): Promise<void> {
     if (plan.target === "blank") {
       if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before switching QuKis."))) return;
       if (!backHistory.commit(plan)) return;
+      setEditorBook(null);
       loadDocumentIntoEditor("");
       autoSave.resetBaseline(blankInitialQuKi());
       caretMemory?.setQuKi(null, 0);
@@ -1373,6 +1585,7 @@ async function init(): Promise<void> {
   function showBlankQuKi(): void {
     rememberEditorScroll();
     const blank: InitialQuKi = { id: null, body: "", modifiedAt: null };
+    setEditorBook(null);
     loadDocumentIntoEditor("");
     autoSave.resetBaseline(blank);
     caretMemory?.setQuKi(null, 0);
@@ -1398,6 +1611,7 @@ async function init(): Promise<void> {
   }
 
   function onAppReturned(): void {
+    void sweepAndRefreshList();
     const minutes = locationChangeInProgress ? null : appSettings.getNewQuKiAfterAway();
     if (awayTracker.shown(minutes)) void startNewQuKiAfterAway();
   }
@@ -1443,6 +1657,7 @@ async function init(): Promise<void> {
       return;
     }
     rememberEditorScroll();
+    setEditorBook(result.id);
     loadDocumentIntoEditor(text);
     autoSave.resetBaseline({ id: result.id, body: text, modifiedAt: result.modifiedAt });
     caretMemory?.setQuKi(result.id, 0);
@@ -1521,6 +1736,9 @@ async function init(): Promise<void> {
     if (chosenPath === null) return; // cancelled; nothing changed
 
     const blank = blankInitialQuKi();
+    setEditorBook(null);
+    store.setCurrentBook("");
+    void store.refreshBooks();
     loadDocumentIntoEditor(blank.body);
     autoSave.resetBaseline(blank);
     caretMemory?.setQuKi(null, 0);
@@ -1534,10 +1752,22 @@ async function init(): Promise<void> {
   // The QuKi menu, Properties and the list's tray are each a registry that
   // later features add to (BEHAVIOR_SPEC.md §4, §5); this is the only place
   // that knows what is registered today.
+  const dogEarDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onChanged: (id: string, marks: QuKiMarks): void => {
+      if (id === autoSave.currentId) applyDogEar(marks);
+    },
+    onError: (error: unknown): void => {
+      console.error("Dog-ear could not be changed:", error);
+      recordFailure("dog-ear-set-marks", error);
+      showToast("Could not change the dog-ear.", 2000);
+    },
+  };
   const lockDeps = {
     setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
     onChanged: (id: string, marks: QuKiMarks): void => {
       if (id === autoSave.currentId) applyLock(marks);
+      if (marks.lockedAt === undefined) void sweepAndRefreshList();
     },
     onError: (error: unknown): void => {
       console.error("Lock could not be changed:", error);
@@ -1545,8 +1775,118 @@ async function init(): Promise<void> {
       showToast("Could not change the lock.", 2000);
     },
   };
+  const selfDestructDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onChanged: (id: string, marks: QuKiMarks): void => {
+      if (id === autoSave.currentId) applyExpiry(marks);
+      requestSweepBy(expiresAtMs(marks));
+    },
+    onError: (error: unknown): void => {
+      console.error("Self-destruct could not be changed:", error);
+      recordFailure("self-destruct-set-marks", error);
+      showToast("Could not change the self-destruct.", 2000);
+    },
+  };
+  const pinDeps = {
+    setMarks: (id: string, patch: MarksPatch) => store.setMarks(id, patch),
+    onError: (error: unknown): void => {
+      console.error("Pin could not be changed:", error);
+      recordFailure("pin-set-marks", error);
+      showToast("Could not change the pin.", 2000);
+    },
+  };
+  // Codex mode: books (BEHAVIOR_SPEC.md sections 5 and 7). The router makes
+  // every screen follow the right book; what is here is the UI around it.
+  const bookDialogs = createBookDialogs(overlayHost, backDismiss);
+
+  /** Resets the editor to a blank QuKi without leaving the screen it is on, for a QuKi whose book was removed under it. */
+  function clearEditorInPlace(): void {
+    setEditorBook(null);
+    loadDocumentIntoEditor("");
+    autoSave.resetBaseline(blankInitialQuKi());
+    updateDeleteButtonState();
+    welcome?.showForBlankQuKi();
+    if (navigator_.current === "editor") backHistory.visitQuKi(null);
+    else backHistory.holdInEditor(null);
+  }
+
+  const pickFolderToImport: (() => Promise<FolderFiles | null>) | null = window.electronBookAPI
+    ? () => window.electronBookAPI!.pickFolder()
+    : isAndroid
+      ? async () => {
+          if (!(await CapacitorStorage.isExternalStorageManager()).granted && !(await ensureAndroidStorageAccess(overlayHost))) return null;
+          const { path } = await CapacitorStorage.pickFolder();
+          if (path === null) return null;
+          const name = path.split("/").filter(Boolean).pop() ?? "Imported";
+          return readFolderThrough(new CapacitorFsBackend(CapacitorStorage, path), name);
+        }
+      : null;
+
+  const bookTabs = createBookTabs({
+    router: store,
+    dialogs: bookDialogs,
+    host: overlayHost,
+    backDismiss,
+    showToast,
+    importFolder:
+      pickFolderToImport === null
+        ? null
+        : async () => {
+            try {
+              const picked = await pickFolderToImport();
+              if (picked === null) return;
+              const created = await importFolderAsBook({ backend, router: store }, picked);
+              if (created === null) {
+                showToast("That folder has no QuKis to import.", 3500);
+                return;
+              }
+              await bookTabs.showBook(created.id);
+            } catch (error) {
+              console.error("QuKi folder import failed unexpectedly:", error);
+              recordFailure("book-import", error);
+              showToast("Could not import the folder.", 3500);
+            }
+          },
+    onSelect: () => void listView.reload(),
+    beforeRemove: async (bookId) => {
+      const open = autoSave.currentId;
+      if (open !== null && bookOfRef(open) === bookId) {
+        return flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before removing this book.");
+      }
+      return true;
+    },
+    afterRemove: (bookId) => {
+      const open = autoSave.currentId;
+      if (open !== null && bookOfRef(open) === bookId) clearEditorInPlace();
+    },
+  });
+
+  const bookActionDeps = {
+    router: store,
+    dialogs: bookDialogs,
+    showToast,
+    beforeChange: async (ref: string): Promise<boolean> => {
+      if (ref === autoSave.currentId) return flushAutoSaveOrBlock("Could not save your changes — resolve the save issue first.");
+      await autoSave.flush();
+      return true;
+    },
+    afterMove: async (oldRef: string, newRef: string): Promise<void> => {
+      if (autoSave.currentId !== oldRef) return;
+      const detail = await store.read(newRef);
+      setEditorBook(newRef);
+      autoSave.resetBaseline({ id: newRef, body: detail.body, modifiedAt: detail.modifiedAt });
+      if (navigator_.current === "editor") backHistory.visitQuKi(newRef);
+      else backHistory.holdInEditor(newRef);
+    },
+  };
+  const changeBook = createBookChange(bookActionDeps);
+
   const propertiesSections = createActionRegistry<PropertiesSection>();
+  propertiesSections.register(createDogEarSection(dogEarDeps));
+  propertiesSections.register(createPinSection(pinDeps));
   propertiesSections.register(createLockSection(lockDeps));
+  propertiesSections.register(createSelfDestructSection(selfDestructDeps));
+  propertiesSections.register(createBookSection(bookActionDeps, changeBook));
   propertiesSections.register(createDetailsSection());
   const propertiesDialog = createPropertiesDialog(overlayHost, {
     read: (id) => store.read(id),
@@ -1569,19 +1909,47 @@ async function init(): Promise<void> {
     run: async ({ id }) => {
       if (id === null) return;
       if (id === autoSave.currentId) await autoSave.flush();
+      await store.refreshBooks().catch(() => []);
       await propertiesDialog.open(id);
+    },
+  });
+  menuEntries.register({
+    id: "settings",
+    order: MENU_ORDER.settings,
+    label: "Settings",
+    icon: Settings,
+    sources: ["editor"],
+    run: () => {
+      rememberEditorScroll();
+      navigator_.push("settings");
+    },
+  });
+  menuEntries.register({
+    id: "delete",
+    order: MENU_ORDER.delete,
+    label: "Delete",
+    icon: Trash2,
+    sources: ["editor"],
+    separatorBefore: true,
+    disabled: ({ id }) => id === null || isLocked(view.state),
+    run: ({ id }) => {
+      if (id !== null) void deleteQuKi(id);
     },
   });
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
   const trayActions = createActionRegistry<TrayAction>();
+  trayActions.register(createDogEarTrayAction(dogEarDeps));
+  trayActions.register(createPinTrayAction(pinDeps));
   trayActions.register(createLockTrayAction(lockDeps));
+  trayActions.register(createMoveToBookTrayAction(bookActionDeps, changeBook));
+  trayActions.register(createCopyToBookTrayAction(bookActionDeps, changeBook));
   trayActions.register({
     id: "more",
     order: TRAY_ORDER.more,
     label: "More",
     icon: Ellipsis,
-    run: ({ item, opener }) => quKiMenu.open({ id: item.id }, opener),
+    run: ({ item, opener }) => quKiMenu.open({ source: "list", id: item.id }, opener),
   });
   trayActions.register({
     id: "delete",
@@ -1596,11 +1964,47 @@ async function init(): Promise<void> {
 
   const listView = createListView(store, viewElements.list, {
     onOpenQuKi: openQuKiInEditor,
+    onUnfoldAll: unfoldAll,
+    onReorderError: (error) => {
+      console.error("The list could not be reordered:", error);
+      recordFailure("list-reorder", error);
+      showToast("Could not move the QuKi.", 2000);
+    },
     onNewQuKi: startNewQuKi,
     onOpenSettings: () => navigator_.push("settings", { plain: true }),
     onOpenHelp: (opener) => aboutDialog.open(opener),
     trayActions,
+    bookTabs,
+    beforeOpen: async () => {
+      await runExpirySweep();
+    },
     onBack: popView,
+  });
+
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const slide = createSlideController({
+    page: view.dom,
+    host: view.dom.parentElement!,
+    resolve: peekFlipTarget,
+    flip,
+    reducedMotion: () => reducedMotionQuery.matches,
+  });
+
+  attachFlipGesture(view.scrollDOM, {
+    snapshot: () => {
+      const { anchor, head } = view.state.selection.main;
+      return { anchor, head };
+    },
+    hasSelection: () => !view.state.selection.main.empty,
+    enabled: () => navigator_.current === "editor" && !flipping && !slide.busy(),
+    onFlip: (direction, before) => void flip(direction, before),
+    slide: {
+      enabled: slide.enabled,
+      begin: slide.begin,
+      move: slide.move,
+      release: (direction, commit, before) => void slide.release(direction, commit, before),
+      cancel: slide.cancel,
+    },
   });
 
   createSettingsView(viewElements.settings, {
@@ -1641,6 +2045,15 @@ async function init(): Promise<void> {
       get: () => appSettings.getNewQuKiAfterAway(),
       set: (value) => appSettings.setNewQuKiAfterAway(value),
     },
+    codexMode: {
+      get: () => appSettings.getCodexMode(),
+      set: (value) => {
+        appSettings.setCodexMode(value);
+        store.setCodex(value);
+        void store.refreshBooks().catch(() => []);
+      },
+    },
+    listOrder: { get: () => store.getListOrder(), set: (value) => store.setListOrder(value) },
     onExport: exportQuKiLibrary,
     failureLog: getFailureLogView(),
     onReportProblem: openReportForm,
@@ -1662,17 +2075,8 @@ async function init(): Promise<void> {
   newQuKiBtn.addEventListener("click", () => {
     void startNewQuKi();
   });
-  settingsBtn.addEventListener("click", () => {
-    rememberEditorScroll();
-    navigator_.push("settings");
-  });
   moreBtn.addEventListener("click", () => {
-    quKiMenu.open({ id: autoSave.currentId }, moreBtn);
-  });
-  deleteBtn.addEventListener("click", () => {
-    const id = autoSave.currentId;
-    if (id === null) return;
-    void deleteQuKi(id);
+    quKiMenu.open({ source: "editor", id: autoSave.currentId }, moreBtn);
   });
   sendBtn.addEventListener("click", () => {
     void sendCurrentQuKi();

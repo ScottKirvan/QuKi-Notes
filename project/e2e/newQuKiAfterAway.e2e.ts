@@ -1,6 +1,7 @@
 import { chromium, type Browser, type Page } from "playwright";
 
 import { assert, serveDist } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 type QukiWindow = typeof window & {
   qukiView: { state: { doc: { toString(): string } }; contentDOM: HTMLElement; hasFocus: boolean };
@@ -112,7 +113,7 @@ async function shortTripOrStayingVisibleChangesNothing(browser: Browser, url: st
 }
 
 async function chooseAway(page: Page, value: string): Promise<void> {
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings .away-select", { state: "visible" });
   await page.selectOption("#view-settings .away-select", value);
   await page.click("#view-settings .back-btn");
@@ -121,7 +122,7 @@ async function chooseAway(page: Page, value: string): Promise<void> {
 
 async function theSettingControlsIt(browser: Browser, url: string): Promise<void> {
   const { page, done } = await openFreshApp(browser, url);
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   const initial = await page.inputValue("#view-settings .away-select");
   assert(initial === "2", `the setting defaults to 2 minutes, got ${initial}`);
   const labels = await page.$$eval("#view-settings .away-select option", (options) => options.map((o) => o.textContent));
@@ -147,7 +148,7 @@ async function theSettingControlsIt(browser: Browser, url: string): Promise<void
 
   await page.reload();
   await page.waitForSelector(".cm-content");
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   const persisted = await page.inputValue("#view-settings .away-select");
   assert(persisted === "5", `the choice persists across a reload, got ${persisted}`);
   console.log(`${TAG} PASS: the choice persists across a reload`);

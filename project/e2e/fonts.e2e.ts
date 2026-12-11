@@ -1,6 +1,7 @@
 import { chromium, type Browser, type Page } from "playwright";
 
 import { assert, serveDist } from "./serveDist.ts";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 type Scheme = "light" | "dark";
 
@@ -224,7 +225,7 @@ async function runScenario(browser: Browser, url: string, scheme: Scheme): Promi
   await assertInterfaceFont(page, tag, "the list", interfaceFamily);
   await page.locator(".view:not([hidden]) .back-btn").click();
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.locator(".view:not([hidden]) .trash-btn").waitFor();
   await assertInterfaceFont(page, tag, "settings", interfaceFamily);
   await page.locator(".view:not([hidden]) .back-btn").click();
@@ -234,11 +235,11 @@ async function runScenario(browser: Browser, url: string, scheme: Scheme): Promi
   await assertInterfaceFont(page, tag, "the About box", interfaceFamily);
   await page.locator(".about-close").click();
 
-  await page.click("#btn-delete");
+  await clickMenuEntry(page, "delete");
   await page.locator(".toast").waitFor({ state: "visible" });
   await assertInterfaceFont(page, tag, "the toast", interfaceFamily);
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.locator(".view:not([hidden]) .trash-btn").click();
   await page.locator(".view:not([hidden]) .list-row").first().waitFor();
   await assertInterfaceFont(page, tag, "the trash", interfaceFamily);

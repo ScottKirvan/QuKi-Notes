@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
+import { clickMenuEntry, menuEntryDisabled } from "./menu.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronDir = path.join(__dirname, "..", "electron");
@@ -187,7 +188,7 @@ async function main(): Promise<void> {
   // Settings must show it exactly like any other filesystem location (plain
   // title, the real path, no uninstall warning), never the private/uninstall
   // -removed copy that's only true of Android's genuine app-private storage.
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   const appStorageTitle = await page.textContent(".storage-status-title");
   const appStorageSubtitle = await page.textContent(".storage-location-value");
@@ -213,7 +214,7 @@ async function main(): Promise<void> {
   mdFiles = mdFilesIn(appStorageDir);
   assert(mdFiles.length === 1, `expected the one saved .md file still in ${appStorageDir}, found: ${mdFiles.join(", ")}`);
   assert(fs.readFileSync(path.join(appStorageDir, mdFiles[0]!), "utf8") === markerA, "the saved QuKi should be unchanged on disk after relaunch");
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   const relaunchStoragePath = await page.textContent(".storage-location-value");
   assert(relaunchStoragePath === appStorageDir, `expected the relaunch to keep using ${appStorageDir}, Settings shows: ${relaunchStoragePath}`);
@@ -285,7 +286,7 @@ async function main(): Promise<void> {
   await page.waitForSelector(".cm-content");
   assert((await page.locator(".setup-overlay:not([hidden])").count()) === 0, "relaunch must not show the setup screen even with a dialog stub set");
 
-  await page.click("#btn-settings");
+  await clickMenuEntry(page, "settings");
   await page.waitForSelector("#view-settings:not([hidden])");
   const shownTitleBefore = await page.textContent(".storage-status-title");
   assert(shownTitleBefore === "Filesystem storage", `unexpected filesystem-storage title: ${shownTitleBefore}`);

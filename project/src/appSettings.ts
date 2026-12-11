@@ -30,6 +30,7 @@ const DELETE_ORPHANED_IMAGES_KEY = "quki.settings.deleteOrphanedImages";
 const FONT_SIZE_KEY = "quki.settings.fontSize";
 const SHOW_WORD_COUNT_KEY = "quki.settings.showWordCount";
 const NEW_QUKI_AFTER_AWAY_KEY = "quki.settings.newQuKiAfterAway";
+const CODEX_MODE_KEY = "quki.settings.codexMode";
 
 /** STORAGE_CONTRACT.md rule 13: "This behavior is a user-facing setting, defaulting to delete." */
 const DELETE_ORPHANED_IMAGES_DEFAULT = true;
@@ -102,6 +103,23 @@ export class AppSettingsStore {
   setNewQuKiAfterAway(value: AwayMinutes): void {
     try {
       this.storage.setItem(NEW_QUKI_AFTER_AWAY_KEY, serializeAwayMinutes(value));
+    } catch {
+      // Best-effort, as setDeleteOrphanedImages.
+    }
+  }
+
+  /** The book navigation interface (BEHAVIOR_SPEC.md section 7 "Codex mode"); off by default. */
+  getCodexMode(): boolean {
+    try {
+      return this.storage.getItem(CODEX_MODE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  setCodexMode(value: boolean): void {
+    try {
+      this.storage.setItem(CODEX_MODE_KEY, String(value));
     } catch {
       // Best-effort, as setDeleteOrphanedImages.
     }
