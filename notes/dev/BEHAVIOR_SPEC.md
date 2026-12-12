@@ -159,12 +159,20 @@ It does not trigger on launch, when coming back from Send's share sheet, or when
 - `[Proposed — unconfirmed]` Time away during Settings → Change location (Android's all-files permission screen) does not count.
 - `[Proposed — unconfirmed]` Leaving through a tapped link (the browser opens) counts like any other time away.
 
+### Status strip
+
+One thin strip at the bottom of the editor carries up to three slots, left to right: the **title**, the **bomb and time left**, and the **word count**. Each slot shows only when it applies, and the strip shows whenever at least one slot applies; with none, there is no strip. It sits **just above the formatting toolbar** while the toolbar shows, and at the editor's bottom edge in reading mode (where the hidden toolbar was), including with the Android keyboard up or down. It must never cover the caret or the line being typed: it sits inside the two-line caret clearance above the toolbar. Each slot is a small pill, background `--background-primary-alt`, text `--text-muted`, readable on top of text. Taps and the flip and pinch gestures pass through the strip. It works in rendered and plain-text mode, with the find bar open, on a locked QuKi and with Codex mode on.
+
+- `[Proposed — unconfirmed]` **Title (left):** the QuKi's title, shown only while its top line is scrolled off screen. The title is what the QuKi list shows as the preview (§5): the first line that is not blank, leading `#` heading markers removed. It is cut with an ellipsis so the strip stays on one line, however long the title is or however narrow the screen. The top line counts as scrolled off when its bottom edge is more than **4 px above the top of the visible editor**, so it does not flicker at the edge. The title follows scrolling and edits and goes when the top line comes back. An empty QuKi has no title.
+- **Bomb and time left (middle):** only when the QuKi has a self-destruct time (§4 "Self-destruct"): the bomb icon and the time left in the compact form (`59m 57s`, `2h 5m`, `1d 3h`), with no words. The slot's accessible name is the full sentence (*"Self-destructs in 59m 57s"*) and it is a `timer` for screen readers. It updates every second. `[Proposed — unconfirmed]` Once the time has passed it reads `now` until the QuKi goes to Trash.
+- **Word count (right):** the optional word and character count below, controlled by its own setting. The setting controls only this slot, not the strip.
+
 ### Word and character count
 
-An optional user setting. When on, a small readout in the **lower right of the editor, just above the formatting toolbar**, shows the QuKi's word and character count, small, on a darkened background with light text in dark mode and the matching inverse in light mode, both from theme variables. It updates live as the text changes, and must never cover the caret or the line being typed: it sits inside the two-line caret clearance above the toolbar. Taps pass through it.
+An optional user setting, the **word count slot** of the status strip: the QuKi's word and character count, small, on a darkened background with light text in dark mode and the matching inverse in light mode, both from theme variables. It updates live as the text changes.
 
 - `[Proposed — unconfirmed]` Off by default (the issue describes it as always present; Scott's decision made it optional, and off keeps the blank-canvas launch unchanged).
-- `[Proposed — unconfirmed]` It also shows in reading mode, at the editor's bottom edge where the hidden toolbar was: the count matters most when deciding whether to Send, which is usually done from reading mode.
+- `[Proposed — unconfirmed]` It also shows in reading mode, at the editor's bottom edge where the hidden toolbar was (the strip's placement above): the count matters most when deciding whether to Send, which is usually done from reading mode.
 - `[Proposed — unconfirmed]` It counts the text Send delivers (trailing tap-padding excluded). **Characters** count everything, markdown markers, spaces and line breaks included, as user-perceived characters (an emoji or a letter with a combining accent is one), which is how character-limited destinations count. **Words** are whitespace-separated runs containing a letter or digit, after removing a line's leading block markers (`#`, `-`/`*`/`+`, `- [ ]`, `1.`/`1)`, `>`), so a lone marker is not a word and `**bold**` or `[label](url)` is one. Text without spaces between words (Chinese, Japanese, Thai) counts each run as one word.
 - `[Proposed — unconfirmed]` Format: `N words · N characters`, singular for one. Background `--background-primary-alt`, text `--text-muted`.
 
@@ -240,7 +248,7 @@ Lock, Unlock and the checkbox setting are in the QuKi's Properties (§4), and Lo
 
 ### Self-destruct
 
-A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, a countdown shows at the bottom of the editor. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. **A self-destruct time beats a lock** (Scott's decision, 2026-12-10): the lock stops the user's delete, not the timer, so a locked QuKi still goes to Trash when its time passes, including one open in the editor. The check runs at app launch, on resume, when the list loads, on a timer while the app is open, and at the start of every CLI command and MCP tool call (rule 27). Nothing runs while the app is closed: an expired QuKi stays in the folder until the next check. It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
+A QuKi can be given a **self-destruct time** (`expiresAt`, rule 27). While it is open, the time left shows in the editor's **status strip** (§4 "Status strip"), beside a **bomb icon**. When the time passes, the QuKi goes to Trash like any delete (§6), never removed outright. **A self-destruct time beats a lock** (Scott's decision, 2026-12-10): the lock stops the user's delete, not the timer, so a locked QuKi still goes to Trash when its time passes, including one open in the editor. The check runs at app launch, on resume, when the list loads, on a timer while the app is open, and at the start of every CLI command and MCP tool call (rule 27). Nothing runs while the app is closed: an expired QuKi stays in the folder until the next check. It also runs while the QuKi is open: the QuKi moves to Trash, the editor resets to a blank new QuKi as Delete does, and the snackbar reads *"QuKi moved to Trash."*
 
 The self-destruct time is set as a **duration**, in the QuKi's Properties (§4): the app turns it into an exact time (`expiresAt`) and the countdown counts down to it. (Scott's decision to try this, 2026-12-10.) The choices are 1 hour, 1 day and 1 week, plus a number of hours or days of the user's own, and **Never** to cancel one.
 
@@ -387,7 +395,7 @@ Opening the list, or a search, never flickers: the rows already on screen stay u
 
 Below it, a **relative timestamp** (see §9).
 
-A row shows a small icon for each mark it has: dog-ear and lock; pin and a pending self-destruct.
+A row shows a small icon for each mark it has: dog-ear and lock; pin and a pending self-destruct, which is a **bomb** icon (the same one as in the editor's status strip).
 
 Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left reveals the row's tray of actions** (below). There is no short or long swipe.
 

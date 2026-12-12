@@ -41,11 +41,13 @@ import type { ElectronSetupApi } from "./electronSetupApi";
 import { applyDedent, applyIndent } from "./toolbar/indentDedent";
 import { runToolbarCommand } from "./toolbarAdapter";
 import { replaceDocumentAndForgetHistory, resettableHistory } from "./editorHistory";
+import { previewText } from "./preview";
+import { firstContentLine } from "./statusStripModel";
 import { bodyWithoutUnusedPadding, forgetTapPadding, tapBelowTextStartsALine } from "./tapBelowText";
 import { keepCaretClearOfToolbar } from "./caretClearance";
 import { mapOffsetAcrossEdit } from "./flipMemory";
 import { createFormattingToolbar, type FormattingToolbarHandle } from "./screens/formattingToolbar";
-import { createWordCountReadout, type WordCountReadout } from "./screens/wordCountReadout";
+import { createStatusStrip, type StatusStrip } from "./screens/statusStrip";
 import { revealPlugin, blockRevealField } from "./reveal/decorations";
 import { hangingIndent } from "./reveal/hangingIndent";
 import { plainTextMode, setPlainTextMode } from "./reveal/plainTextMode";
@@ -90,7 +92,6 @@ import { createDetailsSection, createPropertiesDialog, type PropertiesSection } 
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
 import { createSelfDestructSection } from "./screens/selfDestructActions";
-import { createExpiryCountdown, type ExpiryCountdown } from "./screens/expiryCountdown";
 import { expiresAtMs } from "./selfDestruct";
 import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
@@ -667,8 +668,7 @@ async function init(): Promise<void> {
   // synchronous setup below has finished running.
   let toolbarController: FormattingToolbarHandle | undefined;
   let findBar: FindBar | undefined;
-  let wordCount: WordCountReadout | undefined;
-  let expiryCountdown: ExpiryCountdown | undefined;
+  let statusStrip: StatusStrip | undefined;
   let welcome: Welcome | undefined;
   // Same forward-declared pattern, for the scroll-margin fix on the update
   // listener below.
@@ -766,10 +766,10 @@ async function init(): Promise<void> {
         if (update.docChanged) queueMicrotask(() => findBar?.onDocChanged());
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
-        if (update.docChanged) wordCount?.refresh();
+        if (update.docChanged) statusStrip?.refresh();
         if (update.geometryChanged) {
-          wordCount?.reposition();
-          expiryCountdown?.reposition();
+          statusStrip?.reposition();
+          statusStrip?.onScroll();
         }
         // The first selection change after reading mode just switched to
         // edit mode (pendingToolbarScrollCheck, set below) may be the very
@@ -861,20 +861,35 @@ async function init(): Promise<void> {
   lockIndicator.hidden = true;
   lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
   host.append(lockIndicator);
-  expiryCountdown = createExpiryCountdown(host, () => toolbarController?.scrollMarginBottom() ?? 0);
   let openDogEared = false;
   let openExpiresAt: number | null = null;
   let sweeping: Promise<number> | null = null;
   let sweepTimer: number | undefined;
   let scheduledSweepAt: number | null = null;
   const dogEarCorner = createDogEarCorner(host, () => void toggleDogEarOfOpenQuKi());
-  wordCount = createWordCountReadout(
+  statusStrip = createStatusStrip(
     host,
     view.scrollDOM,
-    () => bodyWithoutUnusedPadding(view.state),
+    {
+      text: () => bodyWithoutUnusedPadding(view.state),
+      title: () => {
+        const line = firstContentLine(view.state.doc);
+        if (line === null) return null;
+        const text = previewText(line.text);
+        if (text === null) return null;
+        const bottom = view.lineBlockAt(line.from).bottom + view.documentPadding.top - view.scrollDOM.scrollTop;
+        return { text, bottom };
+      },
+    },
     () => toolbarController?.scrollMarginBottom() ?? 0,
     appSettings.getShowWordCount(),
   );
+  view.scrollDOM.addEventListener("scroll", () => statusStrip?.onScroll(), { passive: true });
+  // The editor's view is display:none behind the list and settings and comes back at a restored scroll position without a scroll event.
+  new ResizeObserver(() => {
+    statusStrip?.reposition();
+    statusStrip?.onScroll();
+  }).observe(view.scrollDOM);
 
   interface EditorScroll {
     snapshot: ReturnType<EditorView["scrollSnapshot"]>;
@@ -977,8 +992,7 @@ async function init(): Promise<void> {
     // tracker, not to focus/blur it might independently observe.
     view.dispatch({ effects: setEditMode.of(isEditMode) });
     toolbarController?.setVisible(isEditMode);
-    wordCount?.reposition();
-    expiryCountdown?.reposition();
+    statusStrip?.reposition();
     // See pendingToolbarScrollCheck's declaration and the update listener
     // above. Cleared on leaving edit mode too, so a flag left pending by a
     // focus with no following selection change (rare, but possible) can't
@@ -1012,8 +1026,7 @@ async function init(): Promise<void> {
   welcome = createWelcome(document.querySelector<HTMLElement>("#editor-host")!, store, (id) => void openQuKiInEditor(id));
   welcome.showForBlankQuKi();
   toolbarController.setVisible(editModeTracker.isEditMode());
-  wordCount.reposition();
-  expiryCountdown?.reposition();
+  statusStrip.reposition();
 
   // --- Navigation: list / settings / trash, and the app bar actions that open them ---
 
@@ -1267,7 +1280,7 @@ async function init(): Promise<void> {
   /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
   function applyExpiry(marks: QuKiMarks): void {
     openExpiresAt = expiresAtMs(marks);
-    expiryCountdown?.set(openExpiresAt);
+    statusStrip?.setExpiresAt(openExpiresAt);
   }
 
   /**
@@ -1325,7 +1338,7 @@ async function init(): Promise<void> {
 
   window.setInterval(() => {
     const now = Date.now();
-    expiryCountdown?.tick(now);
+    statusStrip?.tick(now);
     if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
   }, 1000);
 
@@ -2183,7 +2196,7 @@ async function init(): Promise<void> {
       get: () => appSettings.getShowWordCount(),
       set: (value) => {
         appSettings.setShowWordCount(value);
-        wordCount?.setEnabled(value);
+        statusStrip?.setShowWordCount(value);
       },
     },
     newQuKiAfterAway: {

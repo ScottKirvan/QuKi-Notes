@@ -16,14 +16,14 @@ const LONG_QUKI = Array.from({ length: 80 }, (_, i) => `line number ${i + 1} wit
 
 async function readout(page: Page): Promise<{ visible: boolean; text: string }> {
   return page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>(".word-count");
+    const el = document.querySelector<HTMLElement>(".status-count");
     return { visible: !!el && !el.hidden && el.getBoundingClientRect().height > 0, text: el?.textContent ?? "" };
   });
 }
 
 async function waitForText(page: Page, expected: string, what: string): Promise<void> {
   try {
-    await page.waitForFunction((t) => document.querySelector(".word-count")?.textContent === t, expected, { timeout: 3000 });
+    await page.waitForFunction((t) => document.querySelector(".status-count")?.textContent === t, expected, { timeout: 3000 });
   } catch {
     const got = await readout(page);
     throw new Error(`ASSERTION FAILED: ${what}: expected "${expected}", got "${got.text}"`);
@@ -60,7 +60,7 @@ async function placement(page: Page): Promise<Placement> {
     const toolbar = document.querySelector<HTMLElement>(".formatting-toolbar")!;
     const toolbarBox = toolbar.getBoundingClientRect();
     return {
-      readout: document.querySelector(".word-count")!.getBoundingClientRect().toJSON() as DOMRect,
+      readout: document.querySelector(".status-count")!.getBoundingClientRect().toJSON() as DOMRect,
       host: document.querySelector("#editor-host")!.getBoundingClientRect().toJSON() as DOMRect,
       toolbarTop: toolbarBox.height > 0 ? toolbarBox.top : null,
       caret: view.coordsAtPos(view.state.selection.main.head),
@@ -140,9 +140,9 @@ async function colourScenario(browser: Browser, url: string, scheme: "dark" | "l
   await context.addInitScript(() => localStorage.setItem("quki.settings.showWordCount", "true"));
   const page = await context.newPage();
   await page.goto(url);
-  await page.waitForSelector(".word-count");
+  await page.waitForSelector(".status-count");
   const colours = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>(".word-count")!;
+    const el = document.querySelector<HTMLElement>(".status-count")!;
     const body = getComputedStyle(document.body);
     const resolve = (name: string): string => {
       const probe = document.createElement("div");
