@@ -14,7 +14,7 @@ Tap <i-lucide-ellipsis /> **More** at the far right of the editor's top bar to o
 
 | Icon | Action |
 | --- | --- |
-| <i-lucide-text-cursor-input /> **Insert** | Opens a small icon-only panel for putting something in at the caret: <i-lucide-image-plus /> **Photo**, <i-lucide-calendar-clock /> **Timestamp** (date and time, like `2026-12-12 14:05`), <i-lucide-calendar-days /> **Date** (like `2026-12-12`) and <i-lucide-link /> **Link**. See [Insert](#insert). Greyed out on a [locked](/user-guide/properties#lock) QuKi. |
+| <i-lucide-square-arrow-left-enter /> **Insert** | Opens a small icon-only panel for putting something in at the caret: <i-lucide-image-plus /> **Photo**, <i-lucide-calendar-clock /> **Timestamp** (date and time, like `2026-12-12 14:05`), <i-lucide-calendar-days /> **Date** (like `2026-12-12`) and <i-lucide-link /> **Link**. See [Insert](#insert). Greyed out on a [locked](/user-guide/properties#lock) QuKi. |
 | <i-lucide-search /> **Find** | Opens the find bar to look for text in this QuKi. See [Find in a QuKi](#find-in-a-quki). Works on a [locked](/user-guide/properties#lock) QuKi too. |
 | <i-lucide-sliders-horizontal /> **Properties** | Opens the QuKi's settings: dog-ear, pin, lock, self-destruct, notebook (with Codex mode on), and created and last-changed times. Greyed out until the QuKi has been saved at least once. See [Properties, Lock & Self-destruct](/user-guide/properties). |
 | <i-lucide-settings /> **Settings** | Opens [Settings](/user-guide/settings). |
@@ -24,7 +24,7 @@ Settings and Delete sit inside this menu rather than directly on the top bar. Ta
 
 ### Insert
 
-Open <i-lucide-ellipsis /> **More**, then <i-lucide-text-cursor-input /> **Insert**, and pick what to put in. It goes in where the caret is and replaces any selected text, just as typing would. One Undo takes it back out.
+Open <i-lucide-ellipsis /> **More**, then <i-lucide-square-arrow-left-enter /> **Insert**, and pick what to put in. It goes in where the caret is and replaces any selected text, just as typing would. One Undo takes it back out.
 
 - <i-lucide-image-plus /> **Photo** opens your device's chooser for images (on Android, usually with the camera and your gallery). The photo is stored and linked exactly like a pasted image, with no extra permission. It is stored as it is, not shrunk, so a large photo makes a large file. PNG, JPEG, GIF and WebP photos are supported.
 - <i-lucide-calendar-clock /> **Timestamp** types the local date and time, like `2026-12-12 14:05`.
