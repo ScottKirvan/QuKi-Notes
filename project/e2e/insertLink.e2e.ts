@@ -68,6 +68,12 @@ async function main(): Promise<void> {
     );
     assert(await page.locator(".link-ok").isDisabled(), `${tag} OK is disabled while the address is empty`);
     assert((await page.locator(".link-remove").isVisible()) === false, `${tag} no Remove link when inserting`);
+    const frame = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector(".link-dialog")!);
+      const properties = getComputedStyle(document.documentElement);
+      return { width: style.borderTopWidth, style: style.borderTopStyle, colour: style.borderTopColor, modal: properties.getPropertyValue("--modal-border-color").trim() };
+    });
+    assert(frame.width === "1px" && frame.style === "solid" && frame.colour !== "rgba(0, 0, 0, 0)", `${tag} the link dialog, like every confirm-dialog, has a 1px border: ${JSON.stringify(frame)}`);
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-link-dialog.png` });
     await page.fill(".link-text-input", "My [site]");
     await page.fill(".link-address-input", "example.com/a b");
