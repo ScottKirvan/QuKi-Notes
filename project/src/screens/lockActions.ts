@@ -37,6 +37,7 @@ export function createLockSection(deps: LockDeps): PropertiesSection {
     id: "lock",
     order: PROPERTIES_ORDER.lock,
     title: "Lock",
+    icon: Lock,
     render: ({ detail }) => {
       const root = document.createElement("div");
       root.className = "properties-lock";

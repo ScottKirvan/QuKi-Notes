@@ -834,9 +834,16 @@ button.settings-row {
 }
 
 .properties-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 8px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.properties-section-icon {
+  flex: none;
 }
 
 .properties-dialog {
