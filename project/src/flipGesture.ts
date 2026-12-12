@@ -29,6 +29,8 @@ export interface FlipGestureHooks<S> {
   hasSelection: () => boolean;
   /** False while a flip is in progress or flipping is otherwise unavailable. */
   enabled: () => boolean;
+  /** When present, a drag only starts a flip when it begins on a target this accepts (the gesture may be attached to a wider element than the editor). */
+  startsOn?: (target: EventTarget | null) => boolean;
   onFlip: (direction: FlipDirection, before: S) => void;
   /** When present and enabled, the page follows the finger and the release decides; onFlip is then not used. */
   slide?: {
@@ -45,6 +47,16 @@ function scrollsSideways(target: EventTarget | null, boundary: HTMLElement): boo
     if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
   }
   return false;
+}
+
+/** A drag that began on a button must not also tap it when the finger lifts over it. */
+function swallowNextClick(): void {
+  const swallow = (event: Event): void => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  window.addEventListener("click", swallow, true);
+  setTimeout(() => window.removeEventListener("click", swallow, true), 100);
 }
 
 /**
@@ -88,6 +100,7 @@ export function attachFlipGesture<S>(scroller: HTMLElement, hooks: FlipGestureHo
     if (!active || event.pointerId !== active.id) return;
     const { x, y, at, onText, before, slides, sliding, samples } = active;
     stop();
+    if (sliding) swallowNextClick();
     if (slides && hooks.slide) {
       if (!sliding) return;
       if (onText && hooks.hasSelection()) {
@@ -114,7 +127,7 @@ export function attachFlipGesture<S>(scroller: HTMLElement, hooks: FlipGestureHo
     (event) => {
       if (active || !hooks.enabled()) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (!event.isPrimary || hooks.hasSelection() || scrollsSideways(event.target, scroller)) return;
+      if (!event.isPrimary || hooks.hasSelection() || (hooks.startsOn && !hooks.startsOn(event.target)) || scrollsSideways(event.target, scroller)) return;
       active = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), onText: event.target instanceof Element && event.target.closest(".cm-line") !== null, before: hooks.snapshot(), slides: hooks.slide?.enabled() ?? false, sliding: null, dead: false, samples: [{ t: performance.now(), x: event.clientX }] };
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", end, true);

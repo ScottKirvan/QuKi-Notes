@@ -1088,6 +1088,7 @@ body.theme-light .about-link-btn.accent {
   padding: 14px 16px 0;
   box-sizing: border-box;
   pointer-events: none;
+  touch-action: pan-y;
   user-select: none;
   opacity: 1;
   transition: opacity 200ms ease-out;
