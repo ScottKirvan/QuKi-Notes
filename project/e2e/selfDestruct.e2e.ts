@@ -84,7 +84,7 @@ async function main(): Promise<void> {
     assert(box !== null && host !== null && box.y + box.height > host.y + host.height - 60, "the countdown must sit at the bottom of the editor");
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-editor-countdown.png` });
     let list = await showList(page);
-    assert((await list.locator(".list-row .list-row-mark[data-mark=self-destruct]").count()) === 1, "the row must show the self-destruct icon");
+    assert((await list.locator(".list-row .list-row-bomb").count()) === 1, "the row must show the self-destruct icon");
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-list-row.png` });
     await backToEditor(page);
     console.log(`${tag} PASS: 1 hour shows a countdown in the editor and an icon on the row`);
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     await page.waitForSelector(".cm-content");
     list = await showList(page);
     const row = list.locator(".list-row", { hasText: "short lived" });
-    assert((await row.locator(".list-row-mark[data-mark=self-destruct]").count()) === 1, "the self-destruct must survive a reload");
+    assert((await row.locator(".list-row-bomb").count()) === 1, "the self-destruct must survive a reload");
     await row.locator(".list-row-content").click({ position: { x: 150, y: 20 } });
     await page.waitForSelector("#view-editor:not([hidden])");
     await page.waitForTimeout(300);
@@ -130,7 +130,7 @@ async function main(): Promise<void> {
     await choose(page, "never");
     assert(!(await countdown.isVisible()), "Never must hide the countdown");
     list = await showList(page);
-    assert((await list.locator(".list-row .list-row-mark[data-mark=self-destruct]").count()) === 0, "Never must remove the row's icon");
+    assert((await list.locator(".list-row .list-row-bomb").count()) === 0, "Never must remove the row's icon");
     await backToEditor(page);
     dialog = await openProperties(page);
     assert((await dialog.locator(".properties-self-destruct-status").textContent()) === "Never", "Properties must read Never");

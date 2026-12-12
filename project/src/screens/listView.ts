@@ -9,6 +9,7 @@ import type { ActionRegistry } from "./actionRegistry";
 import { setIconButton } from "./icons";
 import { attachRowDrag } from "./rowDrag";
 import { createRowMarks } from "./rowMarks";
+import { createRowSelfDestruct, tickRowSelfDestructs } from "./rowSelfDestruct";
 import { attachSwipeTray } from "./swipeTray";
 import type { TrayAction } from "./trayActions";
 
@@ -39,6 +40,8 @@ export interface ListView {
   open: () => Promise<void>;
   /** Re-reads the folder for the rows on screen, keeping the search text. */
   reload: () => Promise<void>;
+  /** Redraws the self-destruct times on screen in place; main.ts calls it once a second while the list is showing. */
+  tick: (now: number) => void;
 }
 
 function showHighlighted(target: HTMLElement, text: string, highlights: readonly SnippetRange[]): void {
@@ -182,7 +185,12 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
     const time = document.createElement("div");
     time.className = "list-row-time";
-    time.textContent = formatRelativeTime(item.modifiedAt);
+    const age = document.createElement("span");
+    age.className = "list-row-age";
+    age.textContent = formatRelativeTime(item.modifiedAt);
+    time.append(age);
+    const bomb = createRowSelfDestruct(item.marks, Date.now());
+    if (bomb !== null) time.append(bomb);
 
     const rowMarks = createRowMarks(item.marks);
     main.append(preview);
@@ -272,5 +280,6 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
       await refresh();
     },
     reload: refresh,
+    tick: (now) => tickRowSelfDestructs(listBody, now),
   };
 }

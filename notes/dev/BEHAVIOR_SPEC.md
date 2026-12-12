@@ -395,7 +395,7 @@ Opening the list, or a search, never flickers: the rows already on screen stay u
 
 Below it, a **relative timestamp** (see §9).
 
-A row shows a small icon for each mark it has: dog-ear and lock; pin and a pending self-destruct, which is a **bomb** icon (the same one as in the editor's status strip).
+A row shows a small icon on the right for each mark it has: dog-ear, pin and lock. A pending self-destruct is not one of them: the **bomb** icon (the same one as in the editor's status strip) and the time left in the strip's compact form (`59m 57s`, `2h 5m`, `1d 3h`) follow the row's age on the same line, e.g. `5 min ago  [bomb] 59m`, in the muted text colour. The line never wraps, with Codex mode on or off, in search results and on a locked row. The bomb's accessible name is the full sentence (*"Self-destructs in 59m 57s"*) and it is a `timer`. The time updates once a second while the list is showing, in place, without redrawing the list. `[Proposed — unconfirmed]` Once the time has passed it reads `now` until the row leaves the list.
 
 Tapping a row opens that QuKi and returns to the editor. **Swiping right-to-left reveals the row's tray of actions** (below). There is no short or long swipe.
 

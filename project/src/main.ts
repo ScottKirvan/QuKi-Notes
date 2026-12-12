@@ -1339,6 +1339,7 @@ async function init(): Promise<void> {
   window.setInterval(() => {
     const now = Date.now();
     statusStrip?.tick(now);
+    if (navigator_.current === "list") listView.tick(now);
     if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
   }, 1000);
 
