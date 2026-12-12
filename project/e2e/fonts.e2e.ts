@@ -98,7 +98,8 @@ async function interfaceMismatches(page: Page, interfaceFamily: string, minimumC
     const found: string[] = [];
     let checked = 0;
     for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-      if (el.closest(".cm-editor") || el.closest("svg") || !el.checkVisibility()) continue;
+      // The Settings text-size preview is a sample of editor text, so it uses the editor fonts like .cm-editor does.
+      if (el.closest(".cm-editor") || el.closest(".font-size-preview") || el.closest("svg") || !el.checkVisibility()) continue;
       const isControl = ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(el.tagName);
       const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
       if (!isControl && !ownText) continue;

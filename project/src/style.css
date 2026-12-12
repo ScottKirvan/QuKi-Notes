@@ -653,6 +653,7 @@ button.settings-row {
    its own explicit `font: inherit` rather than relying on .settings-row's. */
 .codex-mode-toggle,
 .delete-orphaned-images-toggle,
+.numbers-are-tags-toggle,
 .word-count-toggle {
   font: inherit;
 }
