@@ -25,6 +25,7 @@ export interface QuKiMenuEntry extends OrderedAction {
 }
 
 export const MENU_ORDER = {
+  insert: 50,
   properties: 100,
   settings: 200,
   delete: 900,
@@ -46,7 +47,7 @@ const EDGE_GAP = 8;
  * tray. It is a real menu even with a single entry. It opens beside `opener`,
  * closes on a press outside, Escape or Back, and puts focus back on `opener`.
  */
-export function createQuKiMenu(host: HTMLElement, options: { entries: ActionRegistry<QuKiMenuEntry>; backDismiss?: BackDismissStack }): QuKiMenu {
+export function createQuKiMenu(host: HTMLElement, options: { entries: ActionRegistry<QuKiMenuEntry>; backDismiss?: BackDismissStack; label?: string }): QuKiMenu {
   let closeCurrent: (() => void) | null = null;
 
   function open(context: QuKiMenuContext, opener: HTMLElement): void {
@@ -57,7 +58,7 @@ export function createQuKiMenu(host: HTMLElement, options: { entries: ActionRegi
     const menu = document.createElement("div");
     menu.className = "quki-menu";
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "QuKi menu");
+    menu.setAttribute("aria-label", options.label ?? "QuKi menu");
     menu.tabIndex = -1;
 
     const items: HTMLButtonElement[] = [];

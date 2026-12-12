@@ -126,8 +126,9 @@ Actions, in this order:
 2. **New QuKi**
 3. **Help** — opens the help/about dialog
 4. **Send**
-5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
+5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Insert** (§4), **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
    - **Delete** is disabled until the QuKi has been saved at least once, and for a locked QuKi. It sits last, below a separator, away from the other entries, so a mistaken tap can't land on it. **Preserve that ordering.**
+   - **Insert** opens a second small icon-only panel (§4, Insert); it is disabled for a locked QuKi.
    - The list's tray More (…) (§5) opens the same menu with Properties only: the tray already has Delete, and Settings is not a per-QuKi action.
 
 ### Editing surface
@@ -312,6 +313,16 @@ The paste goes in **exactly as plain text**, as before, when:
 - the clipboard carries an image (image paste wins, see STORAGE_CONTRACT.md rule 12);
 - a URL is pasted over selected text (it becomes `[selection](url)`, see the user guide);
 - the paste is made with **Ctrl+Shift+V** (Cmd+Shift+V on macOS). Where that shortcut fires no paste event of its own, the clipboard's text is read and inserted.
+
+### Insert
+
+Insert puts something into the QuKi at the caret. It lives in the More (…) menu (§4, App bar) rather than on the formatting toolbar, which is full. Choosing **Insert** closes the menu and opens a small panel beside More, of the same look as the menu: icon-only, an accessible name on each entry, 44px touch targets, closing on a press outside, Escape or Android Back, and moving between entries with the arrow keys. The entries, in order: **Photo**, **Timestamp**, **Date**. More entries (a link, then others) are added to the panel's registry, not to the panel's code.
+
+- **Photo** opens the system's file chooser for images (on Android, the system's own picker, which normally offers camera and gallery). The chosen file goes through the same path as a pasted image (STORAGE_CONTRACT.md rules 10 to 12): it is written into `media/` under a generated name (the open QuKi's notebook `media/` with Codex mode on) and an ordinary relative `![](media/<name>)` link is inserted at the caret. No permission is needed beyond what a pasted image needs: the chooser hands the app only the file the user picked. No crop, rotate or compression: the file's bytes are stored as they are, exactly as for a pasted image. A file that is not PNG, JPEG, GIF or WebP is refused with a toast rather than stored under a wrong extension.
+- **Timestamp** inserts the local date and time as plain text; **Date** inserts the local date. `[Proposed — unconfirmed]` Formats: `2026-12-12 14:05` (24-hour, no seconds) and `2026-12-12`, in the device's local time zone.
+- An insert goes in at the caret and replaces a selection the way typing does, leaving the caret after the inserted text. The view moves only to keep the caret visible. Undo and redo treat one insert as one step. Auto-save saves it like any edit. Inserting into a blank QuKi (including the welcome screen's) starts it like typing does, with the usual first save.
+- The panel is disabled for a locked QuKi.
+- In edit mode, pressing More must not take focus from the editor, and after an insert the editor has focus again with the keyboard up (the menu itself still takes focus while it is open, as the More menu always has). `[Proposed — unconfirmed]` In reading mode, an insert goes in at the stored caret and the QuKi stays in reading mode (no focus, no keyboard); a tap enters edit mode at the tapped spot, which an insert has no equivalent of.
 
 ### Programmatic updates
 

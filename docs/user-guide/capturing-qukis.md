@@ -14,11 +14,22 @@ Tap <i-lucide-ellipsis /> **More** at the far right of the editor's top bar to o
 
 | Icon | Action |
 | --- | --- |
+| <i-lucide-text-cursor-input /> **Insert** | Opens a small icon-only panel for putting something in at the caret: <i-lucide-image-plus /> **Photo**, <i-lucide-calendar-clock /> **Timestamp** (date and time, like `2026-12-12 14:05`) and <i-lucide-calendar-days /> **Date** (like `2026-12-12`). See [Insert](#insert). Greyed out on a [locked](/user-guide/properties#lock) QuKi. |
 | <i-lucide-sliders-horizontal /> **Properties** | Opens the QuKi's settings: dog-ear, pin, lock, self-destruct, notebook (with Codex mode on), and created and last-changed times. Greyed out until the QuKi has been saved at least once. See [Properties, Lock & Self-destruct](/user-guide/properties). |
 | <i-lucide-settings /> **Settings** | Opens [Settings](/user-guide/settings). |
 | <i-lucide-trash-2 /> **Delete** (red, below a separator) | Moves the QuKi to Trash, placed last below a separator so a stray tap doesn't hit it. Greyed out until the QuKi has been saved at least once, and greyed out when the QuKi is locked. |
 
 Settings and Delete sit inside this menu rather than directly on the top bar. Tap outside the menu or press **Escape** (or Android **Back**) to close it.
+
+### Insert
+
+Open <i-lucide-ellipsis /> **More**, then <i-lucide-text-cursor-input /> **Insert**, and pick what to put in. It goes in where the caret is and replaces any selected text, just as typing would. One Undo takes it back out.
+
+- <i-lucide-image-plus /> **Photo** opens your device's chooser for images (on Android, usually with the camera and your gallery). The photo is stored and linked exactly like a pasted image, with no extra permission. It is stored as it is, not shrunk, so a large photo makes a large file. PNG, JPEG, GIF and WebP photos are supported.
+- <i-lucide-calendar-clock /> **Timestamp** types the local date and time, like `2026-12-12 14:05`.
+- <i-lucide-calendar-days /> **Date** types the local date, like `2026-12-12`.
+
+If you were typing, the keyboard comes back after the insert. If you were only reading, the QuKi stays in reading mode and the insert goes in at the place the caret was last. Tap outside the panel, press **Escape** or Android **Back** to close it without inserting.
 
 ### Spell check
 
