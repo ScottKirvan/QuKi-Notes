@@ -13,7 +13,7 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2 } from "lucide";
+import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, TextCursorInput } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
@@ -61,7 +61,9 @@ import {
 import { keepVisibleTextInPlace } from "./scrollAnchor";
 import { imageResolver } from "./reveal/imageResolver";
 import { createHtmlPastePlugin } from "./pasteHtml";
-import { createImagePastePlugin } from "./pasteImage";
+import { createImageInsertion, createImagePasteHandler, IMAGE_MIME_TO_EXTENSION } from "./pasteImage";
+import { insertTextSpec } from "./insertText";
+import { registerInsertActions } from "./screens/insertActions";
 import { CaretMemory, clampCaret } from "./caretMemory";
 import { AutoSaveController, blankInitialQuKi, type InitialQuKi, type SaveOutcome } from "./persistence";
 import { createWelcome, type Welcome } from "./welcome/welcomeView";
@@ -699,6 +701,13 @@ async function init(): Promise<void> {
     },
   ];
 
+  // The one image path: paste and the Insert panel's Photo both go through it.
+  const imageInsertion = createImageInsertion({
+    writeImage: (bytes, extension) => store.writeImage(bytes, extension, autoSave.currentId),
+    onError: () => {
+      showSaveStatus("Could not insert image — an unexpected error occurred.");
+    },
+  });
   const state = EditorState.create({
     doc: initial.body,
     extensions: [
@@ -737,12 +746,8 @@ async function init(): Promise<void> {
       // STORAGE_CONTRACT.md rule 12 / web-specific "images paste in the
       // same way [as text]": a pasted image is written into the shared
       // media/ folder and its link inserted at the cursor.
-      createImagePastePlugin({
-        writeImage: (bytes, extension) => store.writeImage(bytes, extension, autoSave.currentId),
-        onError: () => {
-          showSaveStatus("Could not paste image — an unexpected error occurred.");
-        },
-      }),
+      createImagePasteHandler(imageInsertion),
+      ...imageInsertion.extensions,
       createHtmlPastePlugin(),
       lockExtension,
       EditorView.lineWrapping,
@@ -1938,6 +1943,53 @@ async function init(): Promise<void> {
   });
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
+  // Whether the editor was in edit mode when More was pressed: the menu takes
+  // focus, so an insert gives it back (and the keyboard) afterwards.
+  let editModeWhenMenuOpened = false;
+  function restoreEditModeAfterInsert(): void {
+    if (editModeWhenMenuOpened) focusEditorAndShowKeyboard();
+  }
+  const photoInput = document.createElement("input");
+  photoInput.type = "file";
+  photoInput.accept = "image/*";
+  photoInput.hidden = true;
+  photoInput.setAttribute("aria-hidden", "true");
+  photoInput.tabIndex = -1;
+  photoInput.dataset.insertPhoto = "";
+  document.body.append(photoInput);
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (file === undefined || isLocked(view.state)) return;
+    if (!(file.type in IMAGE_MIME_TO_EXTENSION)) {
+      showToast("That photo's format isn't supported. Use a PNG, JPEG, GIF or WebP image.", 3000);
+      restoreEditModeAfterInsert();
+      return;
+    }
+    imageInsertion.insertFile(view, file, file.type);
+    restoreEditModeAfterInsert();
+  });
+  const insertEntries = createActionRegistry<QuKiMenuEntry>();
+  registerInsertActions(insertEntries, {
+    isLocked: () => isLocked(view.state),
+    now: () => new Date(),
+    insertText: (text) => {
+      view.dispatch(insertTextSpec(view.state, text));
+      restoreEditModeAfterInsert();
+    },
+    pickPhoto: () => photoInput.click(),
+  });
+  const insertPanel = createQuKiMenu(overlayHost, { entries: insertEntries, backDismiss, label: "Insert" });
+  menuEntries.register({
+    id: "insert",
+    order: MENU_ORDER.insert,
+    label: "Insert",
+    icon: TextCursorInput,
+    sources: ["editor"],
+    disabled: () => isLocked(view.state),
+    run: (context) => insertPanel.open(context, moreBtn),
+  });
+
   const trayActions = createActionRegistry<TrayAction>();
   trayActions.register(createDogEarTrayAction(dogEarDeps));
   trayActions.register(createPinTrayAction(pinDeps));
@@ -2076,7 +2128,10 @@ async function init(): Promise<void> {
   newQuKiBtn.addEventListener("click", () => {
     void startNewQuKi();
   });
+  // Pressing More must not take focus from the editor: losing it drops Android's keyboard.
+  moreBtn.addEventListener("mousedown", (event) => event.preventDefault());
   moreBtn.addEventListener("click", () => {
+    editModeWhenMenuOpened = editModeTracker?.isEditMode() ?? false;
     quKiMenu.open({ source: "editor", id: autoSave.currentId }, moreBtn);
   });
   sendBtn.addEventListener("click", () => {

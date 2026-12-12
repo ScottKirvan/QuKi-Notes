@@ -1,4 +1,4 @@
-import type { ChangeSet } from "@codemirror/state";
+import type { ChangeSet, Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { recordFailure } from "./failureLog";
 
@@ -98,23 +98,27 @@ export function mapPasteRange(range: { from: number; to: number }, change: Chang
   return { from: change.mapPos(range.from, 1), to: change.mapPos(range.to, 1) };
 }
 
+export interface ImageInsertion {
+  /** Keeps pending insertions in step with the document; goes in the editor's extensions. */
+  extensions: Extension[];
+  /** Writes `file` into media/ and inserts its link at the selection as it is now (replacing a selection). */
+  insertFile: (view: EditorView, file: Blob, mimeType: string) => void;
+}
+
 /**
- * A CodeMirror extension: intercepts a paste that carries an image and
- * writes it into the shared media/ folder, then inserts the generated
- * `![](media/<name>)` link as literal text at the cursor position the
- * paste occurred at. Plain-text paste (no image item present) is left
- * completely untouched — the handler returns false and CodeMirror's
- * default paste handling proceeds exactly as before.
+ * The one path an image takes into a QuKi, shared by paste and the Insert
+ * panel's Photo action: write into media/ under a generated name, then
+ * insert the generated `![](media/<name>)` link as literal text at the
+ * insertion point, mapped through whatever the document did meanwhile.
  *
  * media/ is a shared folder at the storage root (StorageBackend.writeImage
  * / OpfsBackend), not per-QuKi, so this works identically whether the
  * current QuKi has never been saved (id: null) or already exists on disk.
  */
-export function createImagePastePlugin(host: ImagePasteHost) {
-  // Every in-flight paste's insertion range, kept current against the live
+export function createImageInsertion(host: ImagePasteHost): ImageInsertion {
+  // Every in-flight insertion's range, kept current against the live
   // document by trackChanges below (see mapPasteRange) until its own
-  // dispatch removes it. A plain mutable object per paste, not a value -
-  // trackChanges updates it in place as changes land.
+  // dispatch removes it.
   const pending = new Set<{ from: number; to: number }>();
 
   const trackChanges = EditorView.updateListener.of((update) => {
@@ -126,7 +130,56 @@ export function createImagePastePlugin(host: ImagePasteHost) {
     }
   });
 
-  const handlePaste = EditorView.domEventHandlers({
+  function insertFile(view: EditorView, file: Blob, mimeType: string): void {
+    // Captured synchronously, then kept current by trackChanges across the async gap below.
+    const { from, to } = view.state.selection.main;
+    const range = { from, to };
+    pending.add(range);
+    const extension = extensionForImageMime(mimeType);
+
+    void (async () => {
+      try {
+        let bytes: Uint8Array;
+        try {
+          bytes = new Uint8Array(await file.arrayBuffer());
+        } catch (error) {
+          console.error("QuKi image paste (reading clipboard file) failed unexpectedly:", error);
+          recordFailure("image-paste-reading-clipboard-file", error);
+          host.onError(error);
+          return;
+        }
+
+        let result: { relativePath: string };
+        try {
+          result = await host.writeImage(bytes, extension);
+        } catch (error) {
+          console.error("QuKi image paste (writeImage) failed unexpectedly:", error);
+          recordFailure("image-paste-writeimage", error);
+          host.onError(error);
+          return;
+        }
+
+        const markdown = `![](${result.relativePath})`;
+        view.dispatch({
+          changes: { from: range.from, to: range.to, insert: markdown },
+          selection: { anchor: range.from + markdown.length },
+        });
+      } finally {
+        pending.delete(range);
+      }
+    })();
+  }
+
+  return { extensions: [trackChanges], insertFile };
+}
+
+/**
+ * A CodeMirror extension: intercepts a paste that carries an image and
+ * inserts it through `insertion`. Plain-text paste (no image item present)
+ * is left completely untouched.
+ */
+export function createImagePasteHandler(insertion: ImageInsertion): Extension {
+  return EditorView.domEventHandlers({
     paste(event, view) {
       const dataTransfer = event.clipboardData;
       if (!dataTransfer) return false;
@@ -134,57 +187,18 @@ export function createImagePastePlugin(host: ImagePasteHost) {
       const item = findImagePasteItem(dataTransfer.items);
       if (!item) return false;
 
-      // Prevent the default paste (which would otherwise insert nothing
-      // useful for an image, or whatever plain-text fallback happened to
-      // ride along) before doing anything async.
+      // Prevent the default paste before doing anything async.
       event.preventDefault();
 
       const file = item.getAsFile();
       if (!file) return true;
-
-      // Captured synchronously, at paste time - then kept current by
-      // trackChanges above across the async gap below, rather than used as
-      // a fixed pair the way the pre-fix version did.
-      const { from, to } = view.state.selection.main;
-      const range = { from, to };
-      pending.add(range);
-      const extension = extensionForImageMime(item.type);
-
-      void (async () => {
-        try {
-          let bytes: Uint8Array;
-          try {
-            bytes = new Uint8Array(await file.arrayBuffer());
-          } catch (error) {
-            console.error("QuKi image paste (reading clipboard file) failed unexpectedly:", error);
-            recordFailure("image-paste-reading-clipboard-file", error);
-            host.onError(error);
-            return;
-          }
-
-          let result: { relativePath: string };
-          try {
-            result = await host.writeImage(bytes, extension);
-          } catch (error) {
-            console.error("QuKi image paste (writeImage) failed unexpectedly:", error);
-            recordFailure("image-paste-writeimage", error);
-            host.onError(error);
-            return;
-          }
-
-          const markdown = `![](${result.relativePath})`;
-          view.dispatch({
-            changes: { from: range.from, to: range.to, insert: markdown },
-            selection: { anchor: range.from + markdown.length },
-          });
-        } finally {
-          pending.delete(range);
-        }
-      })();
-
+      insertion.insertFile(view, file, item.type);
       return true;
     },
   });
+}
 
-  return [handlePaste, trackChanges];
+export function createImagePastePlugin(host: ImagePasteHost): Extension[] {
+  const insertion = createImageInsertion(host);
+  return [createImagePasteHandler(insertion), ...insertion.extensions];
 }
