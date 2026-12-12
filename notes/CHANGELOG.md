@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.28.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.27.0...v0.28.0) (2026-12-12)
+
+
+### Features
+
+* add Teeny and Huge text sizes ([9f4747d](https://github.com/ScottKirvan/QuKi-Notes/commit/9f4747d023a97ad9463435a69ee123bd2498cb1e))
+* carry dog-ear, pin, lock, order, sort time, self-destruct and caret marks in the sidecar ([32d6281](https://github.com/ScottKirvan/QuKi-Notes/commit/32d6281d221c0ab83ae0122b0666ab331407ef0d))
+* Codex mode with lettered, colour-coded notebook tabs ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* dog-ear a QuKi and flip between dog-eared QuKis ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* lock a QuKi against edits ([#617](https://github.com/ScottKirvan/QuKi-Notes/issues/617)) ([5bba93d](https://github.com/ScottKirvan/QuKi-Notes/commit/5bba93d8638f455383ec05d376e3f1dcc00b22e1))
+* notebooks as marked subfolders, with move and copy between them ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* pin QuKis and reorder the list by dragging ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* reopen a QuKi with the caret where it was left ([705ac8f](https://github.com/ScottKirvan/QuKi-Notes/commit/705ac8f1256b53f8ac05db716a02c60745710724))
+* self-destruct a QuKi after a set time ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* swipe tray and a More menu with Properties ([434ccbe](https://github.com/ScottKirvan/QuKi-Notes/commit/434ccbe5ad187bd1b646a8df5ae10deec687e0a9))
+* the CLI and MCP server understand notebooks, marks, locks and self-destruct ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+
+
+### Bug Fixes
+
+* a swipe from a blank QuKi or the welcome screen goes to the first QuKi ([b2013d9](https://github.com/ScottKirvan/QuKi-Notes/commit/b2013d916880e1dd2e03844fd1412e68463ecab2))
+* flipping with no QuKis dog-eared follows the QuKi list's order ([6c54778](https://github.com/ScottKirvan/QuKi-Notes/commit/6c54778b7aa0da4166181bd3feb5f3855895f023))
+* the Codex mode Learn more link opens the notebooks guide ([145a8e1](https://github.com/ScottKirvan/QuKi-Notes/commit/145a8e19b56ae48f2d6e1d5d925ab5624f78ffc9))
+* wait for the blank QuKi after New QuKi in the formatting toolbar e2e ([70a62d8](https://github.com/ScottKirvan/QuKi-Notes/commit/70a62d8cb065a4774382dc34eb5fbee9f2a69452))
+
 ## [0.27.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.26.1...v0.27.0) (2026-11-27)
 
 
