@@ -10,6 +10,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell 
 // read the .d.ts from.
 import type { FailureInput, FailureLogStore, FailureRecorder, StorageBackend } from 'quki-core' with { 'resolution-mode': 'import' };
 
+import { openableExternalUrl } from './externalLink.js';
 import {
   folderFromOpenResult,
   folderFromSaveResult,
@@ -515,7 +516,7 @@ function attachWindowBoundsPersistence(win: BrowserWindow, prefsStore: Preferenc
  */
 function attachExternalLinkHandling(win: BrowserWindow): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    openExternalIfSafe(url);
     return { action: 'deny' };
   });
 
@@ -530,9 +531,18 @@ function attachExternalLinkHandling(win: BrowserWindow): void {
     const currentOrigin = new URL(win.webContents.getURL()).origin;
     if (targetOrigin !== currentOrigin) {
       event.preventDefault();
-      void shell.openExternal(url);
+      openExternalIfSafe(url);
     }
   });
+}
+
+function openExternalIfSafe(url: string): void {
+  const safe = openableExternalUrl(url);
+  if (safe === null) {
+    console.warn('QuKi refused to open a link with an unsupported scheme');
+    return;
+  }
+  void shell.openExternal(safe);
 }
 
 function attachSpellingMenu(win: BrowserWindow): void {
