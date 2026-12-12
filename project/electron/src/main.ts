@@ -3,6 +3,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
 // quki-core is ESM-only; under Node16 module resolution a CommonJS file
 // importing *types* from an ESM package must say which condition
 // ("import") to resolve them under (TS1542) - this has no runtime effect,
@@ -11,6 +12,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell 
 import type { FailureInput, FailureLogStore, FailureRecorder, StorageBackend } from 'quki-core' with { 'resolution-mode': 'import' };
 
 import { openableExternalUrl } from './externalLink.js';
+import { buildContentSecurityPolicy, isPathInside, isTrustedIpcSender } from './security.js';
 import {
   folderFromOpenResult,
   folderFromSaveResult,
@@ -141,8 +143,43 @@ process.on('unhandledRejection', (reason) => {
   console.error('QuKi unhandled rejection in the main process:', reason);
 });
 
+/** The page the app itself loaded into its main window; only it may use the IPC channels. */
+let trustedRendererOrigin: string | null = null;
+let mainWindowContents: WebContents | null = null;
+
+function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const frame = event.senderFrame;
+  return isTrustedIpcSender({
+    senderUrl: frame ? frame.url : null,
+    ownOrigin: trustedRendererOrigin,
+    fromMainWindow: mainWindowContents !== null && event.sender === mainWindowContents,
+    fromMainFrame: frame !== null && frame === event.sender.mainFrame,
+  });
+}
+
+function handleIpc(channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown): void {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedSender(event)) {
+      console.warn(`QuKi refused an IPC call from an untrusted sender on ${channel}`);
+      throw new Error('Untrusted IPC sender');
+    }
+    return listener(event, ...args);
+  });
+}
+
+function onIpc(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
+  ipcMain.on(channel, (event, ...args) => {
+    if (!isTrustedSender(event)) {
+      console.warn(`QuKi refused an IPC message from an untrusted sender on ${channel}`);
+      event.returnValue = null;
+      return;
+    }
+    listener(event, ...args);
+  });
+}
+
 function registerFailureLogIpc(): void {
-  ipcMain.on(FAILURE_LOG_CHANNELS.append, (_event, entry: unknown) => {
+  onIpc(FAILURE_LOG_CHANNELS.append, (_event, entry: unknown) => {
     void failureLogReady.then(() => {
       try {
         void failureLogStore?.append(entry as never);
@@ -151,11 +188,11 @@ function registerFailureLogIpc(): void {
       }
     });
   });
-  ipcMain.handle(FAILURE_LOG_CHANNELS.read, async () => {
+  handleIpc(FAILURE_LOG_CHANNELS.read, async () => {
     await failureLogReady;
     return failureLogStore ? failureLogStore.read() : [];
   });
-  ipcMain.handle(FAILURE_LOG_CHANNELS.clear, async () => {
+  handleIpc(FAILURE_LOG_CHANNELS.clear, async () => {
     await failureLogReady;
     await failureLogStore?.clear();
   });
@@ -163,7 +200,7 @@ function registerFailureLogIpc(): void {
 
 /** Posts a problem report to the relay from this process, when the user taps Send (never anywhere else, never automatically). */
 function registerReportIpc(): void {
-  ipcMain.handle(REPORT_CHANNELS.send, (_event, body: unknown) =>
+  handleIpc(REPORT_CHANNELS.send, (_event, body: unknown) =>
     postReport(body, (url, init) => net.fetch(url, init), reportRelayUrl(process.env)),
   );
 }
@@ -186,29 +223,29 @@ function requireBackend(): StorageBackend {
 }
 
 function registerStorageIpc(): void {
-  ipcMain.handle(STORAGE_CHANNELS.readText, (_event, relPath: string) => requireBackend().readText(relPath));
-  ipcMain.handle(STORAGE_CHANNELS.writeTextAtomic, (_event, relPath: string, content: string) =>
+  handleIpc(STORAGE_CHANNELS.readText, (_event, relPath: string) => requireBackend().readText(relPath));
+  handleIpc(STORAGE_CHANNELS.writeTextAtomic, (_event, relPath: string, content: string) =>
     requireBackend().writeTextAtomic(relPath, content),
   );
-  ipcMain.handle(STORAGE_CHANNELS.readBinary, (_event, relPath: string) => requireBackend().readBinary(relPath));
-  ipcMain.handle(STORAGE_CHANNELS.writeBinaryAtomic, (_event, relPath: string, content: Uint8Array) =>
+  handleIpc(STORAGE_CHANNELS.readBinary, (_event, relPath: string) => requireBackend().readBinary(relPath));
+  handleIpc(STORAGE_CHANNELS.writeBinaryAtomic, (_event, relPath: string, content: Uint8Array) =>
     requireBackend().writeBinaryAtomic(relPath, content),
   );
-  ipcMain.handle(STORAGE_CHANNELS.remove, (_event, relPath: string) => requireBackend().remove(relPath));
-  ipcMain.handle(STORAGE_CHANNELS.rename, (_event, fromRelPath: string, toRelPath: string) =>
+  handleIpc(STORAGE_CHANNELS.remove, (_event, relPath: string) => requireBackend().remove(relPath));
+  handleIpc(STORAGE_CHANNELS.rename, (_event, fromRelPath: string, toRelPath: string) =>
     requireBackend().rename(fromRelPath, toRelPath),
   );
-  ipcMain.handle(STORAGE_CHANNELS.exists, (_event, relPath: string) => requireBackend().exists(relPath));
-  ipcMain.handle(STORAGE_CHANNELS.stat, (_event, relPath: string) => requireBackend().stat(relPath));
-  ipcMain.handle(STORAGE_CHANNELS.listDir, (_event, relDir: string) => requireBackend().listDir(relDir));
-  ipcMain.handle(STORAGE_CHANNELS.mkdirp, (_event, relDir: string) => requireBackend().mkdirp(relDir));
+  handleIpc(STORAGE_CHANNELS.exists, (_event, relPath: string) => requireBackend().exists(relPath));
+  handleIpc(STORAGE_CHANNELS.stat, (_event, relPath: string) => requireBackend().stat(relPath));
+  handleIpc(STORAGE_CHANNELS.listDir, (_event, relDir: string) => requireBackend().listDir(relDir));
+  handleIpc(STORAGE_CHANNELS.mkdirp, (_event, relDir: string) => requireBackend().mkdirp(relDir));
 
   // See storageIpc.ts: resolvePath is the one StorageBackend method that is
   // synchronous by contract, so it can't go through ipcMain.handle (always
   // async). sendSync blocks the renderer until this returns, which is
   // acceptable here because it is called once per image paste/write, not on
   // a hot path.
-  ipcMain.on(RESOLVE_PATH_SYNC_CHANNEL, (event, relPath: string) => {
+  onIpc(RESOLVE_PATH_SYNC_CHANNEL, (event, relPath: string) => {
     try {
       const value = requireBackend().resolvePath(relPath);
       event.returnValue = { ok: true, value } satisfies ResolvePathSyncResult;
@@ -222,7 +259,7 @@ function registerStorageIpc(): void {
 }
 
 function registerSetupIpc(prefsStore: PreferencesStore): void {
-  ipcMain.handle(SETUP_CHANNELS.getState, () => ({
+  handleIpc(SETUP_CHANNELS.getState, () => ({
     chosen: backend !== undefined,
     path: currentRoot,
     // Electron has no genuinely private, uninstall-erased storage tier at
@@ -247,18 +284,18 @@ function registerSetupIpc(prefsStore: PreferencesStore): void {
   // every read/write would fail - so declining is wired to quitting
   // cleanly instead of falling through into a broken editor. The user can
   // just relaunch once the location is reachable again.
-  ipcMain.handle(SETUP_CHANNELS.quit, () => {
+  handleIpc(SETUP_CHANNELS.quit, () => {
     app.quit();
   });
 
-  ipcMain.handle(SETUP_CHANNELS.chooseAppStorage, async () => {
+  handleIpc(SETUP_CHANNELS.chooseAppStorage, async () => {
     const dir = resolveAppStorageDir();
     await setBackendRoot(dir);
     prefsStore.setStorageLocation(dir);
     return dir;
   });
 
-  ipcMain.handle(SETUP_CHANNELS.chooseFilesystem, async () => {
+  handleIpc(SETUP_CHANNELS.chooseFilesystem, async () => {
     // Test-only seam (see e2e/electron.e2e.ts): Playwright cannot drive an
     // OS-native directory picker, so a test run sets this env var to stand
     // in for the user's choice instead of opening the real dialog. Empty
@@ -285,8 +322,8 @@ function registerSetupIpc(prefsStore: PreferencesStore): void {
 
   // BEHAVIOR_SPEC.md §4: the mode toggle's plain-text/rendered choice
   // "persists across launches".
-  ipcMain.handle(SETUP_CHANNELS.getPlainTextMode, () => prefsStore.read().plainTextMode);
-  ipcMain.handle(SETUP_CHANNELS.setPlainTextMode, (_event, plainTextMode: boolean) => {
+  handleIpc(SETUP_CHANNELS.getPlainTextMode, () => prefsStore.read().plainTextMode);
+  handleIpc(SETUP_CHANNELS.setPlainTextMode, (_event, plainTextMode: boolean) => {
     prefsStore.setPlainTextMode(plainTextMode);
   });
 }
@@ -297,7 +334,7 @@ function registerSetupIpc(prefsStore: PreferencesStore): void {
  * just needs a native "Save As" destination and a real write.
  */
 function registerExportIpc(prefsStore: PreferencesStore): void {
-  ipcMain.handle(EXPORT_CHANNELS.saveExport, async (_event, bytes: Uint8Array, defaultFileName: string) => {
+  handleIpc(EXPORT_CHANNELS.saveExport, async (_event, bytes: Uint8Array, defaultFileName: string) => {
     // Test-only seam, matching SETUP_CHANNELS.chooseFilesystem's
     // QUKI_TEST_FORCE_DIALOG_PATH above: Playwright cannot drive an
     // OS-native save dialog. Empty string stands in for cancelling it.
@@ -327,7 +364,7 @@ function registerExportIpc(prefsStore: PreferencesStore): void {
  * handed back to the renderer, which writes them into a new notebook.
  */
 function registerNotebookIpc(prefsStore: PreferencesStore): void {
-  ipcMain.handle(NOTEBOOK_CHANNELS.pickFolder, async () => {
+  handleIpc(NOTEBOOK_CHANNELS.pickFolder, async () => {
     // Test-only seam, as QUKI_TEST_FORCE_DIALOG_PATH above. Empty string stands in for cancelling.
     const forcedPath = process.env.QUKI_TEST_FORCE_IMPORT_FOLDER_PATH;
     let selected: string | null;
@@ -373,10 +410,17 @@ function serveRendererDist(): Promise<{ server: http.Server; url: string }> {
       reject(new Error(`Renderer build not found at ${RENDERER_DIST_DIR} - run "npm run build" in project/ first`));
       return;
     }
+    const csp = buildContentSecurityPolicy(fs.readFileSync(path.join(RENDERER_DIST_DIR, 'index.html'), 'utf8'));
     const server = http.createServer((req, res) => {
-      const reqPath = (req.url ?? '/').split('?')[0]!;
+      let reqPath: string;
+      try {
+        reqPath = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+      } catch {
+        res.writeHead(400).end();
+        return;
+      }
       const filePath = path.join(RENDERER_DIST_DIR, reqPath === '/' ? 'index.html' : reqPath);
-      if (!filePath.startsWith(RENDERER_DIST_DIR)) {
+      if (!isPathInside(RENDERER_DIST_DIR, filePath)) {
         res.writeHead(403).end();
         return;
       }
@@ -386,9 +430,17 @@ function serveRendererDist(): Promise<{ server: http.Server; url: string }> {
           return;
         }
         const ext = path.extname(filePath);
-        res.writeHead(200, { 'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream' });
+        res.writeHead(200, {
+          'content-type': CONTENT_TYPES[ext] ?? 'application/octet-stream',
+          'content-security-policy': csp,
+          'x-content-type-options': 'nosniff',
+        });
         res.end(data);
       });
+    });
+    server.on('error', (error) => {
+      console.error('QuKi renderer server error:', error);
+      recordMainFailure({ kind: 'error', op: 'renderer-server', error });
     });
     server.listen(0, '127.0.0.1', () => {
       const address = server.address();
@@ -586,12 +638,15 @@ function attachQuitFlush(win: BrowserWindow): void {
       if (closeApproved) return;
       closeApproved = true;
       clearTimeout(timeoutId);
-      ipcMain.removeListener(APP_LIFECYCLE_CHANNELS.flushComplete, finish);
+      ipcMain.removeListener(APP_LIFECYCLE_CHANNELS.flushComplete, onFlushComplete);
       win.close();
+    };
+    const onFlushComplete = (event: IpcMainEvent): void => {
+      if (isTrustedSender(event)) finish();
     };
 
     const timeoutId = setTimeout(finish, QUIT_FLUSH_TIMEOUT_MS);
-    ipcMain.once(APP_LIFECYCLE_CHANNELS.flushComplete, finish);
+    ipcMain.on(APP_LIFECYCLE_CHANNELS.flushComplete, onFlushComplete);
 
     if (win.webContents.isDestroyed()) {
       finish();
@@ -622,11 +677,14 @@ async function createWindow(prefsStore: PreferencesStore): Promise<BrowserWindow
   // Vite dev-server workflow (see project/scripts/electron-dev.mjs): when
   // set, load the live dev server instead of the static production build.
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
+  mainWindowContents = win.webContents;
   if (devServerUrl) {
+    trustedRendererOrigin = new URL(devServerUrl).origin;
     await win.loadURL(devServerUrl);
   } else {
     const { server, url } = await serveRendererDist();
     rendererServer = server;
+    trustedRendererOrigin = new URL(url).origin;
     await win.loadURL(url);
   }
 
