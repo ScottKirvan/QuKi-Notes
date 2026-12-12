@@ -84,7 +84,7 @@ IDs are file names without `.md`, as in the [CLI](/command-line/cli). Every resu
 | `quki_empty_trash` | `notebook` or `allNotebooks: true` (one is required); `deleteOrphanedImages` (default `true`) | `deletedCount` | **Permanent** |
 | `quki_purge_expired_trash` | `notebook` (optional); `deleteOrphanedImages` (default `true`) | `purged`: `[{ notebookId, id }]` for QuKis trashed 30+ days ago | **Permanent** |
 | `quki_write_image` | `bytesBase64`, `extension` (e.g. `png`); `notebook` (optional, default `"main"`) | `relativePath` to use in `![](…)`, plus `absolutePath` | Yes |
-| `quki_export` | `outputPath` | `path`, `activeCount`, `trashCount`, `mediaCount` — writes the whole library (every notebook included) as a `.tar.gz` to `outputPath` | Yes (writes archive) |
+| `quki_export` | `outputPath` | `path`, `activeCount`, `trashCount`, `mediaCount` — writes the whole library (every notebook included) as a `.tar.gz` to `outputPath`, which must end in `.tar.gz` or `.tgz`, must not exist yet and must be in an existing folder | Yes (writes archive) |
 
 ### Saving and conflicts
 
@@ -104,6 +104,6 @@ A failed tool call returns an error result (`isError: true`) whose text starts w
 
 ### Limits
 
-- **`quki_export` writes straight to `outputPath` on disk** rather than returning archive bytes inline, so large libraries with images never overflow tool-result limits.
+- **`quki_export` writes straight to `outputPath` on disk** rather than returning archive bytes inline, so large libraries with images never overflow tool-result limits. It never overwrites an existing file and creates no folders: an existing path or a name without a `.tar.gz` or `.tgz` ending returns an error.
 - **30-day Trash purge isn't run on a schedule.** Self-destruct timers move expired QuKis *into* Trash on every tool call, whereas `quki_purge_expired_trash` (removing QuKis in Trash for 30+ days) runs only when called or when the app starts.
 - **`quki_write_image` only stores the image.** Add the returned `relativePath` to a QuKi in the same notebook with `quki_save` to show it.

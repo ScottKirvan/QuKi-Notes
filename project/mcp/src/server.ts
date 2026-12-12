@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -49,6 +49,15 @@ function ok(value: object): ToolResult {
     content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
     structuredContent: value as Record<string, unknown>,
   };
+}
+
+function hasArchiveExtension(outputPath: string): boolean {
+  const lower = outputPath.toLowerCase();
+  return lower.endsWith('.tar.gz') || lower.endsWith('.tgz');
+}
+
+function exportExistsError(outputPath: string): Error {
+  return new Error(`A file already exists at ${outputPath}. Choose a new file name; quki_export never overwrites.`);
 }
 
 function errorResult(err: unknown): ToolResult {
@@ -461,17 +470,27 @@ export function createServer(rootDir: string): McpServer {
         'configuration and every image in media/ - as one gzipped tar archive mirroring the QuKi folder layout, and ' +
         'writes it to outputPath. This is the backup and migration story. The archive is written straight to disk and ' +
         'never returned inline: a real library (especially with images) can easily exceed a tool result size limit, so ' +
-        'only counts and the path come back.',
+        'only counts and the path come back. The path must end in .tar.gz or .tgz, must not already exist (an existing ' +
+        'file is never overwritten: choose a new name) and its folder must already exist.',
       inputSchema: {
-        outputPath: z.string().describe('Absolute (or cwd-relative) filesystem path to write the .tar.gz archive to.'),
+        outputPath: z
+          .string()
+          .describe('Absolute (or cwd-relative) path of a NEW file ending in .tar.gz or .tgz, in an existing folder.'),
       },
       outputSchema: exportOutputShape,
       annotations: writes,
     },
     ({ outputPath }) =>
       wrap(async () => {
+        if (!hasArchiveExtension(outputPath)) throw new Error('outputPath must end in .tar.gz or .tgz');
+        if (existsSync(outputPath)) throw exportExistsError(outputPath);
         const result = await store.exportLibrary();
-        writeFileSync(outputPath, result.bytes);
+        try {
+          writeFileSync(outputPath, result.bytes, { flag: 'wx' });
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw exportExistsError(outputPath);
+          throw err;
+        }
         return ok({
           path: outputPath,
           activeCount: result.activeCount,

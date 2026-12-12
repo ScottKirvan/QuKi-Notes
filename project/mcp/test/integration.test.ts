@@ -146,6 +146,38 @@ describe('quki-mcp server (end-to-end over stdio)', () => {
     await fsp.rm(outputPath, { force: true });
   });
 
+  it('quki_export refuses a path without an archive extension and writes nothing', async () => {
+    const outputPath = path.join(dir, '..', `${path.basename(dir)}-export.txt`);
+    const result = await client.callTool({ name: 'quki_export', arguments: { outputPath } });
+    expect(result.isError).toBe(true);
+    expect((result.content as Array<{ text: string }>)[0]?.text).toContain('.tar.gz');
+    await expect(fsp.stat(outputPath)).rejects.toThrow();
+  });
+
+  it('quki_export never overwrites an existing file', async () => {
+    for (const suffix of ['-keep.tar.gz', '-keep.tgz']) {
+      const outputPath = path.join(dir, '..', `${path.basename(dir)}${suffix}`);
+      await fsp.writeFile(outputPath, 'precious');
+      const result = await client.callTool({ name: 'quki_export', arguments: { outputPath } });
+      expect(result.isError).toBe(true);
+      expect((result.content as Array<{ text: string }>)[0]?.text).toContain('Choose a new file name');
+      expect(await fsp.readFile(outputPath, 'utf8')).toBe('precious');
+      await fsp.rm(outputPath, { force: true });
+    }
+  });
+
+  it('quki_export creates no folders and accepts a .tgz name', async () => {
+    const missing = path.join(dir, '..', `${path.basename(dir)}-nofolder`, 'a.tar.gz');
+    const failed = await client.callTool({ name: 'quki_export', arguments: { outputPath: missing } });
+    expect(failed.isError).toBe(true);
+    await expect(fsp.stat(path.dirname(missing))).rejects.toThrow();
+
+    const outputPath = path.join(dir, '..', `${path.basename(dir)}-ok.tgz`);
+    const ok = await client.callTool({ name: 'quki_export', arguments: { outputPath } });
+    expect(ok.isError).toBeFalsy();
+    await fsp.rm(outputPath, { force: true });
+  });
+
   it('quki_write_image refuses an extension that is not 1 to 10 letters or digits', async () => {
     const bytesBase64 = Buffer.from([1, 2, 3]).toString('base64');
     for (const extension of ['../x', 'a/b', '', 'a'.repeat(11)]) {
