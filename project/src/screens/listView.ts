@@ -9,6 +9,7 @@ import type { ActionRegistry } from "./actionRegistry";
 import { setIconButton } from "./icons";
 import { attachRowDrag } from "./rowDrag";
 import { createRowMarks } from "./rowMarks";
+import { createRowSelfDestruct, tickRowSelfDestructs } from "./rowSelfDestruct";
 import { attachSwipeTray } from "./swipeTray";
 import type { TrayAction } from "./trayActions";
 
@@ -36,9 +37,12 @@ export interface ListViewCallbacks {
 export interface ListView {
   element: HTMLElement;
   /** BEHAVIOR_SPEC.md §5: "The list refreshes from the folder each time it opens." */
-  open: () => Promise<void>;
+  /** `query` fills the search box before the list reads the folder (a tapped #tag, BEHAVIOR_SPEC.md §4 "Tags"). */
+  open: (query?: string) => Promise<void>;
   /** Re-reads the folder for the rows on screen, keeping the search text. */
   reload: () => Promise<void>;
+  /** Redraws the self-destruct times on screen in place; main.ts calls it once a second while the list is showing. */
+  tick: (now: number) => void;
 }
 
 function showHighlighted(target: HTMLElement, text: string, highlights: readonly SnippetRange[]): void {
@@ -182,7 +186,12 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
     const time = document.createElement("div");
     time.className = "list-row-time";
-    time.textContent = formatRelativeTime(item.modifiedAt);
+    const age = document.createElement("span");
+    age.className = "list-row-age";
+    age.textContent = formatRelativeTime(item.modifiedAt);
+    time.append(age);
+    const bomb = createRowSelfDestruct(item.marks, Date.now());
+    if (bomb !== null) time.append(bomb);
 
     const rowMarks = createRowMarks(item.marks);
     main.append(preview);
@@ -264,13 +273,14 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
   return {
     element: container,
-    open: async (): Promise<void> => {
-      searchInput.value = "";
-      currentQuery = "";
+    open: async (query = ""): Promise<void> => {
+      searchInput.value = query;
+      currentQuery = query.trim();
       await callbacks.beforeOpen?.();
       await callbacks.notebookTabs?.refresh();
       await refresh();
     },
     reload: refresh,
+    tick: (now) => tickRowSelfDestructs(listBody, now),
   };
 }

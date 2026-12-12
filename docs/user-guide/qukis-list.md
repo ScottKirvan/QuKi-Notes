@@ -15,7 +15,7 @@ On Android, the system Back also brings you back to the list from a QuKi you ope
 Each row in the QuKi list shows:
 
 - **A preview**: the first line that isn't blank, with any leading `#` heading markers removed, cut off at 80 characters. A QuKi with no text shows `(empty)`.
-- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, <i-lucide-timer /> self-destruct timer set, and <i-lucide-lock /> locked.
+- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, and <i-lucide-lock /> locked.
 - **When it was last changed**:
 
 | Age                 | Shown as       |
@@ -26,6 +26,8 @@ Each row in the QuKi list shows:
 | 24 to 48 hours      | `Yesterday`    |
 | Older, this year    | `May 14`       |
 | Older, earlier year | `May 14, 2025` |
+
+If the QuKi has a [self-destruct](/user-guide/properties#self-destruct) timer, a <i-lucide-bomb /> bomb and the time left follow the age, for example "5 min ago <i-lucide-bomb /> 59m". It counts down while the list is open.
 
 ::: info
 A QuKi whose file can't be read also shows `(empty)` in the list, so an `(empty)` row isn't proof the file is blank.
@@ -59,6 +61,8 @@ While you're searching, each row shows why the QuKi matched, with the matching w
 - If the match is further down, the row still shows the first line as its title, and underneath, in lighter text, the line where your search first matches.
 
 Formatting marks such as `**`, `#` or `- ` are left out of the matching line, and a long line is cut down to the part around the match, with `…` where it was cut.
+
+Tapping a `#tag` in a QuKi opens the list with that tag already in the search box, and it searches like any other text: `#work` also finds `#workshop`. See [Capturing QuKis → Tags](/user-guide/capturing-qukis#tags).
 
 If nothing matches, the list says `No results for "…"`. Clear the box to see everything again. The search box resets each time you open the list.
 

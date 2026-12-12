@@ -70,18 +70,21 @@ async function main(): Promise<void> {
 
     // --- Set 1 hour: countdown at the bottom of the editor, icon on the row ---
     await typeQuKi(page, "short lived");
-    const countdown = page.locator("#expiry-countdown");
+    const countdown = page.locator(".status-timer");
     assert(!(await countdown.isVisible()), "a QuKi with no self-destruct shows no countdown");
     await choose(page, "1h");
     assert(await countdown.isVisible(), "the countdown must show once a duration is chosen");
     let text = (await countdown.textContent()) ?? "";
-    assert(/^Self-destructs in (59m \d\ds|1h 0m)$/.test(text), `1 hour must count down from about an hour, got "${text}"`);
+    assert(/^(59m \d\ds|1h 0m)$/.test(text), `1 hour must count down from about an hour, got "${text}"`);
+    assert((await countdown.getAttribute("role")) === "timer", "the bomb slot is a timer");
+    assert(/^Self-destructs in /.test((await countdown.getAttribute("aria-label")) ?? ""), "the accessible name keeps the full sentence");
+    assert((await countdown.locator("svg").count()) === 1, "the bomb slot has the bomb icon");
     const box = await countdown.boundingBox();
     const host = await page.locator("#editor-host").boundingBox();
     assert(box !== null && host !== null && box.y + box.height > host.y + host.height - 60, "the countdown must sit at the bottom of the editor");
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-editor-countdown.png` });
     let list = await showList(page);
-    assert((await list.locator(".list-row .list-row-mark[data-mark=self-destruct]").count()) === 1, "the row must show the self-destruct icon");
+    assert((await list.locator(".list-row .list-row-bomb").count()) === 1, "the row must show the self-destruct icon");
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-list-row.png` });
     await backToEditor(page);
     console.log(`${tag} PASS: 1 hour shows a countdown in the editor and an icon on the row`);
@@ -115,19 +118,19 @@ async function main(): Promise<void> {
     await page.waitForSelector(".cm-content");
     list = await showList(page);
     const row = list.locator(".list-row", { hasText: "short lived" });
-    assert((await row.locator(".list-row-mark[data-mark=self-destruct]").count()) === 1, "the self-destruct must survive a reload");
+    assert((await row.locator(".list-row-bomb").count()) === 1, "the self-destruct must survive a reload");
     await row.locator(".list-row-content").click({ position: { x: 150, y: 20 } });
     await page.waitForSelector("#view-editor:not([hidden])");
     await page.waitForTimeout(300);
     text = (await countdown.textContent()) ?? "";
-    assert(/^Self-destructs in 1d 23h$|^Self-destructs in 2d 0h$/.test(text), `the countdown must survive a reload, got "${text}"`);
+    assert(/^(1d 23h|2d 0h)$/.test(text), `the countdown must survive a reload, got "${text}"`);
     console.log(`${tag} PASS: the self-destruct persists across a reload`);
 
     // --- Never cancels ---
     await choose(page, "never");
     assert(!(await countdown.isVisible()), "Never must hide the countdown");
     list = await showList(page);
-    assert((await list.locator(".list-row .list-row-mark[data-mark=self-destruct]").count()) === 0, "Never must remove the row's icon");
+    assert((await list.locator(".list-row .list-row-bomb").count()) === 0, "Never must remove the row's icon");
     await backToEditor(page);
     dialog = await openProperties(page);
     assert((await dialog.locator(".properties-self-destruct-status").textContent()) === "Never", "Properties must read Never");

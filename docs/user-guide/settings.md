@@ -8,7 +8,11 @@ Open Settings from <i-lucide-ellipsis /> **More** → <i-lucide-settings /> **Se
 
 **Text size** sets how big the text in the QuKi editor is, in six fixed steps: **Teeny** (12px), **Small** (14px), **Normal** (16px, the default), **Large** (19px), **Extra large** (22px) and **Huge** (26px). The change applies straight away, and QuKi Notes remembers it next time. Headings, list and quote indentation, and the space kept clear above the toolbar grow and shrink with it. It changes the editor only, not the QuKi list or Settings.
 
-**Word and character count** shows a small count of the QuKi's words and characters in the editor's lower right corner. It's off until you turn it on. See [Capturing QuKis → Word and character count](/user-guide/capturing-qukis#word-and-character-count).
+Under the Text size choice, a sample (a heading, some text, a list line and a line of code) shows what the chosen step looks like, so you can compare steps before going back to your QuKi. Choose a step from the list, or use the **A−** and **A+** buttons to move one step at a time.
+
+You can also change the size without coming here: pinch the text in the QuKi editor, or on a computer hold `Ctrl` and turn the mouse wheel. See [Capturing QuKis → Text size](/user-guide/capturing-qukis#text-size).
+
+**Word and character count** shows a small count of the QuKi's words and characters in the editor's bottom strip, on the right. It's off until you turn it on. See [Capturing QuKis → Word and character count](/user-guide/capturing-qukis#word-and-character-count).
 
 ## Storage
 
@@ -38,6 +42,8 @@ QuKis in the web version stay in that one browser on that one device. To keep a 
 **Trash** opens the Trash screen. See [QuKi List → Trash](/user-guide/qukis-list#trash).
 
 **Delete orphaned images** automatically removes image files in `media` that no active or trashed QuKi links to any more. It's on by default.
+
+**Treat numbers like #2026 as tags** is off by default: a `#` followed only by digits is plain text. Turn it on and `#2026` is a tag too, drawn as one and opening the search when tapped. It applies at once. See [Capturing QuKis → Tags](/user-guide/capturing-qukis#tags).
 
 **New QuKi after being away** starts a fresh, blank QuKi when you come back to QuKi Notes after it has been out of sight for a while, so it's ready for your next thought. Choose **After 2 minutes** (the default), **5**, **15** or **30 minutes**, or **Off**. See [Capturing QuKis → Coming back after being away](/user-guide/capturing-qukis#coming-back-after-being-away).
 

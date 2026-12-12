@@ -208,6 +208,8 @@ export function createEditModeTracker(
   initialEditMode: boolean,
   onChange: (isEditMode: boolean, signal: EditModeSignal) => void,
   windowSignals: WindowSignals,
+  /** True while another field of the app (the find bar) owns the keyboard: its show and hide say nothing about editing. */
+  keyboardIsElsewhere: () => boolean = () => false,
 ): EditModeTracker {
   let editMode = initialEditMode;
 
@@ -225,6 +227,7 @@ export function createEditModeTracker(
   if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) {
     let popupState = initialPopupFocusState;
     const apply = (event: PopupFocusEvent): void => {
+      if (event.kind === "keyboardHide" && keyboardIsElsewhere()) return;
       const result = decidePopupFocus(popupState, event);
       popupState = result.state;
       if (result.action === "enterEditMode") setEditMode(true, "keyboard");
@@ -237,7 +240,9 @@ export function createEditModeTracker(
       editorFocused: view.hasFocus,
     });
 
-    const showHandle = Keyboard.addListener("keyboardDidShow", () => setEditMode(true, "keyboard"));
+    const showHandle = Keyboard.addListener("keyboardDidShow", () => {
+      if (!keyboardIsElsewhere()) setEditMode(true, "keyboard");
+    });
     const hideHandle = Keyboard.addListener("keyboardDidHide", () => apply({ kind: "keyboardHide", ...pageAndEditor() }));
     const removeWindowFocus = windowSignals.onWindowFocusChanged((hasFocus) =>
       apply({ kind: hasFocus ? "windowFocus" : "windowBlur", ...pageAndEditor() }),

@@ -29,8 +29,10 @@ body.theme-dark {
   /* github.com dark selection, measured from a phone screenshot: blends to #33649C on #010409 */
   --text-selection: rgba(88, 166, 255, 0.6);
   --text-highlight-bg: rgba(255, 208, 0, 0.4);
+  --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #71b7ff;
+  --tag-color: #71b7ff;
   --blockquote-border-color: #7a828e;
   /* Obsidian's callout colours are RGB triples. GitHubDHC sets these colours
      per callout type (.callout[data-callout=...]) rather than on these
@@ -96,8 +98,10 @@ body.theme-light {
   --text-error: #cf222e;
   --text-selection: rgba(9, 108, 220, 0.2);
   --text-highlight-bg: rgba(255, 208, 0, 0.4);
+  --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #0969da;
+  --tag-color: #0969da;
   --blockquote-border-color: #6e7781;
   /* github.com's light alert colours: GitHubDHC uses its dark colours in both
      schemes, which are too pale to read on white. */
@@ -500,6 +504,19 @@ body {
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.list-row-bomb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .settings-body {
@@ -553,12 +570,90 @@ button.settings-row {
   color: var(--text-normal);
 }
 
+.settings-select.font-size-select {
+  min-height: 44px;
+}
+
+.font-size-stepper {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.font-size-step {
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.font-size-step:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.font-size-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.font-size-readout {
+  flex: 1;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* The sample is sized like the editor's text: the same line height and the same em ratios. */
+.font-size-preview {
+  margin: 8px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.font-size-preview p {
+  margin: 0 0 0.5em;
+}
+
+.font-size-preview p:last-child {
+  margin-bottom: 0;
+}
+
+.font-size-preview-heading {
+  font-size: 1.6em;
+  font-weight: 700;
+}
+
+.font-size-preview-item {
+  display: flex;
+}
+
+.font-size-preview-bullet {
+  flex: none;
+  width: 1.5em;
+}
+
+.font-size-preview-code code {
+  font-family: var(--font-monospace);
+  font-size: 0.85em;
+}
+
 /* A checkbox <input> doesn't inherit its enclosing .settings-row's font the
    way plain text does - browsers give form controls their own UA default
    font unless told otherwise, same reason button.settings-row above needs
    its own explicit `font: inherit` rather than relying on .settings-row's. */
 .codex-mode-toggle,
 .delete-orphaned-images-toggle,
+.numbers-are-tags-toggle,
 .word-count-toggle {
   font: inherit;
 }
@@ -667,6 +762,7 @@ button.settings-row {
   padding: 20px;
   max-width: 340px;
   width: calc(100% - 48px);
+  border: 1px solid var(--modal-border-color);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
@@ -754,9 +850,16 @@ button.settings-row {
 }
 
 .properties-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 8px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.properties-section-icon {
+  flex: none;
 }
 
 .properties-dialog {
@@ -830,6 +933,121 @@ button.settings-row {
   background: var(--background-modifier-error);
   border-color: var(--background-modifier-error);
   color: var(--text-on-accent);
+}
+
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  background: var(--background-primary-alt);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.find-bar[hidden] {
+  display: none;
+}
+
+.find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 36px;
+  font: inherit;
+  font-family: var(--font-interface);
+  font-size: 16px;
+  padding: 4px 8px;
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.find-input:focus {
+  outline: none;
+  border-color: var(--background-modifier-border-focus);
+}
+
+.find-count {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.find-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.find-btn:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.find-btn:active:not(:disabled) {
+  background: var(--background-modifier-active-hover);
+}
+
+.find-btn:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
+}
+
+.find-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.find-btn[aria-pressed="true"] {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
+}
+
+.cm-quki-find-match {
+  background: var(--text-highlight-bg);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.cm-quki-find-current {
+  background: var(--text-highlight-bg-active);
+  box-shadow: 0 0 0 1px var(--text-accent);
+  border-radius: 2px;
+}
+
+.link-dialog .confirm-actions {
+  flex-wrap: wrap;
+}
+
+.link-dialog .link-remove {
+  margin-right: auto;
+}
+
+.link-dialog .link-remove[hidden] {
+  display: none;
+}
+
+.link-dialog .link-ok {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.link-dialog .link-ok:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .about-dialog {
@@ -1224,24 +1442,50 @@ body.theme-light .about-link-btn.accent {
   display: none !important;
 }
 
-.word-count {
+.status-strip {
   position: absolute;
+  left: 8px;
   right: 8px;
   bottom: 4px;
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.status-strip[hidden],
+.status-slot[hidden] {
+  display: none;
+}
+
+.status-slot {
+  flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--background-primary-alt);
   color: var(--text-muted);
-  font-family: var(--font-interface);
-  font-size: 11px;
-  line-height: 16px;
   white-space: nowrap;
-  pointer-events: none;
 }
 
-.word-count[hidden] {
-  display: none;
+.status-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.status-count {
+  margin-left: auto;
 }
 
 .toolbar-btn {
@@ -1394,6 +1638,11 @@ body.theme-light .about-link-btn.accent {
 .cm-quki-link {
   color: var(--link-color);
   text-decoration: underline;
+  cursor: pointer;
+}
+
+.cm-quki-tag {
+  color: var(--tag-color);
   cursor: pointer;
 }
 
@@ -2002,8 +2251,9 @@ a.credits-name {
   outline-offset: -2px;
 }
 
+/* No pinch-zoom: a pinch on the editor is the app's own text size gesture (pinchZoom.ts), not page zoom. */
 .cm-scroller {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 /*
@@ -2096,26 +2346,6 @@ a.credits-name {
 
 .properties-self-destruct-amount {
   width: 5em;
-}
-
-#expiry-countdown {
-  position: absolute;
-  left: 8px;
-  bottom: 4px;
-  z-index: 5;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--background-primary-alt);
-  color: var(--text-muted);
-  font-family: var(--font-interface);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-#expiry-countdown[hidden] {
-  display: none;
 }
 
 /* Notebook tabs (BEHAVIOR_SPEC.md section 5 "Notebooks"). The colour of a tab is the

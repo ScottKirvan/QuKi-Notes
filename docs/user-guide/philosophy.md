@@ -12,7 +12,7 @@ If you want your previous QuKis, the list is one tap away. It just isn't the def
 
 ## No folders, tags, or organization
 
-QuKi Notes has no way to put QuKis into folders, tag them, link them to each other, or archive them. This isn't a missing feature; it's a deliberate constraint.
+QuKi Notes has no way to put QuKis into folders, tag them, link them to each other, or archive them. A `#tag` you type is only text that opens a search when tapped: nothing is stored or managed, and nothing is organised. This isn't a missing feature; it's a deliberate constraint.
 
 Organization takes time. Deciding where something goes, maintaining a taxonomy, keeping it consistent: these are distracting activities, slow down real note taking, and turn a note app into a productivity system. QuKi Notes isn't designed as a productivity system -- other tools exist for this and do an excellent job -- QuKi Notes can be part of that system, but it's the "capture" part, not the organization part.
 

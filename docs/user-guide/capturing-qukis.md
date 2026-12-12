@@ -14,11 +14,45 @@ Tap <i-lucide-ellipsis /> **More** at the far right of the editor's top bar to o
 
 | Icon | Action |
 | --- | --- |
+| <i-lucide-square-arrow-left-enter /> **Insert** | Opens a small icon-only panel for putting something in at the caret: <i-lucide-image-plus /> **Photo**, <i-lucide-calendar-clock /> **Timestamp** (date and time, like `2026-12-12 14:05`), <i-lucide-calendar-days /> **Date** (like `2026-12-12`) and <i-lucide-link /> **Link**. See [Insert](#insert). Greyed out on a [locked](/user-guide/properties#lock) QuKi. |
+| <i-lucide-search /> **Find** | Opens the find bar to look for text in this QuKi. See [Find in a QuKi](#find-in-a-quki). Works on a [locked](/user-guide/properties#lock) QuKi too. |
 | <i-lucide-sliders-horizontal /> **Properties** | Opens the QuKi's settings: dog-ear, pin, lock, self-destruct, notebook (with Codex mode on), and created and last-changed times. Greyed out until the QuKi has been saved at least once. See [Properties, Lock & Self-destruct](/user-guide/properties). |
 | <i-lucide-settings /> **Settings** | Opens [Settings](/user-guide/settings). |
 | <i-lucide-trash-2 /> **Delete** (red, below a separator) | Moves the QuKi to Trash, placed last below a separator so a stray tap doesn't hit it. Greyed out until the QuKi has been saved at least once, and greyed out when the QuKi is locked. |
 
 Settings and Delete sit inside this menu rather than directly on the top bar. Tap outside the menu or press **Escape** (or Android **Back**) to close it.
+
+### Insert
+
+Open <i-lucide-ellipsis /> **More**, then <i-lucide-square-arrow-left-enter /> **Insert**, and pick what to put in. It goes in where the caret is and replaces any selected text, just as typing would. One Undo takes it back out.
+
+- <i-lucide-image-plus /> **Photo** opens your device's chooser for images (on Android, usually with the camera and your gallery). The photo is stored and linked exactly like a pasted image, with no extra permission. It is stored as it is, not shrunk, so a large photo makes a large file. PNG, JPEG, GIF and WebP photos are supported.
+- <i-lucide-calendar-clock /> **Timestamp** types the local date and time, like `2026-12-12 14:05`.
+- <i-lucide-calendar-days /> **Date** types the local date, like `2026-12-12`.
+- <i-lucide-link /> **Link** asks for the **Link text** and the **Web address**, then puts a link in. Select some words first and they become the link text. An address such as `example.com` gets `https://` in front; `mailto:`, `tel:`, `http://`, `https://` and paths such as `notes/today.md` are kept as you typed them. **OK** stays greyed out until there is an address, and if you leave the text empty the address is used as the text. Cancel, **Escape** or Android **Back** closes the box without inserting.
+
+  With the caret inside a link the entry becomes <i-lucide-link /> **Edit link**: the box shows the link's text and address, **OK** changes them, and **Remove link** keeps the text and drops the link. Links written as `[text][name]` or `<https://…>`, and plain web addresses, cannot be edited this way; Link then adds a new link at the caret.
+
+If you were typing, the keyboard comes back after the insert. If you were only reading, the QuKi stays in reading mode and the insert goes in at the place the caret was last. Tap outside the panel, press **Escape** or Android **Back** to close it without inserting.
+
+### Find in a QuKi
+
+To jump to a web address, a name or a paragraph in a long QuKi (an article you shared in, say), open <i-lucide-ellipsis /> **More**, then <i-lucide-search /> **Find**, or press **Ctrl+F** (**Cmd+F** on a Mac). A find bar opens under the top bar with the cursor in its field. It works while reading as much as while writing, in rendered and plain-text mode, and on a [locked](/user-guide/properties#lock) QuKi. Select a word on one line first and it is filled in for you.
+
+- As you type, every match is highlighted and the first one from where the caret is becomes the current match, shown in a stronger colour and scrolled into view. The count reads like **3 of 12**, or **No matches**.
+- **Enter** (or the down chevron) goes to the next match, **Shift+Enter** (or the up chevron) to the previous. Past the last match it wraps to the first.
+- **Aa** switches **Match case** on. It is off by default, so `art` also finds `Art`.
+- It looks for the exact letters you type, not patterns, and not across a line break.
+- A match inside text the QuKi hides when it is rendered (the address of a link, the `**` around a bold word, an image's file name) is found too: while it is the current match, that part is shown as plain markdown so you can see it, then hidden again when you move on.
+- Searching never changes the QuKi, its caret or its last-changed time. **Escape**, the close button or Android **Back** closes the bar; if you were typing, you are back in the editor with the keyboard up.
+
+### Text size
+
+Small text and small targets are hard to hit with a thumb. **Pinch the text with two fingers** to make it bigger or smaller: it follows your fingers, and when you let go it settles on the nearest of the six sizes (**Teeny**, **Small**, **Normal**, **Large**, **Extra large**, **Huge**) and tells you which, for example *Text size: Large*. That size is the same **Text size** setting as in [Settings](/user-guide/settings#appearance), so it stays the next time you open the app. Pinching all the way in or out stops at Teeny or Huge.
+
+The pinch works in the QuKi editor only. It doesn't select anything, start editing or bring up the keyboard, and a second finger landing during a swipe to another QuKi cancels the swipe.
+
+On a computer, hold **Ctrl** and turn the mouse wheel (or pinch on a trackpad), or press **Ctrl+Plus** and **Ctrl+Minus** to step through the sizes and **Ctrl+0** to go back to Normal. See [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ### Spell check
 
@@ -31,6 +65,18 @@ If QuKi Notes has been out of sight for 2 minutes or more (you switched to anoth
 Leaving QuKi Notes open and on screen never does this, however long it sits. Neither does coming back from **Send**'s share sheet, or sharing text into QuKi Notes from another app (that opens the shared text instead).
 
 Change the time, or turn it off, with **New QuKi after being away** in [Settings](/user-guide/settings#notes).
+
+## Tags
+
+Type `#` and a word, like `#work` or `#trip-2026`, and it is drawn as a tag. **Tap it, in reading or editing mode, and the QuKi list opens with that tag in the search box**, showing the QuKis that mention it. Back returns to your QuKi. Your text is saved first.
+
+A tag is just text: nothing is stored, and there is no tag list or tag settings. You can type, edit or delete it like any other word. The search finds it the way it finds any text, so `#work` also finds `#workshop`.
+
+- A tag starts with `#` at the start of a line or after a space or an opening mark, and has letters from any language, digits, `_` or `-`. A trailing `-`, `_` or sentence punctuation is not part of it.
+- Something like `abc#def`, a web address's `#section`, text in code or in a link, and a heading's `# ` are not tags.
+- A number such as `#2026` is plain text unless you turn on **Treat numbers like #2026 as tags** in [Settings → Notes](/user-guide/settings#notes).
+- While the cursor is inside a tag, a tap on that tag just moves the cursor, so you can edit it.
+- [Plain-text mode](#plain-text-mode) shows tags as plain text.
 
 ## Auto-save
 
@@ -88,9 +134,17 @@ The button's icon shows which view you're in, whether you're editing or reading:
 
 QuKi Notes remembers your choice: if you leave it in plain-text mode, it starts in plain-text mode next time.
 
+### Status strip
+
+A thin strip at the bottom of the editor, just above the formatting toolbar (or at the bottom edge while you're reading), shows up to three things, left to right. Each appears only when it applies, and the strip is hidden when none does. Taps and gestures pass through it.
+
+- **Title**: the QuKi's first line, like the [QuKi list](/user-guide/qukis-list) shows it, while that first line has scrolled off the top of the screen. It goes when you scroll back up.
+- <i-lucide-bomb /> **Time left**: the time until the QuKi [self-destructs](/user-guide/properties#self-destruct), for example `59m 57s`, `2h 5m` or `1d 3h`. It counts down while you watch.
+- **Word and character count**: see below.
+
 ### Word and character count
 
-Turn on **Word and character count** in [Settings](/user-guide/settings#appearance) to see how long the QuKi is, for example `42 words · 260 characters`. It sits in the lower right corner of the editor, just above the formatting toolbar while you're editing, and at the bottom edge while you're reading. It updates as you type, and stays clear of the line you're typing on.
+Turn on **Word and character count** in [Settings](/user-guide/settings#appearance) to see how long the QuKi is, for example `42 words · 260 characters`. It sits at the right of the [status strip](#status-strip). It updates as you type, and stays clear of the line you're typing on.
 
 The count is of the text as **Send** delivers it, so it matches what a character-limited app (such as Bluesky's 300 or Mastodon's 500) will see:
 

@@ -13,7 +13,7 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2 } from "lucide";
+import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, SquareArrowLeftEnter, Search } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
@@ -34,16 +34,22 @@ import "./electronNotebookApi";
 import { createNotebookDialogs } from "./screens/notebookDialogs";
 import { createNotebookTabs } from "./screens/notebookTabs";
 import { createNotebookChange, createNotebookSection, createCopyToNotebookTrayAction, createMoveToNotebookTrayAction } from "./screens/notebookActions";
-import { editorFontSizeTheme } from "./fontSize";
+import { editorFontSizeTheme, type FontSize } from "./fontSize";
+import { attachTextZoom } from "./pinchZoom";
+import { applyZoomKey, stepLabel, zoomKeyOf } from "./textZoom";
 import type { ElectronSetupApi } from "./electronSetupApi";
 import { applyDedent, applyIndent } from "./toolbar/indentDedent";
 import { runToolbarCommand } from "./toolbarAdapter";
 import { replaceDocumentAndForgetHistory, resettableHistory } from "./editorHistory";
+import { previewText } from "./preview";
+import { firstContentLine } from "./statusStripModel";
 import { bodyWithoutUnusedPadding, forgetTapPadding, tapBelowTextStartsALine } from "./tapBelowText";
 import { keepCaretClearOfToolbar } from "./caretClearance";
 import { mapOffsetAcrossEdit } from "./flipMemory";
 import { createFormattingToolbar, type FormattingToolbarHandle } from "./screens/formattingToolbar";
-import { createWordCountReadout, type WordCountReadout } from "./screens/wordCountReadout";
+import { createStatusStrip, type StatusStrip } from "./screens/statusStrip";
+import { tagTap } from "./tagTap";
+import { numbersAreTags, setNumbersAreTags } from "./reveal/tags";
 import { revealPlugin, blockRevealField } from "./reveal/decorations";
 import { hangingIndent } from "./reveal/hangingIndent";
 import { plainTextMode, setPlainTextMode } from "./reveal/plainTextMode";
@@ -61,7 +67,13 @@ import {
 import { keepVisibleTextInPlace } from "./scrollAnchor";
 import { imageResolver } from "./reveal/imageResolver";
 import { createHtmlPastePlugin } from "./pasteHtml";
-import { createImagePastePlugin } from "./pasteImage";
+import { createImageInsertion, createImagePasteHandler, IMAGE_MIME_TO_EXTENSION } from "./pasteImage";
+import { insertTextSpec } from "./insertText";
+import { findLinkAt, linkEditSpec, linkInsertSpec, linkRemoveSpec } from "./linkEditing";
+import { createLinkDialog } from "./screens/linkDialog";
+import { registerInsertActions } from "./screens/insertActions";
+import { createFindBar, type FindBar } from "./screens/findBar";
+import { findField } from "./findHighlight";
 import { CaretMemory, clampCaret } from "./caretMemory";
 import { AutoSaveController, blankInitialQuKi, type InitialQuKi, type SaveOutcome } from "./persistence";
 import { createWelcome, type Welcome } from "./welcome/welcomeView";
@@ -82,7 +94,6 @@ import { createDetailsSection, createPropertiesDialog, type PropertiesSection } 
 import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMenu";
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
 import { createSelfDestructSection } from "./screens/selfDestructActions";
-import { createExpiryCountdown, type ExpiryCountdown } from "./screens/expiryCountdown";
 import { expiresAtMs } from "./selfDestruct";
 import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
@@ -658,8 +669,8 @@ async function init(): Promise<void> {
   // reaches these callbacks - which can only happen after `init()`'s
   // synchronous setup below has finished running.
   let toolbarController: FormattingToolbarHandle | undefined;
-  let wordCount: WordCountReadout | undefined;
-  let expiryCountdown: ExpiryCountdown | undefined;
+  let findBar: FindBar | undefined;
+  let statusStrip: StatusStrip | undefined;
   let welcome: Welcome | undefined;
   // Same forward-declared pattern, for the scroll-margin fix on the update
   // listener below.
@@ -699,6 +710,13 @@ async function init(): Promise<void> {
     },
   ];
 
+  // The one image path: paste and the Insert panel's Photo both go through it.
+  const imageInsertion = createImageInsertion({
+    writeImage: (bytes, extension) => store.writeImage(bytes, extension, autoSave.currentId),
+    onError: () => {
+      showSaveStatus("Could not insert image — an unexpected error occurred.");
+    },
+  });
   const state = EditorState.create({
     doc: initial.body,
     extensions: [
@@ -729,6 +747,8 @@ async function init(): Promise<void> {
       editModeField.init(() => shouldFocusOnOpen(initial.id)),
       imageResolver.of((relPath) => backend.readBinary(`${editorLinkPrefix()}${relPath}`)),
       revealPlugin,
+      numbersAreTags.init(() => appSettings.getNumbersAreTags()),
+      tagTap(openTagSearch),
       // Block-level widgets (e.g. a rendered table, issue #245) can only be
       // supplied by a StateField, never a ViewPlugin - see blockRevealField's
       // own comment in decorations.ts.
@@ -737,25 +757,23 @@ async function init(): Promise<void> {
       // STORAGE_CONTRACT.md rule 12 / web-specific "images paste in the
       // same way [as text]": a pasted image is written into the shared
       // media/ folder and its link inserted at the cursor.
-      createImagePastePlugin({
-        writeImage: (bytes, extension) => store.writeImage(bytes, extension, autoSave.currentId),
-        onError: () => {
-          showSaveStatus("Could not paste image — an unexpected error occurred.");
-        },
-      }),
+      createImagePasteHandler(imageInsertion),
+      ...imageInsertion.extensions,
       createHtmlPastePlugin(),
       lockExtension,
+      findField,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !suppressAutoSaveNotify) autoSave.notifyChange();
         if (update.selectionSet) caretMemory?.noteChange();
         if (update.docChanged) updateQuKisButtonState();
+        if (update.docChanged) queueMicrotask(() => findBar?.onDocChanged());
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
-        if (update.docChanged) wordCount?.refresh();
+        if (update.docChanged) statusStrip?.refresh();
         if (update.geometryChanged) {
-          wordCount?.reposition();
-          expiryCountdown?.reposition();
+          statusStrip?.reposition();
+          statusStrip?.onScroll();
         }
         // The first selection change after reading mode just switched to
         // edit mode (pendingToolbarScrollCheck, set below) may be the very
@@ -847,20 +865,35 @@ async function init(): Promise<void> {
   lockIndicator.hidden = true;
   lockIndicator.append(createElement(Lock, { width: 16, height: 16, "aria-hidden": "true", focusable: "false" }));
   host.append(lockIndicator);
-  expiryCountdown = createExpiryCountdown(host, () => toolbarController?.scrollMarginBottom() ?? 0);
   let openDogEared = false;
   let openExpiresAt: number | null = null;
   let sweeping: Promise<number> | null = null;
   let sweepTimer: number | undefined;
   let scheduledSweepAt: number | null = null;
   const dogEarCorner = createDogEarCorner(host, () => void toggleDogEarOfOpenQuKi());
-  wordCount = createWordCountReadout(
+  statusStrip = createStatusStrip(
     host,
     view.scrollDOM,
-    () => bodyWithoutUnusedPadding(view.state),
+    {
+      text: () => bodyWithoutUnusedPadding(view.state),
+      title: () => {
+        const line = firstContentLine(view.state.doc);
+        if (line === null) return null;
+        const text = previewText(line.text);
+        if (text === null) return null;
+        const bottom = view.lineBlockAt(line.from).bottom + view.documentPadding.top - view.scrollDOM.scrollTop;
+        return { text, bottom };
+      },
+    },
     () => toolbarController?.scrollMarginBottom() ?? 0,
     appSettings.getShowWordCount(),
   );
+  view.scrollDOM.addEventListener("scroll", () => statusStrip?.onScroll(), { passive: true });
+  // The editor's view is display:none behind the list and settings and comes back at a restored scroll position without a scroll event.
+  new ResizeObserver(() => {
+    statusStrip?.reposition();
+    statusStrip?.onScroll();
+  }).observe(view.scrollDOM);
 
   interface EditorScroll {
     snapshot: ReturnType<EditorView["scrollSnapshot"]>;
@@ -963,8 +996,7 @@ async function init(): Promise<void> {
     // tracker, not to focus/blur it might independently observe.
     view.dispatch({ effects: setEditMode.of(isEditMode) });
     toolbarController?.setVisible(isEditMode);
-    wordCount?.reposition();
-    expiryCountdown?.reposition();
+    statusStrip?.reposition();
     // See pendingToolbarScrollCheck's declaration and the update listener
     // above. Cleared on leaving edit mode too, so a flag left pending by a
     // focus with no following selection change (rare, but possible) can't
@@ -978,7 +1010,7 @@ async function init(): Promise<void> {
     } else {
       pendingToolbarScrollCheck = true;
     }
-  }, createWindowSignals());
+  }, createWindowSignals(), () => findBar?.isOpen() === true);
   function focusEditorAndShowKeyboard(): void {
     if (isLocked(view.state)) return;
     view.focus();
@@ -998,8 +1030,7 @@ async function init(): Promise<void> {
   welcome = createWelcome(document.querySelector<HTMLElement>("#editor-host")!, store, (id) => void openQuKiInEditor(id));
   welcome.showForBlankQuKi();
   toolbarController.setVisible(editModeTracker.isEditMode());
-  wordCount.reposition();
-  expiryCountdown?.reposition();
+  statusStrip.reposition();
 
   // --- Navigation: list / settings / trash, and the app bar actions that open them ---
 
@@ -1010,6 +1041,7 @@ async function init(): Promise<void> {
     trash: document.querySelector<HTMLElement>("#view-trash")!,
   };
   const navigator_ = new Navigator(viewElements);
+  navigator_.onLeaveEditor = () => findBar?.close({ restoreFocus: false });
 
   const quKiListBtn = document.querySelector<HTMLButtonElement>("#btn-quki-list")!;
   const modeToggleBtn = document.querySelector<HTMLButtonElement>("#btn-mode-toggle")!;
@@ -1137,6 +1169,7 @@ async function init(): Promise<void> {
     }
     openDogEared = isDogEared(marks);
     applyLock(marks);
+    findBar?.close({ restoreFocus: false });
   }
 
   /** The editor's corner follows the open QuKi's dog-ear mark (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"). */
@@ -1251,7 +1284,7 @@ async function init(): Promise<void> {
   /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
   function applyExpiry(marks: QuKiMarks): void {
     openExpiresAt = expiresAtMs(marks);
-    expiryCountdown?.set(openExpiresAt);
+    statusStrip?.setExpiresAt(openExpiresAt);
   }
 
   /**
@@ -1309,7 +1342,8 @@ async function init(): Promise<void> {
 
   window.setInterval(() => {
     const now = Date.now();
-    expiryCountdown?.tick(now);
+    statusStrip?.tick(now);
+    if (navigator_.current === "list") listView.tick(now);
     if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
   }, 1000);
 
@@ -1688,7 +1722,7 @@ async function init(): Promise<void> {
   }
 
   /** Opening the list from the editor, or Back landing on it. */
-  function showList(): void {
+  function showList(query = ""): void {
     // Push the screen transition immediately so it feels responsive, but
     // flush first and wait for it before the list actually reads the
     // folder - otherwise a note typed seconds ago, still sitting behind the
@@ -1701,7 +1735,7 @@ async function init(): Promise<void> {
     navigator_.push("list");
     void (async () => {
       await flushAutoSaveAndCaret();
-      await listView.open();
+      await listView.open(query);
     })();
   }
 
@@ -1938,6 +1972,112 @@ async function init(): Promise<void> {
   });
   const quKiMenu = createQuKiMenu(overlayHost, { entries: menuEntries, backDismiss });
 
+  // Whether the editor was in edit mode when More was pressed: the menu takes
+  // focus, so an insert gives it back (and the keyboard) afterwards.
+  let editModeWhenMenuOpened = false;
+  function restoreEditModeAfterInsert(): void {
+    if (editModeWhenMenuOpened) focusEditorAndShowKeyboard();
+  }
+  const photoInput = document.createElement("input");
+  photoInput.type = "file";
+  photoInput.accept = "image/*";
+  photoInput.hidden = true;
+  photoInput.setAttribute("aria-hidden", "true");
+  photoInput.tabIndex = -1;
+  photoInput.dataset.insertPhoto = "";
+  document.body.append(photoInput);
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (file === undefined || isLocked(view.state)) return;
+    if (!(file.type in IMAGE_MIME_TO_EXTENSION)) {
+      showToast("That photo's format isn't supported. Use a PNG, JPEG, GIF or WebP image.", 3000);
+      restoreEditModeAfterInsert();
+      return;
+    }
+    imageInsertion.insertFile(view, file, file.type);
+    restoreEditModeAfterInsert();
+  });
+  const openLinkDialog = createLinkDialog(overlayHost, backDismiss);
+  async function runLinkAction(): Promise<void> {
+    const selection = view.state.selection.main;
+    const target = findLinkAt(view.state);
+    const result = await openLinkDialog(
+      target !== null
+        ? { mode: "edit", text: target.text, address: target.address }
+        : { mode: "insert", text: view.state.sliceDoc(selection.from, selection.to), address: "" },
+    );
+    if (result !== null && !isLocked(view.state)) {
+      const current = findLinkAt(view.state);
+      const spec =
+        result.kind === "remove"
+          ? current !== null && current.from === target?.from
+            ? linkRemoveSpec(view.state, current)
+            : null
+          : target === null
+            ? linkInsertSpec(view.state, result.text, result.address)
+            : current !== null && current.from === target.from
+              ? linkEditSpec(view.state, current, result.text, result.address)
+              : null;
+      if (spec !== null) view.dispatch(spec);
+    }
+    restoreEditModeAfterInsert();
+  }
+  const insertEntries = createActionRegistry<QuKiMenuEntry>();
+  registerInsertActions(insertEntries, {
+    isLocked: () => isLocked(view.state),
+    now: () => new Date(),
+    insertText: (text) => {
+      view.dispatch(insertTextSpec(view.state, text));
+      restoreEditModeAfterInsert();
+    },
+    pickPhoto: () => photoInput.click(),
+    isEditingLink: () => findLinkAt(view.state) !== null,
+    openLink: () => void runLinkAction(),
+  });
+  const insertPanel = createQuKiMenu(overlayHost, { entries: insertEntries, backDismiss, label: "Insert" });
+  menuEntries.register({
+    id: "insert",
+    order: MENU_ORDER.insert,
+    label: "Insert",
+    icon: SquareArrowLeftEnter,
+    sources: ["editor"],
+    disabled: () => isLocked(view.state),
+    run: (context) => insertPanel.open(context, moreBtn),
+  });
+
+  findBar = createFindBar({
+    view,
+    place: (bar) => viewElements.editor.querySelector(".app-header")!.after(bar),
+    backDismiss,
+    isEditMode: () => editModeTracker?.isEditMode() ?? false,
+    focusEditor: focusEditorAndShowKeyboard,
+    hideKeyboard: () => {
+      if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) void Keyboard.hide();
+    },
+  });
+  function openFind(wasEditMode?: boolean): void {
+    const selected = view.state.selection.main;
+    const text = view.state.sliceDoc(selected.from, selected.to);
+    const multiline = text.includes("\n");
+    findBar?.open(multiline ? undefined : text, wasEditMode);
+  }
+  menuEntries.register({
+    id: "find",
+    order: MENU_ORDER.find,
+    label: "Find",
+    icon: Search,
+    sources: ["editor"],
+    run: () => openFind(editModeWhenMenuOpened),
+  });
+  // Ctrl+F / Cmd+F: the browser's own find cannot see text the editor has not drawn, so the app takes the key.
+  window.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() !== "f" || event.altKey || event.shiftKey || event.ctrlKey === event.metaKey) return;
+    if (isAndroid || navigator_.current !== "editor") return;
+    event.preventDefault();
+    openFind();
+  });
+
   const trayActions = createActionRegistry<TrayAction>();
   trayActions.register(createDogEarTrayAction(dogEarDeps));
   trayActions.register(createPinTrayAction(pinDeps));
@@ -1990,6 +2130,31 @@ async function init(): Promise<void> {
     reducedMotion: () => reducedMotionQuery.matches,
   });
 
+  const applyTextSize = (value: FontSize): void => {
+    appSettings.setFontSize(value);
+    view.dispatch({ effects: editorFontSize.reconfigure(editorFontSizeTheme(value)) });
+  };
+  attachTextZoom({
+    view,
+    host: view.dom.parentElement!,
+    enabled: () => navigator_.current === "editor",
+    current: () => appSettings.getFontSize(),
+    commit: (size) => {
+      applyTextSize(size);
+      settingsView.refreshFontSize();
+    },
+    settled: (size) => showToast(`Text size: ${stepLabel(size)}`, 1200),
+  });
+  window.addEventListener("keydown", (event) => {
+    const key = zoomKeyOf(event);
+    if (!key || navigator_.current !== "editor") return;
+    event.preventDefault();
+    const size = applyZoomKey(appSettings.getFontSize(), key);
+    applyTextSize(size);
+    settingsView.refreshFontSize();
+    showToast(`Text size: ${stepLabel(size)}`, 1200);
+  });
+
   attachFlipGesture(view.dom.parentElement!, {
     startsOn: (target) => target instanceof Element && (view.dom.contains(target) || target.closest(".welcome") !== null),
     snapshot: () => {
@@ -2008,7 +2173,7 @@ async function init(): Promise<void> {
     },
   });
 
-  createSettingsView(viewElements.settings, {
+  const settingsView = createSettingsView(viewElements.settings, {
     onBack: popView,
     onOpenTrash: () => {
       navigator_.push("trash");
@@ -2030,16 +2195,20 @@ async function init(): Promise<void> {
     },
     fontSize: {
       get: () => appSettings.getFontSize(),
-      set: (value) => {
-        appSettings.setFontSize(value);
-        view.dispatch({ effects: editorFontSize.reconfigure(editorFontSizeTheme(value)) });
-      },
+      set: (value) => applyTextSize(value),
     },
     showWordCount: {
       get: () => appSettings.getShowWordCount(),
       set: (value) => {
         appSettings.setShowWordCount(value);
-        wordCount?.setEnabled(value);
+        statusStrip?.setShowWordCount(value);
+      },
+    },
+    numbersAreTags: {
+      get: () => appSettings.getNumbersAreTags(),
+      set: (value) => {
+        appSettings.setNumbersAreTags(value);
+        view.dispatch({ effects: setNumbersAreTags.of(value) });
       },
     },
     newQuKiAfterAway: {
@@ -2073,10 +2242,18 @@ async function init(): Promise<void> {
     backHistory.visitList();
     showList();
   });
+  function openTagSearch(tag: string): void {
+    rememberEditorScroll();
+    backHistory.visitList();
+    showList(tag);
+  }
   newQuKiBtn.addEventListener("click", () => {
     void startNewQuKi();
   });
+  // Pressing More must not take focus from the editor: losing it drops Android's keyboard.
+  moreBtn.addEventListener("mousedown", (event) => event.preventDefault());
   moreBtn.addEventListener("click", () => {
+    editModeWhenMenuOpened = editModeTracker?.isEditMode() ?? false;
     quKiMenu.open({ source: "editor", id: autoSave.currentId }, moreBtn);
   });
   sendBtn.addEventListener("click", () => {

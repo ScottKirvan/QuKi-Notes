@@ -26,6 +26,8 @@ The shortcuts below work in the QuKi editor on every platform with a keyboard (e
 | Ctrl+V | Paste. Copied web content keeps its formatting as markdown (see [Pasting from a web page](/user-guide/capturing-qukis#pasting-from-a-web-page)) |
 | Ctrl+Shift+V | Paste as plain text, without formatting |
 | Ctrl+A | Select all |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Make the text one size bigger or smaller, or reset it to Normal (see [Text size](/user-guide/capturing-qukis#text-size)). Ctrl+wheel does the same. In the web version they replace the browser's own zoom while the editor is showing. |
+| Ctrl+F | Find in the QuKi (see [Find in a QuKi](/user-guide/capturing-qukis#find-in-a-quki)). In the web version it replaces the browser's own find while the editor is showing. Enter goes to the next match, Shift+Enter to the previous, Escape closes. Works on a locked QuKi too. |
 
 On a touchscreen, the Undo and Redo buttons at the left end of the [formatting toolbar](/user-guide/capturing-qukis#formatting-toolbar) do the same as Ctrl+Z and Ctrl+Y.
 
