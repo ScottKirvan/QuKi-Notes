@@ -2,7 +2,8 @@ import { ArrowLeft } from "lucide";
 
 import type { ListOrder } from "quki-core";
 import { AWAY_CHOICES, parseAwayMinutes, serializeAwayMinutes, type AwayMinutes } from "../awayTimeout";
-import { FONT_SIZES, type FontSize } from "../fontSize";
+import { FONT_SIZES, fontSizePx, type FontSize } from "../fontSize";
+import { stepBy, stepLabel } from "../textZoom";
 import { setIconButton } from "./icons";
 import type { FailureLogView } from "../failureLog";
 import type { ShowToast } from "./toast";
@@ -86,6 +87,8 @@ export interface SettingsViewCallbacks {
 
 export interface SettingsView {
   element: HTMLElement;
+  /** Shows the current Text size again, for a change made elsewhere (a pinch in the editor). */
+  refreshFontSize: () => void;
 }
 
 /**
@@ -162,6 +165,17 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
             ${FONT_SIZES.map((size) => `<option value="${size.id}">${size.label}</option>`).join("")}
           </select>
         </label>
+        <div class="settings-row font-size-stepper" role="group" aria-label="Text size steps">
+          <button type="button" class="font-size-step font-size-smaller" aria-label="Smaller text">A&minus;</button>
+          <span class="font-size-readout" aria-live="polite"></span>
+          <button type="button" class="font-size-step font-size-larger" aria-label="Larger text">A+</button>
+        </div>
+        <div class="font-size-preview" role="group" aria-label="Text size preview">
+          <p class="font-size-preview-heading">A heading</p>
+          <p class="font-size-preview-text">This is how your QuKis read at this size.</p>
+          <p class="font-size-preview-item"><span class="font-size-preview-bullet" aria-hidden="true">&bull;</span>A list line, wrapped under its own text when it runs long enough to need a second row</p>
+          <p class="font-size-preview-code"><code>const size = "this one";</code></p>
+        </div>
         <label class="settings-row">
           <span>Word and character count</span>
           <input type="checkbox" class="word-count-toggle" />
@@ -250,10 +264,25 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
   });
 
   const fontSizeSelect = container.querySelector<HTMLSelectElement>(".font-size-select")!;
-  fontSizeSelect.value = callbacks.fontSize.get();
-  fontSizeSelect.addEventListener("change", () => {
-    callbacks.fontSize.set(fontSizeSelect.value as FontSize);
-  });
+  const smallerBtn = container.querySelector<HTMLButtonElement>(".font-size-smaller")!;
+  const largerBtn = container.querySelector<HTMLButtonElement>(".font-size-larger")!;
+  const readout = container.querySelector<HTMLElement>(".font-size-readout")!;
+  const preview = container.querySelector<HTMLElement>(".font-size-preview")!;
+  const showFontSize = (size: FontSize): void => {
+    fontSizeSelect.value = size;
+    readout.textContent = `${stepLabel(size)} (${fontSizePx(size)}px)`;
+    preview.style.fontSize = `${fontSizePx(size)}px`;
+    smallerBtn.disabled = stepBy(size, -1) === size;
+    largerBtn.disabled = stepBy(size, 1) === size;
+  };
+  const chooseFontSize = (size: FontSize): void => {
+    callbacks.fontSize.set(size);
+    showFontSize(size);
+  };
+  showFontSize(callbacks.fontSize.get());
+  fontSizeSelect.addEventListener("change", () => chooseFontSize(fontSizeSelect.value as FontSize));
+  smallerBtn.addEventListener("click", () => chooseFontSize(stepBy(callbacks.fontSize.get(), -1)));
+  largerBtn.addEventListener("click", () => chooseFontSize(stepBy(callbacks.fontSize.get(), 1)));
 
   const wordCountToggle = container.querySelector<HTMLInputElement>(".word-count-toggle")!;
   wordCountToggle.checked = callbacks.showWordCount.get();
@@ -412,5 +441,5 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
     })();
   });
 
-  return { element: container };
+  return { element: container, refreshFontSize: () => showFontSize(callbacks.fontSize.get()) };
 }
