@@ -13,7 +13,7 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, TextCursorInput, Search } from "lucide";
+import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, SquareArrowLeftEnter, Search } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
@@ -2035,7 +2035,7 @@ async function init(): Promise<void> {
     id: "insert",
     order: MENU_ORDER.insert,
     label: "Insert",
-    icon: TextCursorInput,
+    icon: SquareArrowLeftEnter,
     sources: ["editor"],
     disabled: () => isLocked(view.state),
     run: (context) => insertPanel.open(context, moreBtn),
