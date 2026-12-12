@@ -1419,24 +1419,50 @@ body.theme-light .about-link-btn.accent {
   display: none !important;
 }
 
-.word-count {
+.status-strip {
   position: absolute;
+  left: 8px;
   right: 8px;
   bottom: 4px;
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.status-strip[hidden],
+.status-slot[hidden] {
+  display: none;
+}
+
+.status-slot {
+  flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--background-primary-alt);
   color: var(--text-muted);
-  font-family: var(--font-interface);
-  font-size: 11px;
-  line-height: 16px;
   white-space: nowrap;
-  pointer-events: none;
 }
 
-.word-count[hidden] {
-  display: none;
+.status-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.status-count {
+  margin-left: auto;
 }
 
 .toolbar-btn {
@@ -2292,26 +2318,6 @@ a.credits-name {
 
 .properties-self-destruct-amount {
   width: 5em;
-}
-
-#expiry-countdown {
-  position: absolute;
-  left: 8px;
-  bottom: 4px;
-  z-index: 5;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--background-primary-alt);
-  color: var(--text-muted);
-  font-family: var(--font-interface);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-#expiry-countdown[hidden] {
-  display: none;
 }
 
 /* Notebook tabs (BEHAVIOR_SPEC.md section 5 "Notebooks"). The colour of a tab is the
