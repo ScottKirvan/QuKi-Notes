@@ -115,7 +115,7 @@ const FILESYSTEM_STORAGE_TITLE = "Filesystem storage";
 const APP_STORAGE_TITLE = "App storage (private)";
 const APP_STORAGE_SUBTITLE = "Files will be removed on uninstall. Change location.";
 
-const CODEX_HELP_URL = "https://www.scottkirvan.com/QuKi-Notes/user-guide/settings";
+const CODEX_HELP_URL = "https://www.scottkirvan.com/QuKi-Notes/user-guide/notebooks#turning-codex-mode-on-and-off";
 
 export function createSettingsView(container: HTMLElement, callbacks: SettingsViewCallbacks): SettingsView {
   const storageSectionHtml = callbacks.storage
