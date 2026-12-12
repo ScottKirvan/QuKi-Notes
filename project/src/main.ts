@@ -1990,7 +1990,8 @@ async function init(): Promise<void> {
     reducedMotion: () => reducedMotionQuery.matches,
   });
 
-  attachFlipGesture(view.scrollDOM, {
+  attachFlipGesture(view.dom.parentElement!, {
+    startsOn: (target) => target instanceof Element && (view.dom.contains(target) || target.closest(".welcome") !== null),
     snapshot: () => {
       const { anchor, head } = view.state.selection.main;
       return { anchor, head };

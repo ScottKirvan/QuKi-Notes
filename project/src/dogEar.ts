@@ -35,12 +35,12 @@ export function flipSet(items: readonly Pick<QuKiSummary, "id" | "marks">[]): st
 /**
  * The QuKi a swipe goes to, or null at either end (the set doesn't wrap).
  * When the open QuKi is not in the set (a blank one, or an un-dog-eared one
- * while others are dog-eared) next enters at the first and previous at the last.
+ * while others are dog-eared) either direction enters at the first.
  */
 export function flipTarget(set: readonly string[], currentId: string | null, direction: FlipDirection): string | null {
   if (set.length === 0) return null;
   const at = currentId === null ? -1 : set.indexOf(currentId);
-  if (at === -1) return direction === "next" ? set[0] : set[set.length - 1];
+  if (at === -1) return set[0] ?? null;
   const target = set[direction === "next" ? at + 1 : at - 1];
   return target ?? null;
 }

@@ -44,10 +44,11 @@ describe("flipTarget", () => {
     expect(flipTarget([], null, "previous")).toBeNull();
   });
 
-  it("enters the set at its first (next) or last (previous) when the open QuKi is not in it", () => {
+  it("enters the set at its first, in either direction, when the open QuKi is not in it", () => {
     expect(flipTarget(set, "z", "next")).toBe("a");
-    expect(flipTarget(set, "z", "previous")).toBe("c");
+    expect(flipTarget(set, "z", "previous")).toBe("a");
     expect(flipTarget(set, null, "next")).toBe("a");
+    expect(flipTarget(set, null, "previous")).toBe("a");
   });
 });
 
