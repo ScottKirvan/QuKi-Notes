@@ -42,10 +42,17 @@ async function launch(storageDir: string, userDataDir: string): Promise<{ app: E
     args: [electronMain],
     env: { ...childEnv, QUKI_ELECTRON_DIR: storageDir, QUKI_ELECTRON_USERDATA_DIR: userDataDir },
   });
+  app.context().on("console", (message) => {
+    if (/Content.Security.Policy/i.test(message.text())) cspViolations.push(message.text());
+  });
   const page = await app.firstWindow();
+  await page.waitForSelector(".cm-content");
+  await page.reload();
   await page.waitForSelector(".cm-content");
   return { app, page };
 }
+
+const cspViolations: string[] = [];
 
 async function readEditorBody(page: Page): Promise<string> {
   return page.evaluate(
@@ -315,6 +322,9 @@ async function main(): Promise<void> {
   const trashDirAfterRestore = fs.readdirSync(trashDir).filter((f) => f.endsWith(".md"));
   assert(trashDirAfterRestore.length === 0, "expected .trash/ to be empty again after restore");
   console.log("[e2e] PASS: restoring from the Trash screen moved the real file back on disk");
+
+  assert(cspViolations.length === 0, `the Content-Security-Policy blocked something in normal use: ${cspViolations.join(" | ")}`);
+  console.log("[e2e] PASS: no Content-Security-Policy violations during normal use");
 
   await app.close();
   fs.rmSync(storageDir, { recursive: true, force: true });

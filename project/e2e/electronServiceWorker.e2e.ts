@@ -86,7 +86,8 @@ async function main(): Promise<void> {
       const { app, page } = await launch(userDataDir, storageDir);
       try {
         await page.goto(seededOrigin);
-        await page.waitForSelector(".cm-content");
+        // The app's IPC refuses any page that is not its own local origin, so this page only needs to load.
+        await page.waitForLoadState("load");
         await page.evaluate(
           async ({ cacheName, lsKey, idbName }) => {
             await navigator.serviceWorker.register("/sw.js");
@@ -124,7 +125,8 @@ async function main(): Promise<void> {
       const { app, page } = await launch(userDataDir, storageDir);
       try {
         await page.goto(seededOrigin);
-        await page.waitForSelector(".cm-content");
+        // The app's IPC refuses any page that is not its own local origin, so this page only needs to load.
+        await page.waitForLoadState("load");
         const state = await settledServiceWorkerState(page);
         assert(state.registrations.length === 0, `the stale service worker should be cleared on launch, got: ${JSON.stringify(state.registrations)}`);
         assert(state.caches.length === 0, `stale CacheStorage entries should be cleared on launch, got: ${JSON.stringify(state.caches)}`);
