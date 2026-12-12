@@ -12,7 +12,7 @@ Under the Text size choice, a sample (a heading, some text, a list line and a li
 
 You can also change the size without coming here: pinch the text in the QuKi editor, or on a computer hold `Ctrl` and turn the mouse wheel. See [Capturing QuKis → Text size](/user-guide/capturing-qukis#text-size).
 
-**Word and character count** shows a small count of the QuKi's words and characters in the editor's lower right corner. It's off until you turn it on. See [Capturing QuKis → Word and character count](/user-guide/capturing-qukis#word-and-character-count).
+**Word and character count** shows a small count of the QuKi's words and characters in the editor's bottom strip, on the right. It's off until you turn it on. See [Capturing QuKis → Word and character count](/user-guide/capturing-qukis#word-and-character-count).
 
 ## Storage
 

@@ -122,9 +122,17 @@ The button's icon shows which view you're in, whether you're editing or reading:
 
 QuKi Notes remembers your choice: if you leave it in plain-text mode, it starts in plain-text mode next time.
 
+### Status strip
+
+A thin strip at the bottom of the editor, just above the formatting toolbar (or at the bottom edge while you're reading), shows up to three things, left to right. Each appears only when it applies, and the strip is hidden when none does. Taps and gestures pass through it.
+
+- **Title**: the QuKi's first line, like the [QuKi list](/user-guide/qukis-list) shows it, while that first line has scrolled off the top of the screen. It goes when you scroll back up.
+- <i-lucide-bomb /> **Time left**: the time until the QuKi [self-destructs](/user-guide/properties#self-destruct), for example `59m 57s`, `2h 5m` or `1d 3h`. It counts down while you watch.
+- **Word and character count**: see below.
+
 ### Word and character count
 
-Turn on **Word and character count** in [Settings](/user-guide/settings#appearance) to see how long the QuKi is, for example `42 words · 260 characters`. It sits in the lower right corner of the editor, just above the formatting toolbar while you're editing, and at the bottom edge while you're reading. It updates as you type, and stays clear of the line you're typing on.
+Turn on **Word and character count** in [Settings](/user-guide/settings#appearance) to see how long the QuKi is, for example `42 words · 260 characters`. It sits at the right of the [status strip](#status-strip). It updates as you type, and stays clear of the line you're typing on.
 
 The count is of the text as **Send** delivers it, so it matches what a character-limited app (such as Bluesky's 300 or Mastodon's 500) will see:
 

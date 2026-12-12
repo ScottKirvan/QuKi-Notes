@@ -15,7 +15,7 @@ On Android, the system Back also brings you back to the list from a QuKi you ope
 Each row in the QuKi list shows:
 
 - **A preview**: the first line that isn't blank, with any leading `#` heading markers removed, cut off at 80 characters. A QuKi with no text shows `(empty)`.
-- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, <i-lucide-timer /> self-destruct timer set, and <i-lucide-lock /> locked.
+- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, <i-lucide-bomb /> self-destruct timer set, and <i-lucide-lock /> locked.
 - **When it was last changed**:
 
 | Age                 | Shown as       |

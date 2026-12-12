@@ -70,12 +70,15 @@ async function main(): Promise<void> {
 
     // --- Set 1 hour: countdown at the bottom of the editor, icon on the row ---
     await typeQuKi(page, "short lived");
-    const countdown = page.locator("#expiry-countdown");
+    const countdown = page.locator(".status-timer");
     assert(!(await countdown.isVisible()), "a QuKi with no self-destruct shows no countdown");
     await choose(page, "1h");
     assert(await countdown.isVisible(), "the countdown must show once a duration is chosen");
     let text = (await countdown.textContent()) ?? "";
-    assert(/^Self-destructs in (59m \d\ds|1h 0m)$/.test(text), `1 hour must count down from about an hour, got "${text}"`);
+    assert(/^(59m \d\ds|1h 0m)$/.test(text), `1 hour must count down from about an hour, got "${text}"`);
+    assert((await countdown.getAttribute("role")) === "timer", "the bomb slot is a timer");
+    assert(/^Self-destructs in /.test((await countdown.getAttribute("aria-label")) ?? ""), "the accessible name keeps the full sentence");
+    assert((await countdown.locator("svg").count()) === 1, "the bomb slot has the bomb icon");
     const box = await countdown.boundingBox();
     const host = await page.locator("#editor-host").boundingBox();
     assert(box !== null && host !== null && box.y + box.height > host.y + host.height - 60, "the countdown must sit at the bottom of the editor");
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
     await page.waitForSelector("#view-editor:not([hidden])");
     await page.waitForTimeout(300);
     text = (await countdown.textContent()) ?? "";
-    assert(/^Self-destructs in 1d 23h$|^Self-destructs in 2d 0h$/.test(text), `the countdown must survive a reload, got "${text}"`);
+    assert(/^(1d 23h|2d 0h)$/.test(text), `the countdown must survive a reload, got "${text}"`);
     console.log(`${tag} PASS: the self-destruct persists across a reload`);
 
     // --- Never cancels ---

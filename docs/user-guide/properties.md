@@ -56,7 +56,7 @@ Open **Properties** and under **Self-destruct** choose:
 - A custom whole number of **hours** or **days** (from `1` up to ten years), then **Set**
 - **Never** to cancel an active timer
 
-While a timer is active, a live countdown (`Self-destructs in …`) sits at the bottom left of the QuKi editor, and a <i-lucide-timer /> icon shows on the QuKi's row in the QuKi list.
+While a timer is active, the time left, with a <i-lucide-bomb /> bomb icon, shows in the strip at the bottom of the QuKi editor (see [Capturing QuKis → Status strip](/user-guide/capturing-qukis#status-strip)), and a <i-lucide-bomb /> icon shows on the QuKi's row in the QuKi list.
 
 ### What happens when the time passes
 

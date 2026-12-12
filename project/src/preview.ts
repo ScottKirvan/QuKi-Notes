@@ -22,7 +22,12 @@ function truncate(text: string): string {
  * responsible for substituting when a store read fails.
  */
 export function extractPreview(body: string | null | undefined): string {
-  if (!body) return EMPTY_PREVIEW;
+  return previewText(body) ?? EMPTY_PREVIEW;
+}
+
+/** The same text as `extractPreview`, or null where that shows (empty). */
+export function previewText(body: string | null | undefined): string | null {
+  if (!body) return null;
 
   for (const rawLine of body.split(/\r\n|\r|\n/)) {
     if (rawLine.trim() === "") continue;
@@ -33,9 +38,9 @@ export function extractPreview(body: string | null | undefined): string {
     // eaten.
     const leftTrimmed = rawLine.replace(/^\s+/, "");
     const text = leftTrimmed.replace(HEADING_MARKER, "").trim();
-    if (text === "") return EMPTY_PREVIEW;
+    if (text === "") return null;
     return truncate(text);
   }
 
-  return EMPTY_PREVIEW;
+  return null;
 }
