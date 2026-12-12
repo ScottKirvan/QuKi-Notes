@@ -46,6 +46,14 @@ To jump to a web address, a name or a paragraph in a long QuKi (an article you s
 - A match inside text the QuKi hides when it is rendered (the address of a link, the `**` around a bold word, an image's file name) is found too: while it is the current match, that part is shown as plain markdown so you can see it, then hidden again when you move on.
 - Searching never changes the QuKi, its caret or its last-changed time. **Escape**, the close button or Android **Back** closes the bar; if you were typing, you are back in the editor with the keyboard up.
 
+### Text size
+
+Small text and small targets are hard to hit with a thumb. **Pinch the text with two fingers** to make it bigger or smaller: it follows your fingers, and when you let go it settles on the nearest of the six sizes (**Teeny**, **Small**, **Normal**, **Large**, **Extra large**, **Huge**) and tells you which, for example *Text size: Large*. That size is the same **Text size** setting as in [Settings](/user-guide/settings#appearance), so it stays the next time you open the app. Pinching all the way in or out stops at Teeny or Huge.
+
+The pinch works in the QuKi editor only. It doesn't select anything, start editing or bring up the keyboard, and a second finger landing during a swipe to another QuKi cancels the swipe.
+
+On a computer, hold **Ctrl** and turn the mouse wheel (or pinch on a trackpad), or press **Ctrl+Plus** and **Ctrl+Minus** to step through the sizes and **Ctrl+0** to go back to Normal. See [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+
 ### Spell check
 
 Misspelled words are underlined using your device's own spellchecker (your keyboard's on Android, Windows' on Windows, your browser's on the web), so the language and any words you've added to its dictionary carry over. On Linux the app uses its own built-in spellchecker in your system language. On Android, your keyboard's autocorrect and automatic capitals work the same as in any other app, and tapping an underlined word shows its suggestions; you stay in editing, and the keyboard comes back when the suggestions close. On Windows and Linux, right-click an underlined word to pick a suggestion or add the word to the dictionary. Text inside `inline code` and code blocks is never underlined.
