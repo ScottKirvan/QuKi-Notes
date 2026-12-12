@@ -8,6 +8,10 @@ Open Settings from <i-lucide-ellipsis /> **More** → <i-lucide-settings /> **Se
 
 **Text size** sets how big the text in the QuKi editor is, in six fixed steps: **Teeny** (12px), **Small** (14px), **Normal** (16px, the default), **Large** (19px), **Extra large** (22px) and **Huge** (26px). The change applies straight away, and QuKi Notes remembers it next time. Headings, list and quote indentation, and the space kept clear above the toolbar grow and shrink with it. It changes the editor only, not the QuKi list or Settings.
 
+Under the Text size choice, a sample (a heading, some text, a list line and a line of code) shows what the chosen step looks like, so you can compare steps before going back to your QuKi. Choose a step from the list, or use the **A−** and **A+** buttons to move one step at a time.
+
+You can also change the size without coming here: pinch the text in the QuKi editor, or on a computer hold `Ctrl` and turn the mouse wheel. See [Capturing QuKis → Text size](/user-guide/capturing-qukis#text-size).
+
 **Word and character count** shows a small count of the QuKi's words and characters in the editor's lower right corner. It's off until you turn it on. See [Capturing QuKis → Word and character count](/user-guide/capturing-qukis#word-and-character-count).
 
 ## Storage

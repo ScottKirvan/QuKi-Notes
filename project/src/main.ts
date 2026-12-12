@@ -34,7 +34,9 @@ import "./electronNotebookApi";
 import { createNotebookDialogs } from "./screens/notebookDialogs";
 import { createNotebookTabs } from "./screens/notebookTabs";
 import { createNotebookChange, createNotebookSection, createCopyToNotebookTrayAction, createMoveToNotebookTrayAction } from "./screens/notebookActions";
-import { editorFontSizeTheme } from "./fontSize";
+import { editorFontSizeTheme, type FontSize } from "./fontSize";
+import { attachTextZoom } from "./pinchZoom";
+import { applyZoomKey, stepLabel, zoomKeyOf } from "./textZoom";
 import type { ElectronSetupApi } from "./electronSetupApi";
 import { applyDedent, applyIndent } from "./toolbar/indentDedent";
 import { runToolbarCommand } from "./toolbarAdapter";
@@ -2110,6 +2112,31 @@ async function init(): Promise<void> {
     reducedMotion: () => reducedMotionQuery.matches,
   });
 
+  const applyTextSize = (value: FontSize): void => {
+    appSettings.setFontSize(value);
+    view.dispatch({ effects: editorFontSize.reconfigure(editorFontSizeTheme(value)) });
+  };
+  attachTextZoom({
+    view,
+    host: view.dom.parentElement!,
+    enabled: () => navigator_.current === "editor",
+    current: () => appSettings.getFontSize(),
+    commit: (size) => {
+      applyTextSize(size);
+      settingsView.refreshFontSize();
+    },
+    settled: (size) => showToast(`Text size: ${stepLabel(size)}`, 1200),
+  });
+  window.addEventListener("keydown", (event) => {
+    const key = zoomKeyOf(event);
+    if (!key || navigator_.current !== "editor") return;
+    event.preventDefault();
+    const size = applyZoomKey(appSettings.getFontSize(), key);
+    applyTextSize(size);
+    settingsView.refreshFontSize();
+    showToast(`Text size: ${stepLabel(size)}`, 1200);
+  });
+
   attachFlipGesture(view.dom.parentElement!, {
     startsOn: (target) => target instanceof Element && (view.dom.contains(target) || target.closest(".welcome") !== null),
     snapshot: () => {
@@ -2128,7 +2155,7 @@ async function init(): Promise<void> {
     },
   });
 
-  createSettingsView(viewElements.settings, {
+  const settingsView = createSettingsView(viewElements.settings, {
     onBack: popView,
     onOpenTrash: () => {
       navigator_.push("trash");
@@ -2150,10 +2177,7 @@ async function init(): Promise<void> {
     },
     fontSize: {
       get: () => appSettings.getFontSize(),
-      set: (value) => {
-        appSettings.setFontSize(value);
-        view.dispatch({ effects: editorFontSize.reconfigure(editorFontSizeTheme(value)) });
-      },
+      set: (value) => applyTextSize(value),
     },
     showWordCount: {
       get: () => appSettings.getShowWordCount(),

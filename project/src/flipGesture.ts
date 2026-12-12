@@ -125,6 +125,13 @@ export function attachFlipGesture<S>(scroller: HTMLElement, hooks: FlipGestureHo
   scroller.addEventListener(
     "pointerdown",
     (event) => {
+      if (active && event.pointerId !== active.id && event.pointerType === "touch") {
+        // A second finger makes this a pinch, never a flip: whatever started is undone.
+        const sliding = active.sliding;
+        stop();
+        if (sliding) hooks.slide?.cancel();
+        return;
+      }
       if (active || !hooks.enabled()) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (!event.isPrimary || hooks.hasSelection() || (hooks.startsOn && !hooks.startsOn(event.target)) || scrollsSideways(event.target, scroller)) return;
