@@ -68,11 +68,11 @@ async function main(): Promise<void> {
       })),
     );
     assert(
-      JSON.stringify(items.map((i) => [i.entry, i.label])) === JSON.stringify([["photo", "Photo"], ["timestamp", "Timestamp"], ["date", "Date"]]),
+      JSON.stringify(items.map((i) => [i.entry, i.label])) === JSON.stringify([["photo", "Photo"], ["timestamp", "Timestamp"], ["date", "Date"], ["link", "Link"]]),
       `${tag} panel entries, got ${JSON.stringify(items)}`,
     );
     assert(items.every((i) => i.text === "" && i.icon === 1 && i.height >= 44), `${tag} panel items must be icon-only with 44px targets, got ${JSON.stringify(items)}`);
-    console.log(`${tag} PASS: Insert is first in More; its panel is icon-only with Photo, Timestamp and Date`);
+    console.log(`${tag} PASS: Insert is first in More; its panel is icon-only with Photo, Timestamp, Date and Link`);
 
     // --- Escape closes the panel; so does Android Back ---
     await page.keyboard.press("Escape");

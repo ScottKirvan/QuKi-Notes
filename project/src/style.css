@@ -832,6 +832,29 @@ button.settings-row {
   color: var(--text-on-accent);
 }
 
+.link-dialog .confirm-actions {
+  flex-wrap: wrap;
+}
+
+.link-dialog .link-remove {
+  margin-right: auto;
+}
+
+.link-dialog .link-remove[hidden] {
+  display: none;
+}
+
+.link-dialog .link-ok {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.link-dialog .link-ok:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .about-dialog {
   /* Flutter's Dialog widget sets no insetPadding of its own here, so it
      falls back to the framework default: EdgeInsets.symmetric(horizontal:
