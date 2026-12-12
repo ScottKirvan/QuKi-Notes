@@ -13,7 +13,7 @@ import { markdownEditing } from "./markdownEditing";
 import { spellcheck } from "./spellcheck";
 import { codeHighlighting } from "./codeHighlighting";
 import { tags } from "@lezer/highlight";
-import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, TextCursorInput } from "lucide";
+import { createElement, Lock, FileStack, CodeXml, Ellipsis, Plus, CircleHelp, Send, SlidersHorizontal, Settings, Trash2, TextCursorInput, Search } from "lucide";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
@@ -66,6 +66,8 @@ import { insertTextSpec } from "./insertText";
 import { findLinkAt, linkEditSpec, linkInsertSpec, linkRemoveSpec } from "./linkEditing";
 import { createLinkDialog } from "./screens/linkDialog";
 import { registerInsertActions } from "./screens/insertActions";
+import { createFindBar, type FindBar } from "./screens/findBar";
+import { findField } from "./findHighlight";
 import { CaretMemory, clampCaret } from "./caretMemory";
 import { AutoSaveController, blankInitialQuKi, type InitialQuKi, type SaveOutcome } from "./persistence";
 import { createWelcome, type Welcome } from "./welcome/welcomeView";
@@ -662,6 +664,7 @@ async function init(): Promise<void> {
   // reaches these callbacks - which can only happen after `init()`'s
   // synchronous setup below has finished running.
   let toolbarController: FormattingToolbarHandle | undefined;
+  let findBar: FindBar | undefined;
   let wordCount: WordCountReadout | undefined;
   let expiryCountdown: ExpiryCountdown | undefined;
   let welcome: Welcome | undefined;
@@ -752,11 +755,13 @@ async function init(): Promise<void> {
       ...imageInsertion.extensions,
       createHtmlPastePlugin(),
       lockExtension,
+      findField,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !suppressAutoSaveNotify) autoSave.notifyChange();
         if (update.selectionSet) caretMemory?.noteChange();
         if (update.docChanged) updateQuKisButtonState();
+        if (update.docChanged) queueMicrotask(() => findBar?.onDocChanged());
         if (update.docChanged && !suppressAutoSaveNotify) welcome?.dismiss();
         toolbarController?.onUpdate(update);
         if (update.docChanged) wordCount?.refresh();
@@ -985,7 +990,7 @@ async function init(): Promise<void> {
     } else {
       pendingToolbarScrollCheck = true;
     }
-  }, createWindowSignals());
+  }, createWindowSignals(), () => findBar?.isOpen() === true);
   function focusEditorAndShowKeyboard(): void {
     if (isLocked(view.state)) return;
     view.focus();
@@ -1017,6 +1022,7 @@ async function init(): Promise<void> {
     trash: document.querySelector<HTMLElement>("#view-trash")!,
   };
   const navigator_ = new Navigator(viewElements);
+  navigator_.onLeaveEditor = () => findBar?.close({ restoreFocus: false });
 
   const quKiListBtn = document.querySelector<HTMLButtonElement>("#btn-quki-list")!;
   const modeToggleBtn = document.querySelector<HTMLButtonElement>("#btn-mode-toggle")!;
@@ -1144,6 +1150,7 @@ async function init(): Promise<void> {
     }
     openDogEared = isDogEared(marks);
     applyLock(marks);
+    findBar?.close({ restoreFocus: false });
   }
 
   /** The editor's corner follows the open QuKi's dog-ear mark (BEHAVIOR_SPEC.md §4 "Dog-ear and flipping"). */
@@ -2017,6 +2024,38 @@ async function init(): Promise<void> {
     sources: ["editor"],
     disabled: () => isLocked(view.state),
     run: (context) => insertPanel.open(context, moreBtn),
+  });
+
+  findBar = createFindBar({
+    view,
+    place: (bar) => viewElements.editor.querySelector(".app-header")!.after(bar),
+    backDismiss,
+    isEditMode: () => editModeTracker?.isEditMode() ?? false,
+    focusEditor: focusEditorAndShowKeyboard,
+    hideKeyboard: () => {
+      if (usesKeyboardSignal(Capacitor.getPlatform(), Capacitor.isNativePlatform())) void Keyboard.hide();
+    },
+  });
+  function openFind(wasEditMode?: boolean): void {
+    const selected = view.state.selection.main;
+    const text = view.state.sliceDoc(selected.from, selected.to);
+    const multiline = text.includes("\n");
+    findBar?.open(multiline ? undefined : text, wasEditMode);
+  }
+  menuEntries.register({
+    id: "find",
+    order: MENU_ORDER.find,
+    label: "Find",
+    icon: Search,
+    sources: ["editor"],
+    run: () => openFind(editModeWhenMenuOpened),
+  });
+  // Ctrl+F / Cmd+F: the browser's own find cannot see text the editor has not drawn, so the app takes the key.
+  window.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() !== "f" || event.altKey || event.shiftKey || event.ctrlKey === event.metaKey) return;
+    if (isAndroid || navigator_.current !== "editor") return;
+    event.preventDefault();
+    openFind();
   });
 
   const trayActions = createActionRegistry<TrayAction>();
