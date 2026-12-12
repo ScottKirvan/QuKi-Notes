@@ -37,7 +37,8 @@ export interface ListViewCallbacks {
 export interface ListView {
   element: HTMLElement;
   /** BEHAVIOR_SPEC.md §5: "The list refreshes from the folder each time it opens." */
-  open: () => Promise<void>;
+  /** `query` fills the search box before the list reads the folder (a tapped #tag, BEHAVIOR_SPEC.md §4 "Tags"). */
+  open: (query?: string) => Promise<void>;
   /** Re-reads the folder for the rows on screen, keeping the search text. */
   reload: () => Promise<void>;
   /** Redraws the self-destruct times on screen in place; main.ts calls it once a second while the list is showing. */
@@ -272,9 +273,9 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
   return {
     element: container,
-    open: async (): Promise<void> => {
-      searchInput.value = "";
-      currentQuery = "";
+    open: async (query = ""): Promise<void> => {
+      searchInput.value = query;
+      currentQuery = query.trim();
       await callbacks.beforeOpen?.();
       await callbacks.notebookTabs?.refresh();
       await refresh();

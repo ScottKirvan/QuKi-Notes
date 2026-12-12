@@ -43,6 +43,8 @@ QuKis in the web version stay in that one browser on that one device. To keep a 
 
 **Delete orphaned images** automatically removes image files in `media` that no active or trashed QuKi links to any more. It's on by default.
 
+**Treat numbers like #2026 as tags** is off by default: a `#` followed only by digits is plain text. Turn it on and `#2026` is a tag too, drawn as one and opening the search when tapped. It applies at once. See [Capturing QuKis → Tags](/user-guide/capturing-qukis#tags).
+
 **New QuKi after being away** starts a fresh, blank QuKi when you come back to QuKi Notes after it has been out of sight for a while, so it's ready for your next thought. Choose **After 2 minutes** (the default), **5**, **15** or **30 minutes**, or **Off**. See [Capturing QuKis → Coming back after being away](/user-guide/capturing-qukis#coming-back-after-being-away).
 
 **List order** sets how unpinned QuKis sort in the QuKi list: **Newest first** (the default) or **Manual**. Pinned QuKis always sit above the rest. The choice is saved in the folder's `.quki` configuration so it travels with the folder; with Codex mode on, each notebook keeps its own list order. See [QuKi List → Pins and list order](/user-guide/qukis-list#pins-and-list-order).

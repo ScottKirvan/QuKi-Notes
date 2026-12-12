@@ -66,6 +66,18 @@ Leaving QuKi Notes open and on screen never does this, however long it sits. Nei
 
 Change the time, or turn it off, with **New QuKi after being away** in [Settings](/user-guide/settings#notes).
 
+## Tags
+
+Type `#` and a word, like `#work` or `#trip-2026`, and it is drawn as a tag. **Tap it, in reading or editing mode, and the QuKi list opens with that tag in the search box**, showing the QuKis that mention it. Back returns to your QuKi. Your text is saved first.
+
+A tag is just text: nothing is stored, and there is no tag list or tag settings. You can type, edit or delete it like any other word. The search finds it the way it finds any text, so `#work` also finds `#workshop`.
+
+- A tag starts with `#` at the start of a line or after a space or an opening mark, and has letters from any language, digits, `_` or `-`. A trailing `-`, `_` or sentence punctuation is not part of it.
+- Something like `abc#def`, a web address's `#section`, text in code or in a link, and a heading's `# ` are not tags.
+- A number such as `#2026` is plain text unless you turn on **Treat numbers like #2026 as tags** in [Settings → Notes](/user-guide/settings#notes).
+- While the cursor is inside a tag, a tap on that tag just moves the cursor, so you can edit it.
+- [Plain-text mode](#plain-text-mode) shows tags as plain text.
+
 ## Auto-save
 
 QuKis auto save as you type.  No need to manually save them, pick filesystem locations, or create names for them.

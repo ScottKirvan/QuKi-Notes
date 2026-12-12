@@ -28,6 +28,7 @@ export interface AppSettingsStorage {
 
 const DELETE_ORPHANED_IMAGES_KEY = "quki.settings.deleteOrphanedImages";
 const FONT_SIZE_KEY = "quki.settings.fontSize";
+const NUMBERS_ARE_TAGS_KEY = "quki.settings.numbersAreTags";
 const SHOW_WORD_COUNT_KEY = "quki.settings.showWordCount";
 const NEW_QUKI_AFTER_AWAY_KEY = "quki.settings.newQuKiAfterAway";
 const CODEX_MODE_KEY = "quki.settings.codexMode";
@@ -87,6 +88,22 @@ export class AppSettingsStore {
   setShowWordCount(value: boolean): void {
     try {
       this.storage.setItem(SHOW_WORD_COUNT_KEY, String(value));
+    } catch {
+      // Best-effort, as setDeleteOrphanedImages.
+    }
+  }
+
+  getNumbersAreTags(): boolean {
+    try {
+      return this.storage.getItem(NUMBERS_ARE_TAGS_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  setNumbersAreTags(value: boolean): void {
+    try {
+      this.storage.setItem(NUMBERS_ARE_TAGS_KEY, String(value));
     } catch {
       // Best-effort, as setDeleteOrphanedImages.
     }

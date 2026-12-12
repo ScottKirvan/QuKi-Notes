@@ -17,6 +17,7 @@ import { listPrefixLength } from "./listPrefix";
 import { buildTableModel } from "./tableModel";
 import { CalloutTitleWidget, calloutColour, type CalloutType } from "./callout";
 import { linkParts } from "./linkParts";
+import { numbersAreTags, tagRanges } from "./tags";
 import {
   BulletWidget,
   CheckboxWidget,
@@ -480,7 +481,7 @@ export function buildDecorations(state: EditorState): DecorationSet {
         if (!revealed) {
           const model = buildTableModel(state, node);
           ranges.push(
-            Decoration.replace({ widget: new TableWidget(model), block: true }).range(
+            Decoration.replace({ widget: new TableWidget(model, state.field(numbersAreTags, false) ?? false), block: true }).range(
               element.start,
               element.end,
             ),
@@ -502,6 +503,12 @@ export function buildDecorations(state: EditorState): DecorationSet {
   }
 
   ranges.push(...rawListLineDecorations(state, nonHangingLines));
+
+  const collapsedTables = elements.filter((el) => el.type === "Table" && !revealedIds.has(el.id));
+  for (const tag of tagRanges(state)) {
+    if (collapsedTables.some((table) => tag.from >= table.start && tag.to <= table.end)) continue;
+    ranges.push(Decoration.mark({ class: "cm-quki-tag" }).range(tag.from, tag.to));
+  }
 
   return Decoration.set(ranges, true);
 }
@@ -529,6 +536,7 @@ function revealInputsChanged(prev: EditorState, next: EditorState): boolean {
     !prev.doc.eq(next.doc) ||
     !prev.selection.eq(next.selection) ||
     prev.field(plainTextMode) !== next.field(plainTextMode) ||
+    prev.field(numbersAreTags, false) !== next.field(numbersAreTags, false) ||
     prev.field(editModeField, false) !== next.field(editModeField, false) ||
     findRevealAnchor(prev) !== findRevealAnchor(next) ||
     // @codemirror/language only parses a document's opening slice

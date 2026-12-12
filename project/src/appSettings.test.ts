@@ -92,6 +92,40 @@ describe("AppSettingsStore new QuKi after being away", () => {
   });
 });
 
+describe("AppSettingsStore numbers as tags", () => {
+  it("is off when nothing has been stored", () => {
+    expect(new AppSettingsStore(new FakeStorage()).getNumbersAreTags()).toBe(false);
+  });
+
+  it("persists being turned on and off across instances", () => {
+    const storage = new FakeStorage();
+    new AppSettingsStore(storage).setNumbersAreTags(true);
+    expect(new AppSettingsStore(storage).getNumbersAreTags()).toBe(true);
+    new AppSettingsStore(storage).setNumbersAreTags(false);
+    expect(new AppSettingsStore(storage).getNumbersAreTags()).toBe(false);
+  });
+
+  it("does not share its key with word count", () => {
+    const storage = new FakeStorage();
+    new AppSettingsStore(storage).setNumbersAreTags(true);
+    expect(new AppSettingsStore(storage).getShowWordCount()).toBe(false);
+  });
+
+  it("is off when the underlying storage throws, and does not throw on write", () => {
+    const throwing: AppSettingsStorage = {
+      getItem(): string {
+        throw new Error("boom");
+      },
+      setItem(): void {
+        throw new Error("boom");
+      },
+    };
+    const store = new AppSettingsStore(throwing);
+    expect(store.getNumbersAreTags()).toBe(false);
+    expect(() => store.setNumbersAreTags(true)).not.toThrow();
+  });
+});
+
 describe("AppSettingsStore word count", () => {
   it("is off when nothing has been stored", () => {
     expect(new AppSettingsStore(new FakeStorage()).getShowWordCount()).toBe(false);

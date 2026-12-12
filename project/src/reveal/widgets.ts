@@ -3,6 +3,7 @@ import { imageResolver } from "./imageResolver";
 import { acquireImageUrl, releaseImageUrl } from "./imageUrlCache";
 import { checksAllowed } from "../lockState";
 import { toggleCheckboxAt } from "./checkboxTap";
+import { findTags } from "quki-core";
 import type { InlineSpan, TableAlign, TableModel } from "./tableModel";
 
 const REMOTE_URL_PATTERN = /^https?:\/\//i;
@@ -226,30 +227,35 @@ export class CheckboxWidget extends WidgetType {
   }
 }
 
-function appendSpans(parent: HTMLElement, spans: readonly InlineSpan[]): void {
-  for (const span of spans) appendSpan(parent, span);
+interface TagMode {
+  numbers: boolean;
 }
 
-function appendSpan(parent: HTMLElement, span: InlineSpan): void {
+function appendSpans(parent: HTMLElement, spans: readonly InlineSpan[], tags: TagMode | false): void {
+  for (const span of spans) appendSpan(parent, span, tags);
+}
+
+function appendSpan(parent: HTMLElement, span: InlineSpan, tags: TagMode | false): void {
   switch (span.kind) {
     case "text":
-      parent.appendChild(document.createTextNode(span.text));
+      if (tags) appendTextWithTags(parent, span.text, tags.numbers);
+      else parent.appendChild(document.createTextNode(span.text));
       break;
     case "strong": {
       const el = document.createElement("strong");
-      appendSpans(el, span.children);
+      appendSpans(el, span.children, tags);
       parent.appendChild(el);
       break;
     }
     case "em": {
       const el = document.createElement("em");
-      appendSpans(el, span.children);
+      appendSpans(el, span.children, tags);
       parent.appendChild(el);
       break;
     }
     case "strike": {
       const el = document.createElement("del");
-      appendSpans(el, span.children);
+      appendSpans(el, span.children, tags);
       parent.appendChild(el);
       break;
     }
@@ -265,11 +271,25 @@ function appendSpan(parent: HTMLElement, span: InlineSpan): void {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       a.className = "cm-quki-link";
-      appendSpans(a, span.children);
+      appendSpans(a, span.children, false);
       parent.appendChild(a);
       break;
     }
   }
+}
+
+function appendTextWithTags(parent: HTMLElement, text: string, numbers: boolean): void {
+  let at = 0;
+  for (const tag of findTags(text, { numbers })) {
+    if (tag.start > at) parent.appendChild(document.createTextNode(text.slice(at, tag.start)));
+    const el = document.createElement("span");
+    el.className = "cm-quki-tag";
+    el.dataset.tag = tag.tag;
+    el.textContent = tag.tag;
+    parent.appendChild(el);
+    at = tag.end;
+  }
+  if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
 }
 
 function applyAlign(el: HTMLElement, align: TableAlign): void {
@@ -282,12 +302,15 @@ function applyAlign(el: HTMLElement, align: TableAlign): void {
 // by showing the source instead of this widget whenever the caret is inside
 // it. An always-editable grid is a separate, later feature (issue #446).
 export class TableWidget extends WidgetType {
-  constructor(readonly model: TableModel) {
+  constructor(
+    readonly model: TableModel,
+    readonly numbersAreTags = false,
+  ) {
     super();
   }
 
   override eq(other: TableWidget): boolean {
-    return JSON.stringify(other.model) === JSON.stringify(this.model);
+    return other.numbersAreTags === this.numbersAreTags && JSON.stringify(other.model) === JSON.stringify(this.model);
   }
 
   toDOM(): HTMLElement {
@@ -302,7 +325,7 @@ export class TableWidget extends WidgetType {
     for (const cell of this.model.header.cells) {
       const th = document.createElement("th");
       applyAlign(th, cell.align);
-      appendSpans(th, cell.spans);
+      appendSpans(th, cell.spans, { numbers: this.numbersAreTags });
       headRow.appendChild(th);
     }
     thead.appendChild(headRow);
@@ -314,7 +337,7 @@ export class TableWidget extends WidgetType {
       for (const cell of row.cells) {
         const td = document.createElement("td");
         applyAlign(td, cell.align);
-        appendSpans(td, cell.spans);
+        appendSpans(td, cell.spans, { numbers: this.numbersAreTags });
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
