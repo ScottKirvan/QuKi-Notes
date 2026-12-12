@@ -63,6 +63,8 @@ import { imageResolver } from "./reveal/imageResolver";
 import { createHtmlPastePlugin } from "./pasteHtml";
 import { createImageInsertion, createImagePasteHandler, IMAGE_MIME_TO_EXTENSION } from "./pasteImage";
 import { insertTextSpec } from "./insertText";
+import { findLinkAt, linkEditSpec, linkInsertSpec, linkRemoveSpec } from "./linkEditing";
+import { createLinkDialog } from "./screens/linkDialog";
 import { registerInsertActions } from "./screens/insertActions";
 import { CaretMemory, clampCaret } from "./caretMemory";
 import { AutoSaveController, blankInitialQuKi, type InitialQuKi, type SaveOutcome } from "./persistence";
@@ -1969,6 +1971,31 @@ async function init(): Promise<void> {
     imageInsertion.insertFile(view, file, file.type);
     restoreEditModeAfterInsert();
   });
+  const openLinkDialog = createLinkDialog(overlayHost, backDismiss);
+  async function runLinkAction(): Promise<void> {
+    const selection = view.state.selection.main;
+    const target = findLinkAt(view.state);
+    const result = await openLinkDialog(
+      target !== null
+        ? { mode: "edit", text: target.text, address: target.address }
+        : { mode: "insert", text: view.state.sliceDoc(selection.from, selection.to), address: "" },
+    );
+    if (result !== null && !isLocked(view.state)) {
+      const current = findLinkAt(view.state);
+      const spec =
+        result.kind === "remove"
+          ? current !== null && current.from === target?.from
+            ? linkRemoveSpec(view.state, current)
+            : null
+          : target === null
+            ? linkInsertSpec(view.state, result.text, result.address)
+            : current !== null && current.from === target.from
+              ? linkEditSpec(view.state, current, result.text, result.address)
+              : null;
+      if (spec !== null) view.dispatch(spec);
+    }
+    restoreEditModeAfterInsert();
+  }
   const insertEntries = createActionRegistry<QuKiMenuEntry>();
   registerInsertActions(insertEntries, {
     isLocked: () => isLocked(view.state),
@@ -1978,6 +2005,8 @@ async function init(): Promise<void> {
       restoreEditModeAfterInsert();
     },
     pickPhoto: () => photoInput.click(),
+    isEditingLink: () => findLinkAt(view.state) !== null,
+    openLink: () => void runLinkAction(),
   });
   const insertPanel = createQuKiMenu(overlayHost, { entries: insertEntries, backDismiss, label: "Insert" });
   menuEntries.register({
