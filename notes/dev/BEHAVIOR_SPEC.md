@@ -198,6 +198,17 @@ The toggle **preserves the cursor and does not scroll** — the tap didn't move 
 
 Opens the URL in the platform's default browser. Malformed URLs and missing handlers fail silently.
 
+### Tags
+
+A `#tag` typed in a QuKi's text is a link to a search. It is plain text: nothing is stored, no tag list or tag management exists, and the QuKi's text, auto-save, caret memory and sidecar are untouched by it (the manifesto's "no tags" holds: nothing is organised, the QuKi list's search is what is reached).
+
+- **Drawn.** In rendered mode a tag is drawn in the accent colour of a link (`--tag-color`, a theme variable with a default in both theme blocks, as `--link-color`), by a decoration over the text; the document is not changed and no markers are hidden. It is not underlined. In plain-text mode nothing is drawn, as for every other element (§12): `[Proposed — unconfirmed]` a tag there is raw text and a tap on it only places the caret.
+- **Tapped.** A tap on a tag does what a tap on a rendered link does: it acts in reading mode and in edit mode alike, the press does not move the caret or start editing, and it works on a locked QuKi. It saves first, through the same path as the QuKis button (the open QuKi is flushed; if that fails, nothing changes and the save problem shows), then opens the QuKi list with the search box filled with the tag as written (for example `#Work`) and the ordinary search run (§5 "Search"). The list's scope is the list's own (with Codex mode on, the open notebook). Back from the list returns to the QuKi, as after the QuKis button. `[Proposed — unconfirmed]` Where a tap on a link does not follow it, a tap on a tag does not open the list: a link whose caret is inside shows its source and is plain text, so a tag with the caret inside it, in edit mode, is plain text (the tap places the caret); a tap while text is selected only collapses the selection; and a press with Shift, Ctrl, Cmd or Alt held, or with a button other than the primary one, is ordinary text handling. A press that is dragged or long-pressed (text selection, its handles) does not open the list: the list opens on the click that follows a press, within a few pixels and about a second and a half. On desktop a click does what a tap does.
+- **What a tag is.** `[Proposed — unconfirmed]` A `#` immediately followed by one or more letters (any Unicode letter or combining mark), digits, `_` or `-`, with these limits. The `#` is at the start of the line or follows white space or one of `( [ { " ' “ ‘ « * ~ | , ; : ! ? — –`; any other character before it (a letter, digit or `_`, as in `abc#def`; `/`, `=`, `&`, `#` or `\` as in a URL's `#fragment`, `&#39;`, `##tag` or `\#tag`) means it is not a tag. A trailing `-` or `_` is not part of the tag (`#work-` is `#work`), and neither is the sentence punctuation after it (`#work.` is `#work`, `#work's` is `#work`). It must contain at least one letter or `_` (`#1`, `#2024-01` are not tags); the setting below turns that off for digits. A `#` run that is `#` + space is a heading marker, not a tag; `#tag` at the start of a line with no space is a tag (the parser reads that line as a paragraph, not a heading).
+- **Where.** Not in inline code, fenced or indented code blocks, a link's text or destination, an autolink or bare URL, a reference definition, an image's text or path, HTML or an HTML comment. Tags in headings, quotes, list and task items, emphasis and table cells (in a rendered table too) are tags.
+- **Numbers.** `[Proposed — unconfirmed]` Settings → Notes has a switch, **Treat numbers like #2026 as tags**, off by default (§7). Off: `#2026` and `#1` are plain text. On: a `#` followed only by digits (and the other tag characters) is a tag too, with every other rule unchanged. The switch applies at once, with no reload, and is kept on the device with the other device settings.
+- **Search.** A tag is found by the ordinary search (§5): its text is matched as a case-insensitive substring like any other text, so `#work` also finds `#workshop` and `#work` written inside other text. Core, the CLI and the MCP server need no tag handling.
+
 ### Auto-save
 
 - **2 seconds** after the last change, debounced
@@ -374,12 +385,14 @@ Titled **QuKis**, with a back button — unlike the editor, this screen is pushe
 
 ### Search
 
-A rounded, filled field with a search icon and a clear button that appears once there's text. It filters on **every keystroke** with no debounce, trimmed, case-insensitive, matching anywhere in a QuKi's full body. Results from a superseded query are discarded.
+A rounded, filled field with a search icon and a clear button that appears once there's text. It starts empty each time the list opens, except when it is opened by a tap on a `#tag` in a QuKi (§4 "Tags"), which fills it with that tag. It filters on **every keystroke** with no debounce, trimmed, case-insensitive, matching anywhere in a QuKi's full body. Results from a superseded query are discarded.
 
 While the field has text, each result row shows where the QuKi matched, with matches highlighted in `--text-highlight-bg`:
 
 - If the first match is in the QuKi's first non-blank line, the row shows a **snippet** of that line, with every match on it highlighted.
 - Otherwise the row shows the normal **preview** as a title, with any matches in it highlighted, and below it, in muted text, a **snippet** of the line holding the first match, with every match on that line highlighted.
+
+A `#tag` has no search of its own: it is searched as ordinary text, case-insensitively, as any other word (`#work` also matches `#workshop`).
 
 Each of those lines stays on one line, cut with an ellipsis if it overflows. With the field empty, rows show the normal preview only.
 
@@ -448,7 +461,7 @@ Sections with small uppercase, letter-spaced, accent-colored headers:
 |---|---|
 | **Appearance** | Theme — displays `System`, not adjustable. **Text size** — a few fixed steps, not a slider: Teeny, Small, Normal (default), Large, Extra large, Huge (see below). **Word and character count** — an on/off setting (§4 "Word and character count"). |
 | **Storage** | Current location. App storage shows *"Files will be removed on uninstall. Change location."* in the error color; filesystem storage shows the path over up to two lines. Below it, **Change location**. |
-| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). **List order**, for each notebook and for the main list: Newest first (default) or Manual (§5 "Rows"). |
+| **Notes** | **Trash**. **New QuKi after being away** (§4 "Coming back after being away"). **List order**, for each notebook and for the main list: Newest first (default) or Manual (§5 "Rows"). `[Proposed — unconfirmed]` **Treat numbers like #2026 as tags**, an on/off switch with a short explanation, off by default (§4 "Tags"). |
 | **Codex mode** | One switch for the notebook navigation interface (see "Codex mode" below). |
 | **Sync** | *"No sync backends installed"*, disabled |
 | **About** | App name and version. **Tapping copies the version string to the clipboard** and confirms with *"Copied to clipboard."* |

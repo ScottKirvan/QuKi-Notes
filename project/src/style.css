@@ -32,6 +32,7 @@ body.theme-dark {
   --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #71b7ff;
+  --tag-color: #71b7ff;
   --blockquote-border-color: #7a828e;
   /* Obsidian's callout colours are RGB triples. GitHubDHC sets these colours
      per callout type (.callout[data-callout=...]) rather than on these
@@ -100,6 +101,7 @@ body.theme-light {
   --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #0969da;
+  --tag-color: #0969da;
   --blockquote-border-color: #6e7781;
   /* github.com's light alert colours: GitHubDHC uses its dark colours in both
      schemes, which are too pale to read on white. */
@@ -1635,6 +1637,11 @@ body.theme-light .about-link-btn.accent {
 .cm-quki-link {
   color: var(--link-color);
   text-decoration: underline;
+  cursor: pointer;
+}
+
+.cm-quki-tag {
+  color: var(--tag-color);
   cursor: pointer;
 }
 
