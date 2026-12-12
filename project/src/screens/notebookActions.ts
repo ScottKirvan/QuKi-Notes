@@ -97,6 +97,7 @@ export function createNotebookSection(deps: NotebookActionDeps, change: ReturnTy
     id: "notebook",
     order: PROPERTIES_ORDER.notebook,
     title: "Notebook",
+    icon: FolderInput,
     render: ({ detail }) => {
       if (!deps.router.codexOn) return null;
       let ref = detail.id;

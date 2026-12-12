@@ -2,6 +2,7 @@ import type { QuKiDetail } from "quki-core";
 
 import type { BackDismissStack } from "../backDismissStack";
 import type { ActionRegistry, OrderedAction } from "./actionRegistry";
+import { createIcon, type IconNode } from "./icons";
 import { detailRows } from "./propertiesDetails";
 
 export interface PropertiesContext {
@@ -15,8 +16,12 @@ export interface PropertiesContext {
  */
 export interface PropertiesSection extends OrderedAction {
   title: string | null;
+  /** Drawn to the left of the title; decoration only. */
+  icon?: IconNode;
   render: (context: PropertiesContext) => HTMLElement | null;
 }
+
+const SECTION_ICON_SIZE = 16;
 
 export const PROPERTIES_ORDER = {
   marks: 100,
@@ -126,7 +131,14 @@ export function createPropertiesDialog(
         if (section.title !== null) {
           const heading = document.createElement("h3");
           heading.className = "properties-section-title";
-          heading.textContent = section.title;
+          if (section.icon !== undefined) {
+            const icon = createIcon(section.icon, SECTION_ICON_SIZE);
+            icon.classList.add("properties-section-icon");
+            heading.append(icon);
+          }
+          const text = document.createElement("span");
+          text.textContent = section.title;
+          heading.append(text);
           block.append(heading);
         }
         block.append(content);

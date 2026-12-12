@@ -1,3 +1,4 @@
+import { Bomb } from "lucide";
 import type { MarksPatch, QuKiMarks } from "quki-core";
 
 import {
@@ -27,6 +28,7 @@ export function createSelfDestructSection(deps: SelfDestructDeps): PropertiesSec
     id: "self-destruct",
     order: PROPERTIES_ORDER.selfDestruct,
     title: "Self-destruct",
+    icon: Bomb,
     render: ({ detail }) => {
       const root = document.createElement("div");
       root.className = "properties-self-destruct";

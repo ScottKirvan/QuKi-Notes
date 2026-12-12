@@ -36,6 +36,7 @@ export function createDogEarSection(deps: DogEarDeps): PropertiesSection {
     id: "dog-ear",
     order: PROPERTIES_ORDER.marks,
     title: "Dog-ear",
+    icon: Bookmark,
     render: ({ detail }) => {
       const toggle = document.createElement("button");
       toggle.type = "button";

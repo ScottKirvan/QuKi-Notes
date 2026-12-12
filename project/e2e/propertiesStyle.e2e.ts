@@ -90,7 +90,41 @@ async function runScheme(scheme: "dark" | "light", url: string, shots: string | 
     const dividers = await dialog.locator(".properties-section + .properties-section").first().evaluate((el) => getComputedStyle(el).borderTopWidth);
     assert(dividers !== "0px", `${scheme}: sections must be separated by a rule`);
 
-    if (shots) await page.screenshot({ path: `${shots}/${scheme}-properties.png` });
+    const expected: Record<string, string> = { "dog-ear": "Dog-ear", lock: "Lock", pin: "Pin", "self-destruct": "Self-destruct", notebook: "Notebook" };
+    for (const [section, title] of Object.entries(expected)) {
+      const heading = dialog.locator(`[data-section="${section}"] .properties-section-title`);
+      assert((await heading.innerText()) === title, `${scheme}: ${section} heading text must stay "${title}"`);
+      const info = await heading.evaluate((h) => {
+        const icon = h.querySelector("svg");
+        const text = h.querySelector("span");
+        if (!icon || !text) return null;
+        const i = icon.getBoundingClientRect();
+        const t = text.getBoundingClientRect();
+        return {
+          iconFirst: h.firstElementChild === icon,
+          hidden: icon.getAttribute("aria-hidden"),
+          left: i.right <= t.left,
+          centred: Math.abs(i.top + i.height / 2 - (t.top + t.height / 2)) <= 2,
+          size: i.width,
+          color: getComputedStyle(icon).color === getComputedStyle(text).color,
+        };
+      });
+      assert(info !== null, `${scheme}: ${section} title must have an icon and a text span`);
+      assert(info.iconFirst && info.left, `${scheme}: ${section} icon must sit left of its title`);
+      assert(info.hidden === "true", `${scheme}: ${section} icon must be aria-hidden`);
+      assert(info.centred, `${scheme}: ${section} icon must be vertically centred on the title`);
+      assert(info.size >= 16 && info.size <= 20, `${scheme}: ${section} icon size ${info.size}`);
+      assert(info.color, `${scheme}: ${section} icon colour must follow the title colour`);
+    }
+    assert((await dialog.getAttribute("aria-labelledby")) === "properties-title", `${scheme}: dialog must stay labelled by its title`);
+    assert((await page.locator("#properties-title").innerText()) === "Properties", `${scheme}: dialog title text must not change`);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 780 });
+      const ok = await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= window.innerWidth);
+      assert(ok, `${scheme}: Properties must not overflow sideways at ${width}px`);
+    }
+
+    if (shots) await page.screenshot({ path: `${shots}/${scheme}-properties-360.png` });
     console.log(`${tag} PASS (${scheme}): every Properties section is styled like the app's other dialogs`);
   } finally {
     await browser.close();

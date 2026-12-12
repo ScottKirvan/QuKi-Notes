@@ -34,6 +34,7 @@ export function createPinSection(deps: PinDeps): PropertiesSection {
     id: "pin",
     order: PROPERTIES_ORDER.marks + 10,
     title: "Pin",
+    icon: Pin,
     render: ({ detail }) => {
       const toggle = document.createElement("button");
       toggle.type = "button";
