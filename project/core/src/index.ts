@@ -25,7 +25,7 @@ export type {
   RestoreResult,
   SearchMatch,
 } from './types.js';
-export { NotFoundError, InvalidIdError } from './types.js';
+export { NotFoundError, InvalidIdError, InvalidImageExtensionError, InvalidPathError } from './types.js';
 export * from './failureLog.js';
 export * from './library.js';
 export * from './listOrder.js';
