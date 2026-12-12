@@ -15,7 +15,7 @@ On Android, the system Back also brings you back to the list from a QuKi you ope
 Each row in the QuKi list shows:
 
 - **A preview**: the first line that isn't blank, with any leading `#` heading markers removed, cut off at 80 characters. A QuKi with no text shows `(empty)`.
-- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, <i-lucide-bomb /> self-destruct timer set, and <i-lucide-lock /> locked.
+- **Icons** on the right for any settings on that QuKi: <i-lucide-bookmark /> dog-eared, <i-lucide-pin /> pinned, and <i-lucide-lock /> locked.
 - **When it was last changed**:
 
 | Age                 | Shown as       |
@@ -26,6 +26,8 @@ Each row in the QuKi list shows:
 | 24 to 48 hours      | `Yesterday`    |
 | Older, this year    | `May 14`       |
 | Older, earlier year | `May 14, 2025` |
+
+If the QuKi has a [self-destruct](/user-guide/properties#self-destruct) timer, a <i-lucide-bomb /> bomb and the time left follow the age, for example "5 min ago <i-lucide-bomb /> 59m". It counts down while the list is open.
 
 ::: info
 A QuKi whose file can't be read also shows `(empty)` in the list, so an `(empty)` row isn't proof the file is blank.
