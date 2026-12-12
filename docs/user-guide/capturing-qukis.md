@@ -15,6 +15,7 @@ Tap <i-lucide-ellipsis /> **More** at the far right of the editor's top bar to o
 | Icon | Action |
 | --- | --- |
 | <i-lucide-text-cursor-input /> **Insert** | Opens a small icon-only panel for putting something in at the caret: <i-lucide-image-plus /> **Photo**, <i-lucide-calendar-clock /> **Timestamp** (date and time, like `2026-12-12 14:05`), <i-lucide-calendar-days /> **Date** (like `2026-12-12`) and <i-lucide-link /> **Link**. See [Insert](#insert). Greyed out on a [locked](/user-guide/properties#lock) QuKi. |
+| <i-lucide-search /> **Find** | Opens the find bar to look for text in this QuKi. See [Find in a QuKi](#find-in-a-quki). Works on a [locked](/user-guide/properties#lock) QuKi too. |
 | <i-lucide-sliders-horizontal /> **Properties** | Opens the QuKi's settings: dog-ear, pin, lock, self-destruct, notebook (with Codex mode on), and created and last-changed times. Greyed out until the QuKi has been saved at least once. See [Properties, Lock & Self-destruct](/user-guide/properties). |
 | <i-lucide-settings /> **Settings** | Opens [Settings](/user-guide/settings). |
 | <i-lucide-trash-2 /> **Delete** (red, below a separator) | Moves the QuKi to Trash, placed last below a separator so a stray tap doesn't hit it. Greyed out until the QuKi has been saved at least once, and greyed out when the QuKi is locked. |
@@ -33,6 +34,17 @@ Open <i-lucide-ellipsis /> **More**, then <i-lucide-text-cursor-input /> **Inser
   With the caret inside a link the entry becomes <i-lucide-link /> **Edit link**: the box shows the link's text and address, **OK** changes them, and **Remove link** keeps the text and drops the link. Links written as `[text][name]` or `<https://…>`, and plain web addresses, cannot be edited this way; Link then adds a new link at the caret.
 
 If you were typing, the keyboard comes back after the insert. If you were only reading, the QuKi stays in reading mode and the insert goes in at the place the caret was last. Tap outside the panel, press **Escape** or Android **Back** to close it without inserting.
+
+### Find in a QuKi
+
+To jump to a web address, a name or a paragraph in a long QuKi (an article you shared in, say), open <i-lucide-ellipsis /> **More**, then <i-lucide-search /> **Find**, or press **Ctrl+F** (**Cmd+F** on a Mac). A find bar opens under the top bar with the cursor in its field. It works while reading as much as while writing, in rendered and plain-text mode, and on a [locked](/user-guide/properties#lock) QuKi. Select a word on one line first and it is filled in for you.
+
+- As you type, every match is highlighted and the first one from where the caret is becomes the current match, shown in a stronger colour and scrolled into view. The count reads like **3 of 12**, or **No matches**.
+- **Enter** (or the down chevron) goes to the next match, **Shift+Enter** (or the up chevron) to the previous. Past the last match it wraps to the first.
+- **Aa** switches **Match case** on. It is off by default, so `art` also finds `Art`.
+- It looks for the exact letters you type, not patterns, and not across a line break.
+- A match inside text the QuKi hides when it is rendered (the address of a link, the `**` around a bold word, an image's file name) is found too: while it is the current match, that part is shown as plain markdown so you can see it, then hidden again when you move on.
+- Searching never changes the QuKi, its caret or its last-changed time. **Escape**, the close button or Android **Back** closes the bar; if you were typing, you are back in the editor with the keyboard up.
 
 ### Spell check
 

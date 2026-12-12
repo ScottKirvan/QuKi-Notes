@@ -12,6 +12,7 @@ import { extractElements } from "./extractElements";
 import { computeRevealedIds, caretForReveal } from "./computeReveal";
 import { plainTextMode } from "./plainTextMode";
 import { editModeField, isEditMode } from "./editModeField";
+import { findRevealAnchor } from "../findHighlight";
 import { listPrefixLength } from "./listPrefix";
 import { buildTableModel } from "./tableModel";
 import { CalloutTitleWidget, calloutColour, type CalloutType } from "./callout";
@@ -256,7 +257,10 @@ export function buildDecorations(state: EditorState): DecorationSet {
   // collapse, checkboxes, images, ...) still applies normally, since it
   // only depends on `revealed`, not on plain-text mode's separate
   // Decoration.none early return above.
-  const caret = isEditMode(state) ? caretForReveal(state.selection.main) : null;
+  // The find bar's current match reveals its element's source (a link's URL, a
+  // marker) so the match is visible, as if the caret were there.
+  const findAnchor = findRevealAnchor(state);
+  const caret = findAnchor ?? (isEditMode(state) ? caretForReveal(state.selection.main) : null);
   const revealedIds = computeRevealedIds(elements, caret);
 
   const ranges: Range<Decoration>[] = [];
@@ -526,6 +530,7 @@ function revealInputsChanged(prev: EditorState, next: EditorState): boolean {
     !prev.selection.eq(next.selection) ||
     prev.field(plainTextMode) !== next.field(plainTextMode) ||
     prev.field(editModeField, false) !== next.field(editModeField, false) ||
+    findRevealAnchor(prev) !== findRevealAnchor(next) ||
     // @codemirror/language only parses a document's opening slice
     // synchronously; the rest completes later off an idle callback and
     // reaches the view as a transaction that touches none of the above -

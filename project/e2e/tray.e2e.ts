@@ -81,14 +81,14 @@ async function main(): Promise<void> {
     const entries = await menuItems.evaluateAll((els) =>
       els.map((el) => ({ entry: (el as HTMLElement).dataset.entry, label: el.getAttribute("aria-label"), text: el.textContent?.trim(), icon: el.querySelector("svg") !== null, height: el.getBoundingClientRect().height })),
     );
-    assert(entries.map((e) => e.entry).join(",") === "insert,properties,settings,delete", `the editor menu must hold Insert, Properties, Settings, Delete in order, got ${entries.map((e) => e.entry)}`);
-    assert(entries.map((e) => e.label).join(",") === "Insert,Properties,Settings,Delete", "every entry keeps its accessible name");
+    assert(entries.map((e) => e.entry).join(",") === "insert,find,properties,settings,delete", `the editor menu must hold Insert, Find, Properties, Settings, Delete in order, got ${entries.map((e) => e.entry)}`);
+    assert(entries.map((e) => e.label).join(",") === "Insert,Find,Properties,Settings,Delete", "every entry keeps its accessible name");
     assert(entries.every((e) => e.text === "" && e.icon), "every menu entry is icon-only: an icon and no visible words");
     assert(entries.every((e) => e.height >= 44), "every menu entry is at least 44px tall");
     const roles = await page.locator(".quki-menu").evaluate((menu) => Array.from(menu.children).map((c) => c.getAttribute("role")));
-    assert(roles.join(",") === "menuitem,menuitem,menuitem,separator,menuitem", `a separator sits between Settings and Delete, got ${roles}`);
+    assert(roles.join(",") === "menuitem,menuitem,menuitem,menuitem,separator,menuitem", `a separator sits between Settings and Delete, got ${roles}`);
     await page.keyboard.press("ArrowDown");
-    assert((await page.evaluate(() => (document.activeElement as HTMLElement).dataset.entry)) === "properties", "ArrowDown moves to the next entry");
+    assert((await page.evaluate(() => (document.activeElement as HTMLElement).dataset.entry)) === "find", "ArrowDown moves to the next entry");
     await page.keyboard.press("Escape");
     assert((await page.locator(".quki-menu").count()) === 0, "Escape must close the menu");
     assert((await page.evaluate(() => document.activeElement?.id)) === "btn-more", "closing the menu must return focus to More");

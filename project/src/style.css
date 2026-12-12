@@ -29,6 +29,7 @@ body.theme-dark {
   /* github.com dark selection, measured from a phone screenshot: blends to #33649C on #010409 */
   --text-selection: rgba(88, 166, 255, 0.6);
   --text-highlight-bg: rgba(255, 208, 0, 0.4);
+  --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #71b7ff;
   --blockquote-border-color: #7a828e;
@@ -96,6 +97,7 @@ body.theme-light {
   --text-error: #cf222e;
   --text-selection: rgba(9, 108, 220, 0.2);
   --text-highlight-bg: rgba(255, 208, 0, 0.4);
+  --text-highlight-bg-active: rgba(255, 128, 0, 0.4);
   --caret-color: var(--text-accent);
   --link-color: #0969da;
   --blockquote-border-color: #6e7781;
@@ -830,6 +832,98 @@ button.settings-row {
   background: var(--background-modifier-error);
   border-color: var(--background-modifier-error);
   color: var(--text-on-accent);
+}
+
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  background: var(--background-primary-alt);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.find-bar[hidden] {
+  display: none;
+}
+
+.find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 36px;
+  font: inherit;
+  font-family: var(--font-interface);
+  font-size: 16px;
+  padding: 4px 8px;
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.find-input:focus {
+  outline: none;
+  border-color: var(--background-modifier-border-focus);
+}
+
+.find-count {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.find-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.find-btn:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.find-btn:active:not(:disabled) {
+  background: var(--background-modifier-active-hover);
+}
+
+.find-btn:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
+}
+
+.find-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.find-btn[aria-pressed="true"] {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
+}
+
+.cm-quki-find-match {
+  background: var(--text-highlight-bg);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.cm-quki-find-current {
+  background: var(--text-highlight-bg-active);
+  box-shadow: 0 0 0 1px var(--text-accent);
+  border-radius: 2px;
 }
 
 .link-dialog .confirm-actions {

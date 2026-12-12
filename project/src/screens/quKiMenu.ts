@@ -26,6 +26,7 @@ export interface QuKiMenuEntry extends OrderedAction {
 
 export const MENU_ORDER = {
   insert: 50,
+  find: 60,
   properties: 100,
   settings: 200,
   delete: 900,

@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     await page.keyboard.type("ab");
     await page.click("#btn-more");
     const ids = await page.locator(".quki-menu .quki-menu-item").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.entry));
-    assert(JSON.stringify(ids) === JSON.stringify(["insert", "properties", "settings", "delete"]), `${tag} menu order, got ${JSON.stringify(ids)}`);
+    assert(JSON.stringify(ids) === JSON.stringify(["insert", "find", "properties", "settings", "delete"]), `${tag} menu order, got ${JSON.stringify(ids)}`);
     assert((await page.locator(".quki-menu [data-entry=insert]").getAttribute("aria-label")) === "Insert", `${tag} Insert needs its accessible name`);
     if (shots) await page.screenshot({ path: `${shots}/${scheme}-menu-with-insert.png` });
     await page.click(".quki-menu [data-entry=insert]");
