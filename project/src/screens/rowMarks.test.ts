@@ -23,11 +23,11 @@ describe("rowMarkIds", () => {
     ).toEqual(["dog-ear", "pin", "lock"]);
   });
 
-  it("shows the self-destruct icon for a pending self-destruct, between the pin and the lock", () => {
-    expect(rowMarkIds({ expiresAt: "2026-12-11T00:00:00.000Z" })).toEqual(["self-destruct"]);
+  it("shows no icon for a self-destruct: its bomb and time follow the row's age instead", () => {
+    expect(rowMarkIds({ expiresAt: "2026-12-11T00:00:00.000Z" })).toEqual([]);
     expect(
       rowMarkIds({ lockedAt: "2026-12-10T00:00:00.000Z", pinnedAt: "2026-12-10T00:00:00.000Z", expiresAt: "2026-12-11T00:00:00.000Z" }),
-    ).toEqual(["pin", "self-destruct", "lock"]);
+    ).toEqual(["pin", "lock"]);
   });
 
   it("ignores marks that have no icon yet", () => {

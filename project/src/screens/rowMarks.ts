@@ -1,4 +1,4 @@
-import { Bomb, Bookmark, Lock, Pin } from "lucide";
+import { Bookmark, Lock, Pin } from "lucide";
 import { isPinned, type QuKiMarks } from "quki-core";
 
 import { createIcon, type IconNode } from "./icons";
@@ -16,7 +16,6 @@ interface RowMark {
 const ROW_MARKS: readonly RowMark[] = [
   { id: "dog-ear", order: 100, label: "Dog-eared", icon: Bookmark, has: (marks) => marks.dogEaredAt !== undefined },
   { id: "pin", order: 150, label: "Pinned", icon: Pin, has: (marks) => isPinned(marks) },
-  { id: "self-destruct", order: 175, label: "Self-destructs", icon: Bomb, has: (marks) => marks.expiresAt !== undefined },
   { id: "lock", order: 200, label: "Locked", icon: Lock, has: (marks) => marks.lockedAt !== undefined },
 ];
 
