@@ -35,6 +35,9 @@ const ENTRY_SIDE: Record<ViewName, Side> = {
 export class Navigator {
   private stack: ViewName[] = ["editor"];
 
+  /** Runs just before the editor is covered by another screen. */
+  onLeaveEditor: (() => void) | undefined;
+
   constructor(private readonly views: Record<ViewName, HTMLElement>) {
     for (const [name, el] of Object.entries(this.views) as [ViewName, HTMLElement][]) {
       el.hidden = name !== "editor";
@@ -48,6 +51,7 @@ export class Navigator {
   push(target: ViewName, options: { plain?: boolean } = {}): void {
     if (target === "editor" || target === this.current) return;
     const from = this.current;
+    if (from === "editor") this.onLeaveEditor?.();
     this.stack.push(target);
     this.animateIn(target, options.plain ? "none" : ENTRY_SIDE[target]);
     this.views[from].hidden = true;

@@ -126,9 +126,10 @@ Actions, in this order:
 2. **New QuKi**
 3. **Help** — opens the help/about dialog
 4. **Send**
-5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Insert** (§4), **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
+5. **More (…)** — the QuKi's menu, which opens as a menu. Every item in it is an icon with no visible words (each has an accessible name and a 44px touch target), in this order: **Insert** (§4), **Find** (§4), **Properties** (§4), **Settings**, then a separator, then **Delete** last. (Scott's decision, 2026-12-11.) Settings and Delete used to be buttons on the bar; they moved here so the bar holds only what the user reaches for while writing. More items will be added.
    - **Delete** is disabled until the QuKi has been saved at least once, and for a locked QuKi. It sits last, below a separator, away from the other entries, so a mistaken tap can't land on it. **Preserve that ordering.**
    - **Insert** opens a second small icon-only panel (§4, Insert); it is disabled for a locked QuKi.
+   - **Find** opens the find bar (§4, Find in page); it works on a locked QuKi.
    - The list's tray More (…) (§5) opens the same menu with Properties only: the tray already has Delete, and Settings is not a per-QuKi action.
 
 ### Editing surface
@@ -328,6 +329,21 @@ Insert puts something into the QuKi at the caret. It lives in the More (…) men
 - The panel is disabled for a locked QuKi.
 - In edit mode, pressing More must not take focus from the editor, and after an insert the editor has focus again with the keyboard up (the menu itself still takes focus while it is open, as the More menu always has). `[Proposed — unconfirmed]` In reading mode, an insert goes in at the stored caret and the QuKi stays in reading mode (no focus, no keyboard); a tap enters edit mode at the tapped spot, which an insert has no equivalent of.
 
+### Find in page
+
+Find searches the open QuKi's text to locate something: a URL, a name or a paragraph in a long captured article. It is a navigation tool in reading mode as much as a writing tool in edit mode. Entry points: **Find** in the More (…) menu (§4, App bar), icon-only with an accessible name, placed right after Insert and above the separator, editor only (the list's tray menu does not have it); and the shortcut `Ctrl+F` (`Cmd+F` on macOS). It is not on the formatting toolbar, which is full.
+
+- **The find bar** is a strip inside the QuKi editor screen, directly below the app bar, over the top of the text (not a dialog). It holds a text field, a count (`3 of 12`, or `No matches`; blank while the field is empty), **Previous match** and **Next match** buttons, a **Match case** toggle (`aria-pressed`, off by default) and **Close**. The buttons are icon-only with accessible names and do not take focus from the field (so Android's keyboard stays up). It opens with the field focused and its text selected; when the editor has a selection on a single line, that text is put in the field, otherwise (no selection, or a selection spanning lines) the field keeps what it had.
+- **Keys in the field:** Enter goes to the next match, Shift+Enter to the previous, Escape closes. Wrapping past the last match goes to the first, and back from the first to the last. `Ctrl+F` with the bar open puts the cursor back in the field.
+- **Android Back** closes the bar first (it counts as the topmost thing, like a dialog, §2a rule 1). Going to another screen (the list, Settings) or loading another QuKi (opening, flipping, New) closes it without returning focus.
+- **Matching** runs on the QuKi's text, the markdown source the editor holds, as plain substrings: no regular expressions, no replace. Case-insensitive by default using JavaScript's Unicode case folding (`é` matches `É`); Match case makes it exact. An empty query matches nothing. A match never spans a line break (a query containing one finds nothing). `[Proposed — unconfirmed]` Matches do not overlap: `aa` in `aaa` is one match, as in other editors; adjacent matches (`ab` in `abab`) are both found. The bar follows the text if it changes while the bar is open.
+- **Current match and highlighting.** Matching updates as the user types. The current match starts as the first one at or after the editor's caret (the start of the selection), wrapping to the first; while the user keeps typing, the same match stays current as long as it still matches. Every match in the drawn text is marked, and the current one distinctly, with marks over the text and never a line background (the selection layer sits behind the text), using the theme variables `--text-highlight-bg` (matches) and `--text-highlight-bg-active` (the current match, which also gets an outline in `--text-accent`). The current match is scrolled into view (centred when it was off screen; left alone when already visible).
+- **Nothing is written.** Searching changes no text, no selection or caret, no undo history and no modification time, and triggers no auto-save. `[Proposed — unconfirmed]` The editor's caret does not move to the current match, so no caret mark is saved and the caret keeps meaning what the user did (the match is shown by the highlight alone); the caret is only the place a search starts from. Closing leaves the caret where it was.
+- **Hidden text.** In rendered mode the live renderer hides some of the QuKi's text (a link's URL, a heading's `#`, emphasis markers, an image's path). Such text is searched like any other. `[Proposed — unconfirmed]` While a match is current, the element holding it is shown as source, exactly as if the caret were in it (a link shows `[text](url)`, a bold word shows its `**`), so the user sees what matched; it collapses again when the current match moves elsewhere or the bar closes. Matches elsewhere in hidden text are counted and stepped to but are not drawn until they become current. Plain-text mode hides nothing, so nothing is revealed.
+- **Edit mode and reading mode.** Only the drawn lines can be marked: text outside the screen is marked as it scrolls into view. While the field has focus the editor is not focused, so it is in reading mode on every platform (the formatting toolbar hides); the keyboard's show and hide, which on Android otherwise decide edit mode, are ignored while the bar is open. On close, if the editor was in edit mode when Find was chosen, the editor is focused again with the keyboard up (as after Insert); if it was in reading mode, nothing is focused and the keyboard is down. A locked QuKi can be searched; closing does not focus it.
+- **Android layout.** The bar is at the top of the screen, so the keyboard does not cover it; the editor below it shrinks as it does for the keyboard. Typing goes through the field's ordinary text input.
+- Nothing leaves the device.
+
 ### Programmatic updates
 
 Setting the editor's value programmatically **resets the caret to the start**, **does not fire the change event** and **clears undo and redo history** — the first is what stops a load from triggering a save; the last stops Undo from putting the previous QuKi's text into this one. In-place edits that must keep the caret, such as a checkbox toggle, use a separate path that preserves the selection and stays undoable.
@@ -337,6 +353,8 @@ A literal tab renders at roughly **four times the width of a space**, in both re
 ### Keyboard shortcuts — Windows and Linux only
 
 `Ctrl+T` sends. `Ctrl+N` creates a new QuKi.
+
+`[Proposed — unconfirmed]` `Ctrl+F` (`Cmd+F` on macOS) opens Find (§4, Find in page) on every platform with a keyboard except Android, in the web version too: the browser's own find cannot see text the editor has not drawn, so the app takes the key while the editor is showing. On the QuKi list and other screens the key is left to the browser.
 
 ---
 
