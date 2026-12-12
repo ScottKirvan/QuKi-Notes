@@ -7,6 +7,8 @@ export { listSortTime, MARK_NAMES } from './marks.js';
 export type { QuKiMarks, MarkName, MarksPatch } from './marks.js';
 export { findImageReferences, isOrphanCandidate } from './media.js';
 export { buildSearchSnippet, findMatches } from './searchSnippet.js';
+export { findTags } from './tags.js';
+export type { TagMatch } from './tags.js';
 export type { SearchSnippet, SnippetRange } from './searchSnippet.js';
 export type { StorageBackend, FileStat } from './storageBackend.js';
 export type {

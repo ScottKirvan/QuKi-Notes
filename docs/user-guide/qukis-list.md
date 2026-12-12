@@ -62,6 +62,8 @@ While you're searching, each row shows why the QuKi matched, with the matching w
 
 Formatting marks such as `**`, `#` or `- ` are left out of the matching line, and a long line is cut down to the part around the match, with `…` where it was cut.
 
+Tapping a `#tag` in a QuKi opens the list with that tag already in the search box, and it searches like any other text: `#work` also finds `#workshop`. See [Capturing QuKis → Tags](/user-guide/capturing-qukis#tags).
+
 If nothing matches, the list says `No results for "…"`. Clear the box to see everything again. The search box resets each time you open the list.
 
 ## Opening a QuKi

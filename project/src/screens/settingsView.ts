@@ -59,6 +59,7 @@ export interface SettingsViewCallbacks {
   fontSize: FontSizeCallbacks;
   /** Whether the editor shows its word and character count; applied as soon as it changes. */
   showWordCount: { get: () => boolean; set: (value: boolean) => void };
+  numbersAreTags: { get: () => boolean; set: (value: boolean) => void };
   /** How long the app must be out of sight before coming back starts a new QuKi. */
   newQuKiAfterAway: { get: () => AwayMinutes; set: (value: AwayMinutes) => void };
   /** Codex mode (BEHAVIOR_SPEC.md section 7): the notebook tabs and Move/Copy to notebook. Kept on this device. */
@@ -192,6 +193,11 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
           <input type="checkbox" class="delete-orphaned-images-toggle" />
         </label>
         <label class="settings-row">
+          <span>Treat numbers like #2026 as tags</span>
+          <input type="checkbox" class="numbers-are-tags-toggle" />
+        </label>
+        <p class="settings-note numbers-are-tags-note">A #tag in a QuKi is drawn as a tag and opens the QuKi list's search when tapped. With this on, #2026 is a tag too; with it off, only a # followed by a word is.</p>
+        <label class="settings-row">
           <span>New QuKi after being away</span>
           <select class="settings-select away-select">
             ${AWAY_CHOICES.map((c) => `<option value="${serializeAwayMinutes(c.minutes)}">${c.label}</option>`).join("")}
@@ -288,6 +294,12 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
   wordCountToggle.checked = callbacks.showWordCount.get();
   wordCountToggle.addEventListener("change", () => {
     callbacks.showWordCount.set(wordCountToggle.checked);
+  });
+
+  const numbersAreTagsToggle = container.querySelector<HTMLInputElement>(".numbers-are-tags-toggle")!;
+  numbersAreTagsToggle.checked = callbacks.numbersAreTags.get();
+  numbersAreTagsToggle.addEventListener("change", () => {
+    callbacks.numbersAreTags.set(numbersAreTagsToggle.checked);
   });
 
   const codexModeToggle = container.querySelector<HTMLInputElement>(".codex-mode-toggle")!;

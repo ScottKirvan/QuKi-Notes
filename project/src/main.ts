@@ -48,6 +48,8 @@ import { keepCaretClearOfToolbar } from "./caretClearance";
 import { mapOffsetAcrossEdit } from "./flipMemory";
 import { createFormattingToolbar, type FormattingToolbarHandle } from "./screens/formattingToolbar";
 import { createStatusStrip, type StatusStrip } from "./screens/statusStrip";
+import { tagTap } from "./tagTap";
+import { numbersAreTags, setNumbersAreTags } from "./reveal/tags";
 import { revealPlugin, blockRevealField } from "./reveal/decorations";
 import { hangingIndent } from "./reveal/hangingIndent";
 import { plainTextMode, setPlainTextMode } from "./reveal/plainTextMode";
@@ -745,6 +747,8 @@ async function init(): Promise<void> {
       editModeField.init(() => shouldFocusOnOpen(initial.id)),
       imageResolver.of((relPath) => backend.readBinary(`${editorLinkPrefix()}${relPath}`)),
       revealPlugin,
+      numbersAreTags.init(() => appSettings.getNumbersAreTags()),
+      tagTap(openTagSearch),
       // Block-level widgets (e.g. a rendered table, issue #245) can only be
       // supplied by a StateField, never a ViewPlugin - see blockRevealField's
       // own comment in decorations.ts.
@@ -1718,7 +1722,7 @@ async function init(): Promise<void> {
   }
 
   /** Opening the list from the editor, or Back landing on it. */
-  function showList(): void {
+  function showList(query = ""): void {
     // Push the screen transition immediately so it feels responsive, but
     // flush first and wait for it before the list actually reads the
     // folder - otherwise a note typed seconds ago, still sitting behind the
@@ -1731,7 +1735,7 @@ async function init(): Promise<void> {
     navigator_.push("list");
     void (async () => {
       await flushAutoSaveAndCaret();
-      await listView.open();
+      await listView.open(query);
     })();
   }
 
@@ -2200,6 +2204,13 @@ async function init(): Promise<void> {
         statusStrip?.setShowWordCount(value);
       },
     },
+    numbersAreTags: {
+      get: () => appSettings.getNumbersAreTags(),
+      set: (value) => {
+        appSettings.setNumbersAreTags(value);
+        view.dispatch({ effects: setNumbersAreTags.of(value) });
+      },
+    },
     newQuKiAfterAway: {
       get: () => appSettings.getNewQuKiAfterAway(),
       set: (value) => appSettings.setNewQuKiAfterAway(value),
@@ -2231,6 +2242,11 @@ async function init(): Promise<void> {
     backHistory.visitList();
     showList();
   });
+  function openTagSearch(tag: string): void {
+    rememberEditorScroll();
+    backHistory.visitList();
+    showList(tag);
+  }
   newQuKiBtn.addEventListener("click", () => {
     void startNewQuKi();
   });
