@@ -146,6 +146,16 @@ describe('quki-mcp server (end-to-end over stdio)', () => {
     await fsp.rm(outputPath, { force: true });
   });
 
+  it('quki_write_image refuses an extension that is not 1 to 10 letters or digits', async () => {
+    const bytesBase64 = Buffer.from([1, 2, 3]).toString('base64');
+    for (const extension of ['../x', 'a/b', '', 'a'.repeat(11)]) {
+      const result = await client.callTool({ name: 'quki_write_image', arguments: { bytesBase64, extension } });
+      expect(result.isError).toBe(true);
+      expect((result.content as Array<{ text: string }>)[0]?.text).toContain('extension');
+    }
+    await expect(fsp.stat(path.join(dir, 'media'))).rejects.toThrow();
+  });
+
   it('quki_delete on an id that was never trashed reports an error, not fake success', async () => {
     const result = await client.callTool({ name: 'quki_delete', arguments: { id: 'never-existed' } });
     expect(result.isError).toBe(true);

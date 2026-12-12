@@ -1,5 +1,5 @@
 import type { StorageBackend } from './storageBackend.js';
-import type { WriteImageResult } from './types.js';
+import { InvalidImageExtensionError, type WriteImageResult } from './types.js';
 
 const IMAGE_REF_PATTERN = /!\[[^\]]*\]\((media\/[^)\s]+)\)/g;
 
@@ -52,6 +52,9 @@ export async function writeImage(
   bytes: Uint8Array,
   extension: string,
 ): Promise<WriteImageResult> {
+  if (!/^\.?[A-Za-z0-9]{1,10}$/.test(extension)) {
+    throw new InvalidImageExtensionError('An image extension is 1 to 10 letters or digits, for example "png"');
+  }
   const ext = extension.startsWith('.') ? extension : `.${extension}`;
   const relativePath = `media/${crypto.randomUUID()}${ext}`;
   await backend.writeBinaryAtomic(relativePath, bytes);

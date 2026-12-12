@@ -134,6 +134,22 @@ export class NotFoundError extends Error {
  * or an arbitrary subfolder, breaking STORAGE_CONTRACT.md rule 9 (the folder
  * is flat).
  */
+/** Thrown by writeImage when the extension is not 1-10 letters or digits (an optional leading dot is allowed). */
+export class InvalidImageExtensionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidImageExtensionError';
+  }
+}
+
+/** Thrown by PrefixedBackend for a path that would leave the notebook's folder. */
+export class InvalidPathError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidPathError';
+  }
+}
+
 export class InvalidIdError extends Error {
   constructor(message: string) {
     super(message);

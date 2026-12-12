@@ -118,6 +118,19 @@ describe('quki CLI (real subprocess against a real temp folder)', () => {
     expect((result.json as { body: string }).body).toBe('trashed body');
   });
 
+  it('write-image refuses an extension that is not 1 to 10 letters or digits', async () => {
+    const srcFile = path.join(dir, '..', `${path.basename(dir)}-bad-ext.png`);
+    await fsp.writeFile(srcFile, Buffer.from([1, 2, 3]));
+
+    for (const ext of ['../x', 'a/b', 'a'.repeat(11)]) {
+      const result = run(dir, ['write-image', srcFile, '--ext', ext]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('extension');
+    }
+    await expect(fsp.stat(path.join(dir, 'media'))).rejects.toThrow();
+    await fsp.rm(srcFile, { force: true });
+  });
+
   it('an unrecognized flag (e.g. a typo of --keep-images) is rejected outright rather than silently proceeding', async () => {
     const srcFile = path.join(dir, '..', `${path.basename(dir)}-src.png`);
     await fsp.writeFile(srcFile, Buffer.from([1, 2, 3]));
