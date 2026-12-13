@@ -3,7 +3,8 @@ import { findMatches, isPinned, orderItems, planMove, type ListOrder, type QuKiS
 
 import { guardLatest } from "../asyncGuard";
 import type { RoutedStore } from "../notebookRouter";
-import { extractPreview } from "../preview";
+import { readRowPreview, type RowPreview } from "../preview";
+import { recordFailure } from "../failureLog";
 import { formatRelativeTime } from "../relativeTime";
 import type { ActionRegistry } from "./actionRegistry";
 import { setIconButton } from "./icons";
@@ -60,7 +61,7 @@ function showHighlighted(target: HTMLElement, text: string, highlights: readonly
 }
 
 interface ListEntry extends SearchMatch {
-  preview: string | null;
+  preview: RowPreview | null;
 }
 
 export function createListView(store: RoutedStore, container: HTMLElement, callbacks: ListViewCallbacks): ListView {
@@ -103,13 +104,7 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
   // BEHAVIOR_SPEC.md §5: "the preview is read from the file per row". Every
   // preview is read before any row is drawn, so the rows on screen are
   // replaced in one step rather than blanking to placeholders first.
-  async function readPreview(id: string): Promise<string> {
-    try {
-      return extractPreview((await store.read(id)).body);
-    } catch {
-      return extractPreview(null);
-    }
-  }
+  const readPreview = (id: string): Promise<RowPreview> => readRowPreview(() => store.read(id), "list-preview-read");
 
   let listOrder: ListOrder = "newest";
   /** The QuKis as the list shows them with no search; what a drag is planned against. */
@@ -144,11 +139,27 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
 
   async function refresh(): Promise<void> {
     const query = currentQuery;
-    const results = await guardedFetch(query);
+    let results;
+    try {
+      results = await guardedFetch(query);
+    } catch (error) {
+      console.error("QuKi list load failed unexpectedly");
+      recordFailure("list-load", error);
+      if (query === currentQuery) showLoadError();
+      return;
+    }
     if (results === undefined) return; // a newer search superseded this one
     listOrder = results.mode;
     if (query === "") shown = results.entries.map((entry) => entry.item);
     renderRows(results.entries, query);
+  }
+
+  function showLoadError(): void {
+    const failed = document.createElement("p");
+    failed.className = "empty-state list-load-error";
+    failed.setAttribute("role", "alert");
+    failed.textContent = "Could not load your QuKis. Go back and open the list again to retry.";
+    listBody.replaceChildren(failed);
   }
 
   function renderRows(entries: ListEntry[], query: string): void {
@@ -164,7 +175,7 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
     listBody.replaceChildren(...entries.map((entry) => renderRow(entry, query)));
   }
 
-  function renderRow({ item, snippet, preview: previewText }: ListEntry, query: string): HTMLElement {
+  function renderRow({ item, snippet, preview: rowPreview }: ListEntry, query: string): HTMLElement {
     const row = document.createElement("div");
     row.className = "list-row";
 
@@ -209,8 +220,12 @@ export function createListView(store: RoutedStore, container: HTMLElement, callb
     if (snippet?.onFirstLine) {
       showHighlighted(preview, snippet.text, snippet.highlights);
     } else {
-      const text = previewText ?? extractPreview(null);
-      showHighlighted(preview, text, snippet ? findMatches(text, query) : []);
+      const text = rowPreview?.text ?? "";
+      if (rowPreview?.unreadable) {
+        preview.classList.add("list-row-preview-unreadable");
+        content.dataset.state = "unreadable";
+      }
+      showHighlighted(preview, text, snippet && !rowPreview?.unreadable ? findMatches(text, query) : []);
     }
 
     const open = (): void => {

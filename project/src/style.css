@@ -485,6 +485,11 @@ body {
   text-overflow: ellipsis;
 }
 
+.list-row-preview-unreadable {
+  color: var(--text-error);
+  font-style: italic;
+}
+
 .list-row-snippet {
   font-size: 13px;
   color: var(--text-muted);

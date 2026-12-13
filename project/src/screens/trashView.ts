@@ -3,7 +3,7 @@ import type { DeleteOptions, TrashedQuKiSummary } from "quki-core";
 
 import type { RoutedStore } from "../notebookRouter";
 
-import { extractPreview } from "../preview";
+import { readRowPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import type { Confirm } from "./confirmDialog";
 import { createIcon, setIconButton } from "./icons";
@@ -104,7 +104,19 @@ export function createTrashView(store: RoutedStore, container: HTMLElement, call
         recordFailure("orphaned-image-sweep-trash-refresh", error);
       });
     }
-    const items = await store.listTrash();
+    let items: TrashedQuKiSummary[];
+    try {
+      items = await store.listTrash();
+    } catch (error) {
+      console.error("QuKi Trash load failed unexpectedly");
+      recordFailure("trash-load", error);
+      const failed = document.createElement("p");
+      failed.className = "empty-state list-load-error";
+      failed.setAttribute("role", "alert");
+      failed.textContent = "Could not load Trash.";
+      listBody.replaceChildren(failed);
+      return;
+    }
     render(items);
   }
 
@@ -149,14 +161,13 @@ export function createTrashView(store: RoutedStore, container: HTMLElement, call
     content.append(main);
     row.append(swipeBg, content);
 
-    store.readTrash(item.id).then(
-      (detail) => {
-        preview.textContent = extractPreview(detail.body);
-      },
-      () => {
-        preview.textContent = extractPreview(null);
-      },
-    );
+    void readRowPreview(() => store.readTrash(item.id), "trash-preview-read").then((result) => {
+      preview.textContent = result.text;
+      if (result.unreadable) {
+        preview.classList.add("list-row-preview-unreadable");
+        content.dataset.state = "unreadable";
+      }
+    });
 
     const restore = async (): Promise<void> => {
       const confirmed = await callbacks.confirm({

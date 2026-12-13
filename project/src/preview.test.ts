@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractPreview } from "./preview.js";
+import { extractPreview, readRowPreview, UNREADABLE_PREVIEW } from "./preview.js";
 
 describe("extractPreview", () => {
   it("shows (empty) for an empty string", () => {
@@ -65,5 +65,28 @@ describe("extractPreview", () => {
 
   it("trims trailing whitespace from the preview line", () => {
     expect(extractPreview("some text   \nignored")).toBe("some text");
+  });
+});
+
+describe("readRowPreview", () => {
+  it("returns the preview of a body that reads", async () => {
+    expect(await readRowPreview(async () => ({ body: "# Hi" }), "t")).toEqual({ text: "Hi", unreadable: false });
+  });
+
+  it("keeps (empty) for a body that reads as empty", async () => {
+    expect(await readRowPreview(async () => ({ body: "" }), "t")).toEqual({ text: "(empty)", unreadable: false });
+  });
+
+  it("marks a failed read as unreadable, not empty, and records it", async () => {
+    const failures: Array<[string, unknown]> = [];
+    const result = await readRowPreview(
+      async () => {
+        throw new Error("EACCES secret-name.md");
+      },
+      "list-preview-read",
+      (op, error) => failures.push([op, error]),
+    );
+    expect(result).toEqual({ text: UNREADABLE_PREVIEW, unreadable: true });
+    expect(failures.map(([op]) => op)).toEqual(["list-preview-read"]);
   });
 });
