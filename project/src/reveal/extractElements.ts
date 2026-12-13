@@ -212,7 +212,11 @@ export function extractElements(state: EditorState): ExtractResult {
             start: node.from,
             end: node.to,
             checkStart: node.from,
-            checkEnd: node.from + markerLength,
+            checkEnd: Math.min(
+              node.from + markerLength,
+              node.to,
+              state.doc.lineAt(node.from).to,
+            ),
             parentId: null,
           });
           nodes.set(id, node.node);

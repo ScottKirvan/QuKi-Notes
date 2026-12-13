@@ -1226,3 +1226,29 @@ describe("a link drawn inside a heading (issue #567)", () => {
     expect(marksAroundWidgets(doc, doc.length, "LinkWidget")).toEqual([[]]);
   });
 });
+
+describe("a heading marker with no text after it", () => {
+  const marks = ["#", "##", "###", "####", "#####", "######"];
+  const docs = (m: string): Array<[string, string]> => [
+    ["mid-document", `plain\n${m}\nnext`],
+    ["at the end of the document", `plain\n${m}`],
+    ["followed by text", `${m} text\nnext`],
+    ["alone", m],
+  ];
+
+  function replaceCrossesBreak(doc: string, caret: number): boolean {
+    return decorationsFor(doc, caret).some(
+      (d) => d.widget === null && d.cls === null && d.style === null &&
+        (d.to > doc.length || doc.slice(d.from, d.to).includes("\n")),
+    );
+  }
+
+  for (const m of marks) {
+    for (const [name, doc] of docs(m)) {
+      it(`given ${m} ${name}, when the caret is elsewhere, then no replaced range runs past the heading or over a line break`, () => {
+        expect(replaceCrossesBreak(doc, doc.length)).toBe(false);
+        expect(replaceCrossesBreak(doc, 0)).toBe(false);
+      });
+    }
+  }
+});
