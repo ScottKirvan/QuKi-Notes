@@ -28,8 +28,13 @@ export class NodeFsBackend implements StorageBackend {
     const dest = this.resolvePath(relPath);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     const tmp = `${dest}.${randomUUID()}.tmp`;
-    await fs.writeFile(tmp, content, 'utf8');
-    await fs.rename(tmp, dest);
+    try {
+      await fs.writeFile(tmp, content, 'utf8');
+      await fs.rename(tmp, dest);
+    } catch (err) {
+      await fs.unlink(tmp).catch(() => undefined);
+      throw err;
+    }
   }
 
   async readBinary(relPath: string): Promise<Uint8Array> {
@@ -40,8 +45,13 @@ export class NodeFsBackend implements StorageBackend {
     const dest = this.resolvePath(relPath);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     const tmp = `${dest}.${randomUUID()}.tmp`;
-    await fs.writeFile(tmp, content);
-    await fs.rename(tmp, dest);
+    try {
+      await fs.writeFile(tmp, content);
+      await fs.rename(tmp, dest);
+    } catch (err) {
+      await fs.unlink(tmp).catch(() => undefined);
+      throw err;
+    }
   }
 
   async remove(relPath: string): Promise<void> {
