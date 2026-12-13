@@ -1,5 +1,8 @@
+import { recordFailure } from "./failureLog";
+
 const PREVIEW_MAX_LENGTH = 80;
 const EMPTY_PREVIEW = "(empty)";
+export const UNREADABLE_PREVIEW = "Could not read this QuKi";
 
 /**
  * A heading marker only strips when it is a real heading per
@@ -17,9 +20,9 @@ function truncate(text: string): string {
 /**
  * BEHAVIOR_SPEC.md §5: "the first non-blank line, with any leading heading
  * markers stripped, truncated to 80 characters with an ellipsis. Empty or
- * unreadable QuKis show (empty)." Passing null/undefined stands in for
- * "unreadable" (a body that could not be read), which the caller is
- * responsible for substituting when a store read fails.
+ * unreadable QuKis show (empty)." That wording is superseded: a QuKi whose
+ * read failed shows UNREADABLE_PREVIEW (see readRowPreview); null/undefined
+ * here is only an absent body.
  */
 export function extractPreview(body: string | null | undefined): string {
   return previewText(body) ?? EMPTY_PREVIEW;
@@ -43,4 +46,28 @@ export function previewText(body: string | null | undefined): string | null {
   }
 
   return null;
+}
+
+export interface RowPreview {
+  text: string;
+  unreadable: boolean;
+}
+
+/**
+ * The preview for one row. A failed read is its own state, not `(empty)`, and
+ * is recorded by operation name only - never the error's text, which may name
+ * a file.
+ */
+export async function readRowPreview(
+  read: () => Promise<{ body: string }>,
+  op: string,
+  record: (op: string, error: unknown) => void = recordFailure,
+): Promise<RowPreview> {
+  try {
+    return { text: extractPreview((await read()).body), unreadable: false };
+  } catch (error) {
+    console.error(`QuKi preview read (${op}) failed unexpectedly`);
+    record(op, error);
+    return { text: UNREADABLE_PREVIEW, unreadable: true };
+  }
 }

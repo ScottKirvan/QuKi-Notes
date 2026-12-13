@@ -30,7 +30,7 @@ Each row in the QuKi list shows:
 If the QuKi has a [self-destruct](/user-guide/properties#self-destruct) timer, a <i-lucide-bomb /> bomb and the time left follow the age, for example "5 min ago <i-lucide-bomb /> 59m". It counts down while the list is open.
 
 ::: info
-A QuKi whose file can't be read also shows `(empty)` in the list, so an `(empty)` row isn't proof the file is blank.
+A QuKi whose file can't be read shows "Could not read this QuKi" in italics and the error colour instead of `(empty)`, in the list, in search results and in Trash. You can still open or delete it, and the failure is added to the failure log under Settings, Diagnostics (with no text or file name). If the whole list can't be loaded, it says so.
 :::
 
 If you have no QuKis yet, the list says so.

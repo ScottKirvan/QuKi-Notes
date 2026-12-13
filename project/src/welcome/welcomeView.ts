@@ -1,7 +1,7 @@
 import type { RoutedStore } from "../notebookRouter";
 
 import { recordFailure } from "../failureLog";
-import { extractPreview } from "../preview";
+import { readRowPreview } from "../preview";
 import { formatRelativeTime } from "../relativeTime";
 import {
   fadeDurationMs,
@@ -77,11 +77,7 @@ export function createWelcome(host: HTMLElement, store: RoutedStore, openQuKi: (
       const recent = pickRecent(await store.list());
       return await Promise.all(
         recent.map(async ({ id, modifiedAt }) => {
-          try {
-            return { id, modifiedAt, preview: extractPreview((await store.read(id)).body) };
-          } catch {
-            return { id, modifiedAt, preview: extractPreview(null) };
-          }
+          return { id, modifiedAt, preview: (await readRowPreview(() => store.read(id), "welcome-preview-read")).text };
         }),
       );
     } catch (error) {
