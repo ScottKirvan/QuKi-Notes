@@ -27,6 +27,7 @@ import { NodeFsBackend } from 'quki-core/node';
 import { z } from 'zod';
 
 import { resolveDesktopStorageDir } from './desktopDir.js';
+import { isSameFile, serialQueue } from './serialize.js';
 import {
   notebookShape,
   exportOutputShape,
@@ -90,10 +91,13 @@ export function createServer(rootDir: string): McpServer {
    * Every tool runs the self-destruct sweep first (rule 27), so a QuKi whose
    * time has passed is already in Trash before anything lists, reads or edits.
    */
+  const serially = serialQueue();
   const wrap = (fn: () => Promise<ToolResult>): Promise<ToolResult> =>
-    sweepExpired(store)
-      .then(fn)
-      .catch((err: unknown) => errorResult(err));
+    serially(() =>
+      sweepExpired(store)
+        .then(fn)
+        .catch((err: unknown) => errorResult(err)),
+    );
 
   const readOnly = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
   const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -525,7 +529,7 @@ async function main(): Promise<void> {
 function isRunDirectly(): boolean {
   const entry = process.argv[1];
   if (!entry) return false;
-  return fileURLToPath(import.meta.url) === entry;
+  return isSameFile(fileURLToPath(import.meta.url), entry);
 }
 
 if (isRunDirectly()) {
