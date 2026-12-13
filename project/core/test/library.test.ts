@@ -42,6 +42,20 @@ async function create(body: string, notebook?: string): Promise<string> {
 }
 
 describe('library: notebooks', () => {
+  it('given the main notebook moved after another in the tab order, then "main" and an empty name still mean the main notebook', async () => {
+    const a = await create('in main');
+    const b = await create('in work', 'Work');
+    await store.updateNotebook('Work', { position: 0 });
+    await store.updateNotebook('', { position: 5 });
+    expect((await store.listNotebooks())[0]!.id).toBe('Work');
+    for (const name of ['main', 'Main', '']) {
+      expect((await listLibrary(store, { notebook: name })).map((q) => q.id)).toEqual([a]);
+    }
+    expect((await listLibrary(store, { notebook: 'Work' })).map((q) => q.id)).toEqual([b]);
+    expect((await saveInLibrary(store, { body: 'new', notebook: 'main' })).status).toBe('saved');
+    expect((await listLibrary(store, { notebook: 'Work' })).length).toBe(1);
+  });
+
   it('lists, searches and reads QuKis of every notebook, tagged with their notebook', async () => {
     const a = await create('alpha note');
     const b = await create('alpha in work', 'Work');

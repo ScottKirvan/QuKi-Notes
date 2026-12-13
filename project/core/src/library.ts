@@ -1,4 +1,4 @@
-import { InvalidNotebookError, LockedError, type NotebookInfo } from './notebooks.js';
+import { InvalidNotebookError, LockedError, MAIN_NOTEBOOK_ID, type NotebookInfo } from './notebooks.js';
 import { byPinTime, isPinned, newestFirst, orderItems } from './listOrder.js';
 import type { MarksPatch, QuKiMarks } from './marks.js';
 import type { QuKiStore } from './quKiStore.js';
@@ -42,10 +42,11 @@ function tagNotebook<T extends QuKiSummary | QuKiDetail>(item: T, notebook: Note
  */
 export async function resolveNotebook(store: QuKiStore, notebook: string | undefined): Promise<NotebookInfo> {
   const notebooks = await store.listNotebooks();
-  if (notebook === undefined || notebook === '') return notebooks[0]!;
+  const main = notebooks.find((b) => b.id === MAIN_NOTEBOOK_ID)!;
+  if (notebook === undefined || notebook === '') return main;
   const found = notebooks.find((b) => b.id === notebook);
   if (found) return found;
-  if (notebook.toLowerCase() === 'main') return notebooks[0]!;
+  if (notebook.toLowerCase() === 'main') return main;
   throw new NotFoundError(
     `Notebook not found: ${notebook}. Notebooks: ${notebooks.map((b) => JSON.stringify(b.id === '' ? 'main' : b.id)).join(', ')}`,
   );
