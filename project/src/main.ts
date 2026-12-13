@@ -95,6 +95,7 @@ import { createQuKiMenu, MENU_ORDER, type QuKiMenuEntry } from "./screens/quKiMe
 import { createLockSection, createLockTrayAction } from "./screens/lockActions";
 import { createSelfDestructSection } from "./screens/selfDestructActions";
 import { expiresAtMs } from "./selfDestruct";
+import { createOpenExpiryRetry, sweepWaitMs } from "./expiryRetry";
 import { createPinSection, createPinTrayAction } from "./screens/pinActions";
 import { TRAY_ORDER, type TrayAction } from "./screens/trayActions";
 import { isLocked, lockExtension, lockStateOf, setLockState } from "./lockState";
@@ -611,9 +612,10 @@ async function init(): Promise<void> {
   // STORAGE_CONTRACT.md rule 27: a QuKi whose self-destruct time passed while
   // the app was closed goes to Trash at launch. Nothing runs while the app is
   // closed (there is no background service), so this is the first check.
-  await store.trashExpired().catch((error: unknown) => {
+  const startupSweep = await store.trashExpired().catch((error: unknown) => {
     console.error("QuKi self-destruct sweep (startup) failed unexpectedly:", error);
     recordFailure("self-destruct-sweep-startup", error);
+    return null;
   });
 
   // STORAGE_CONTRACT.md rule 13: an image pasted into a new QuKi that is
@@ -867,6 +869,7 @@ async function init(): Promise<void> {
   host.append(lockIndicator);
   let openDogEared = false;
   let openExpiresAt: number | null = null;
+  const openExpiryRetry = createOpenExpiryRetry();
   let sweeping: Promise<number> | null = null;
   let sweepTimer: number | undefined;
   let scheduledSweepAt: number | null = null;
@@ -1284,6 +1287,7 @@ async function init(): Promise<void> {
   /** The editor follows the open QuKi self-destruct time: the countdown shows, and the tick below watches for it passing. */
   function applyExpiry(marks: QuKiMarks): void {
     openExpiresAt = expiresAtMs(marks);
+    openExpiryRetry.reset();
     statusStrip?.setExpiresAt(openExpiresAt);
   }
 
@@ -1296,8 +1300,11 @@ async function init(): Promise<void> {
   async function sweepExpired(): Promise<number> {
     let trashed = 0;
     const openId = autoSave.currentId;
-    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now()) {
-      await deleteQuKi(openId, { expired: true });
+    if (openId !== null && openExpiresAt !== null && openExpiresAt <= Date.now() && openExpiryRetry.mayAttempt(openId, openExpiresAt, Date.now())) {
+      const expiresAt = openExpiresAt;
+      const done = await deleteQuKi(openId, { expired: true, quietIf: () => !openExpiryRetry.blocked(openId, expiresAt, Date.now()) });
+      if (done) openExpiryRetry.reset();
+      else if (openExpiryRetry.mayAttempt(openId, expiresAt, Date.now())) openExpiryRetry.blocked(openId, expiresAt, Date.now());
       if (autoSave.currentId !== openId) trashed += 1;
     }
     const skipIds = new Set<string>(autoSave.currentId === null ? [] : [autoSave.currentId]);
@@ -1326,14 +1333,13 @@ async function init(): Promise<void> {
     if ((await runExpirySweep()) > 0 && navigator_.current === "list") await listView.reload();
   }
 
-  const MAX_SWEEP_WAIT_MS = 60_000;
   /** Wakes the sweep when the earliest known self-destruct time passes; a later time than one already scheduled changes nothing. */
   function requestSweepBy(atMs: number | null): void {
     if (atMs === null || Number.isNaN(atMs)) return;
     if (scheduledSweepAt !== null && scheduledSweepAt <= atMs) return;
     window.clearTimeout(sweepTimer);
     scheduledSweepAt = atMs;
-    const wait = Math.min(Math.max(0, atMs - Date.now()) + 100, MAX_SWEEP_WAIT_MS);
+    const wait = sweepWaitMs(atMs, Date.now());
     sweepTimer = window.setTimeout(() => {
       scheduledSweepAt = null;
       void sweepAndRefreshList();
@@ -1346,6 +1352,8 @@ async function init(): Promise<void> {
     if (navigator_.current === "list") listView.tick(now);
     if (openExpiresAt !== null && openExpiresAt <= now) void sweepAndRefreshList();
   }, 1000);
+
+  if (startupSweep !== null) requestSweepBy(startupSweep.nextExpiresAt === null ? null : Date.parse(startupSweep.nextExpiresAt));
 
   /**
    * Flushes auto-save and reports whether it's safe for the caller to go on
@@ -1365,10 +1373,10 @@ async function init(): Promise<void> {
    * stale message from an earlier, since-resolved problem can't linger on
    * screen describing a QuKi that's about to be replaced.
    */
-  async function flushAutoSaveOrBlock(blockedMessage: string): Promise<boolean> {
+  async function flushAutoSaveOrBlock(blockedMessage: string, quietIf?: () => boolean): Promise<boolean> {
     const result = await flushAutoSaveAndCaret();
     if (result.status === "conflict" || result.status === "error") {
-      showToast(blockedMessage, 3000);
+      if (quietIf?.() !== true) showToast(blockedMessage, 3000);
       return false;
     }
     hideSaveStatus();
@@ -1386,16 +1394,17 @@ async function init(): Promise<void> {
    * resave the still-displayed body back under the id that was just
    * trashed).
    */
-  async function deleteQuKi(id: string, options: { expired?: boolean } = {}): Promise<void> {
-    if (options.expired !== true && autoSave.currentId === id && isLocked(view.state)) return;
+  /** Resolves to false when the delete did not happen. `quietIf` is asked only when the save is blocked, and true keeps the notice from showing again. */
+  async function deleteQuKi(id: string, options: { expired?: boolean; quietIf?: () => boolean } = {}): Promise<boolean> {
+    if (options.expired !== true && autoSave.currentId === id && isLocked(view.state)) return false;
     // Only the "deleting the currently open QuKi" branch below discards
     // anything (it's the only one that replaces the editor/resets the
     // baseline) - deleting a different QuKi from the list doesn't touch what's
     // on screen, so a flush failure there has nothing of the open QuKi's to
     // protect and must not block deleting an unrelated one.
     if (autoSave.currentId === id) {
-      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before deleting this QuKi."))) {
-        return;
+      if (!(await flushAutoSaveOrBlock("Could not save your changes — resolve the save issue before deleting this QuKi.", options.quietIf))) {
+        return false;
       }
       setEditorNotebook(null);
       loadDocumentIntoEditor("");
@@ -1414,10 +1423,11 @@ async function init(): Promise<void> {
       console.error("QuKi delete (moveToTrash) failed unexpectedly:", error);
       recordFailure("delete-movetotrash", error);
       showSaveStatus("Could not move QuKi to Trash — an unexpected error occurred.");
-      return;
+      return false;
     }
     showToast("QuKi moved to Trash.", 1500);
     void refreshQuKisButton();
+    return true;
   }
 
   /**
@@ -2099,7 +2109,9 @@ async function init(): Promise<void> {
     danger: true,
     changesList: true,
     disabled: (item) => item.marks.lockedAt !== undefined,
-    run: ({ item }) => deleteQuKi(item.id),
+    run: async ({ item }) => {
+      await deleteQuKi(item.id);
+    },
   });
 
   const listView = createListView(store, viewElements.list, {
