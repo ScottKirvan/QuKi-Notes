@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.28.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.27.0...v0.28.0) (2026-12-13)
+
+
+### Features
+
+* #tags in a QuKi are drawn as tags and a tap opens the list search for them ([484f934](https://github.com/ScottKirvan/QuKi-Notes/commit/484f9340bb48f5ed011a7501c666baa90e4680fe))
+* add Teeny and Huge text sizes ([9f4747d](https://github.com/ScottKirvan/QuKi-Notes/commit/9f4747d023a97ad9463435a69ee123bd2498cb1e))
+* carry dog-ear, pin, lock, order, sort time, self-destruct and caret marks in the sidecar ([32d6281](https://github.com/ScottKirvan/QuKi-Notes/commit/32d6281d221c0ab83ae0122b0666ab331407ef0d))
+* Codex mode with lettered, colour-coded notebook tabs ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* dog-ear a QuKi and flip between dog-eared QuKis ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* Find in the editor's More menu and Ctrl+F searches the open QuKi ([#135](https://github.com/ScottKirvan/QuKi-Notes/issues/135)) ([4e6d3f2](https://github.com/ScottKirvan/QuKi-Notes/commit/4e6d3f224aa02347337b61d9b71ac557c55be073))
+* Insert has a Link action that adds, edits and removes a markdown link ([#81](https://github.com/ScottKirvan/QuKi-Notes/issues/81)) ([b2373a9](https://github.com/ScottKirvan/QuKi-Notes/commit/b2373a99c05f4083e055eaea0838dfe0cf283d62))
+* Insert in the More menu puts a photo, timestamp or date at the caret ([9ec5190](https://github.com/ScottKirvan/QuKi-Notes/commit/9ec51909d27780471d1f6ec79606531b4a941c2e))
+* lock a QuKi against edits ([#617](https://github.com/ScottKirvan/QuKi-Notes/issues/617)) ([5bba93d](https://github.com/ScottKirvan/QuKi-Notes/commit/5bba93d8638f455383ec05d376e3f1dcc00b22e1))
+* notebooks as marked subfolders, with move and copy between them ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* one status strip at the editor's bottom with the title, a bomb and the time left, and the word count ([ae00628](https://github.com/ScottKirvan/QuKi-Notes/commit/ae006288c6c9fc3fc4b13fc6a71b16ad82928bcc))
+* pin QuKis and reorder the list by dragging ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* pinch the QuKi editor to change the text size, with a live size preview in Settings ([#596](https://github.com/ScottKirvan/QuKi-Notes/issues/596)) ([22da201](https://github.com/ScottKirvan/QuKi-Notes/commit/22da20191663198a0bcad00620d9fd037939d51c))
+* reopen a QuKi with the caret where it was left ([705ac8f](https://github.com/ScottKirvan/QuKi-Notes/commit/705ac8f1256b53f8ac05db716a02c60745710724))
+* self-destruct a QuKi after a set time ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* swipe tray and a More menu with Properties ([434ccbe](https://github.com/ScottKirvan/QuKi-Notes/commit/434ccbe5ad187bd1b646a8df5ae10deec687e0a9))
+* the CLI and MCP server understand notebooks, marks, locks and self-destruct ([57c7ee0](https://github.com/ScottKirvan/QuKi-Notes/commit/57c7ee04c8cb7c46d9b1c251c027b7ad07d95fa4))
+* the Insert menu entry uses the square-arrow-left-enter icon ([389316c](https://github.com/ScottKirvan/QuKi-Notes/commit/389316c0efac7d7e9eeaf885f3127b5c84563aee))
+* the Properties dialog shows each section's icon beside its title ([09037a4](https://github.com/ScottKirvan/QuKi-Notes/commit/09037a456625471d67dd5ffab7fb99852c074109))
+* the QuKi list shows the bomb and time left after a row's age ([6c377e9](https://github.com/ScottKirvan/QuKi-Notes/commit/6c377e9f02e79cf5c7c7920c17f25091f45c8c47))
+
+
+### Bug Fixes
+
+* a heading marker with no text after it no longer breaks the editor ([5b93296](https://github.com/ScottKirvan/QuKi-Notes/commit/5b9329689aeff721368da09688a9d0a03e3e3428))
+* a QuKi that fails to read shows an error row, and a failed list or Trash load shows an error ([af9cb0a](https://github.com/ScottKirvan/QuKi-Notes/commit/af9cb0a5f9cf539bba92dc761a11e609f4b72cbd))
+* a self-destruct that cannot run is reported once and the next expiry stays scheduled ([6978570](https://github.com/ScottKirvan/QuKi-Notes/commit/69785709ff4952c1dee30004b5a3c11df96738a5))
+* a swipe from a blank QuKi or the welcome screen goes to the first QuKi ([b2013d9](https://github.com/ScottKirvan/QuKi-Notes/commit/b2013d916880e1dd2e03844fd1412e68463ecab2))
+* confirm dialogs, the link dialog included, have a border ([0f332f9](https://github.com/ScottKirvan/QuKi-Notes/commit/0f332f9b27678deae1981eb01a24748e81c5a510))
+* flipping with no QuKis dog-eared follows the QuKi list's order ([6c54778](https://github.com/ScottKirvan/QuKi-Notes/commit/6c54778b7aa0da4166181bd3feb5f3855895f023))
+* image extensions are validated and a notebook cannot write outside its own folder ([79da6b2](https://github.com/ScottKirvan/QuKi-Notes/commit/79da6b2dc6c0f5268f292081e71de743c8e3ee58))
+* moving a QuKi to Trash, back, or to another notebook leaves a consistent folder if a step fails ([477ffa3](https://github.com/ScottKirvan/QuKi-Notes/commit/477ffa3a0eeb4577a97481407bf0c25fe2bf75d4))
+* quki_export will not overwrite a file and needs a .tar.gz or .tgz path ([1b87e88](https://github.com/ScottKirvan/QuKi-Notes/commit/1b87e88adf20e1726524041d32c9aaaa0409207a))
+* quki-mcp handles one tool call at a time and starts correctly through a symlink ([b60093f](https://github.com/ScottKirvan/QuKi-Notes/commit/b60093f54086d467efab6df2a07739d559db1dc1))
+* the Codex mode Learn more link opens the notebooks guide ([145a8e1](https://github.com/ScottKirvan/QuKi-Notes/commit/145a8e19b56ae48f2d6e1d5d925ab5624f78ffc9))
+* the desktop app opens only http, https and mailto links outside the app ([11961c2](https://github.com/ScottKirvan/QuKi-Notes/commit/11961c2b82fa307c608e59d0f4057cd93a017ef4))
+* the main notebook is found by id, not by its place in the tab order ([2c15d10](https://github.com/ScottKirvan/QuKi-Notes/commit/2c15d109414083520eb2dba068f57e0cd8de36ef))
+* the numbers-as-tags checkbox uses the interface font, and the fonts test skips the text-size preview sample ([fef5056](https://github.com/ScottKirvan/QuKi-Notes/commit/fef50569f7a6fec124288275c5bfd2cb0ee904aa))
+* tighten the desktop app's local server, IPC and content security policy ([78aa24c](https://github.com/ScottKirvan/QuKi-Notes/commit/78aa24c324975e28bf123dc9def406a776108a17))
+* wait for the blank QuKi after New QuKi in the formatting toolbar e2e ([70a62d8](https://github.com/ScottKirvan/QuKi-Notes/commit/70a62d8cb065a4774382dc34eb5fbee9f2a69452))
+
 ## [0.27.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.26.1...v0.27.0) (2026-11-27)
 
 
