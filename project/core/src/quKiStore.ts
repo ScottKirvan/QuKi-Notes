@@ -402,6 +402,36 @@ export class QuKiStore {
     return this.setMarks(id, patch);
   }
 
+  /**
+   * Moves a QuKi file and its sidecar so a failure leaves either the old state or the new one:
+   * the destination sidecar is written first, the file renamed, the source sidecar removed last,
+   * and a failing step undoes the ones before it (best effort; nothing is deleted that was not
+   * already copied). A null `sidecar` writes none at the destination.
+   */
+  private async moveWithSidecar(
+    from: { backend: StorageBackend; md: string; meta: string },
+    to: { backend: StorageBackend; md: string; meta: string },
+    sidecar: Record<string, unknown> | null,
+  ): Promise<void> {
+    const dropDestinationSidecar = async (): Promise<void> => {
+      if (sidecar !== null) await to.backend.remove(to.meta).catch(() => undefined);
+    };
+    if (sidecar !== null) await writeRawSidecar(to.backend, to.meta, sidecar);
+    try {
+      await from.backend.rename(from.md, to.md);
+    } catch (err) {
+      await dropDestinationSidecar();
+      throw err;
+    }
+    try {
+      if (await from.backend.exists(from.meta)) await from.backend.remove(from.meta);
+    } catch (err) {
+      await from.backend.rename(to.md, from.md).catch(() => undefined);
+      await dropDestinationSidecar();
+      throw err;
+    }
+  }
+
   async moveToTrash(id: string): Promise<void> {
     assertValidId(id);
     await this.runExclusive(id, async () => {
@@ -419,14 +449,11 @@ export class QuKiStore {
       // restore() and the Trash screen still know the real name.
       const trashId = await this.uniqueId('.trash', id);
 
-      await this.backend.rename(mdPath, `.trash/${trashId}.md`);
-      if (await this.backend.exists(metaPath)) await this.backend.remove(metaPath);
-      await writeRawSidecar(this.backend, `.trash/.meta/${trashId}.json`, {
-        ...raw,
-        createdAt,
-        deletedAt: new Date().toISOString(),
-        originalId: id,
-      });
+      await this.moveWithSidecar(
+        { backend: this.backend, md: mdPath, meta: metaPath },
+        { backend: this.backend, md: `.trash/${trashId}.md`, meta: `.trash/.meta/${trashId}.json` },
+        { ...raw, createdAt, deletedAt: new Date().toISOString(), originalId: id },
+      );
     });
   }
 
@@ -477,11 +504,13 @@ export class QuKiStore {
       // overwriting it (rename() silently would) or refusing.
       const restoredId = await this.uniqueId('', originalId);
 
-      await this.backend.rename(trashMdPath, `${restoredId}.md`);
-      if (await this.backend.exists(trashMetaPath)) await this.backend.remove(trashMetaPath);
       const restored = { ...raw };
       for (const field of TRASH_ONLY_FIELDS) delete restored[field];
-      if (Object.keys(restored).length > 0) await writeRawSidecar(this.backend, `.meta/${restoredId}.json`, restored);
+      await this.moveWithSidecar(
+        { backend: this.backend, md: trashMdPath, meta: trashMetaPath },
+        { backend: this.backend, md: `${restoredId}.md`, meta: `.meta/${restoredId}.json` },
+        Object.keys(restored).length > 0 ? restored : null,
+      );
 
       return { id: restoredId, renamed: restoredId !== originalId };
     });
@@ -919,7 +948,7 @@ export class QuKiStore {
   ): Promise<{ id: string; renamed: boolean }> {
     assertValidId(id);
     this.assertMainFolder();
-    if (fromNotebook === toNotebook) throw new InvalidNotebookError('The QuKi is already in that notebook');
+    if (fromNotebook.toLowerCase() === toNotebook.toLowerCase()) throw new InvalidNotebookError('The QuKi is already in that notebook');
     const source = await this.notebook(fromNotebook);
     const target = await this.notebook(toNotebook);
     return source.runExclusive(id, async () => {
@@ -934,12 +963,13 @@ export class QuKiStore {
 
       const stat = await source.backend.stat(`${id}.md`);
       const newId = await target.uniqueId('', id);
-      await this.backend.rename(this.pathIn(fromNotebook, `${id}.md`), this.pathIn(toNotebook, `${newId}.md`));
-
       const carried: Record<string, unknown> = { ...raw, createdAt: source.resolveCreatedAt(stat, sidecar) };
       for (const name of ['order', 'sortAt', 'sortAtFor']) delete carried[name];
-      await writeRawSidecar(target.backend, `.meta/${newId}.json`, carried);
-      await source.backend.remove(`.meta/${id}.json`);
+      await this.moveWithSidecar(
+        { backend: this.backend, md: this.pathIn(fromNotebook, `${id}.md`), meta: this.pathIn(fromNotebook, `.meta/${id}.json`) },
+        { backend: this.backend, md: this.pathIn(toNotebook, `${newId}.md`), meta: this.pathIn(toNotebook, `.meta/${newId}.json`) },
+        carried,
+      );
 
       if ((options.deleteOrphanedImages ?? true) && refs.length > 0) await source.removeOrphanedImages(refs, options);
       return { id: newId, renamed: newId !== id };
@@ -954,7 +984,7 @@ export class QuKiStore {
   async copyToNotebook(id: string, fromNotebook: string, toNotebook: string): Promise<{ id: string }> {
     assertValidId(id);
     this.assertMainFolder();
-    if (fromNotebook === toNotebook) throw new InvalidNotebookError('The QuKi is already in that notebook');
+    if (fromNotebook.toLowerCase() === toNotebook.toLowerCase()) throw new InvalidNotebookError('The QuKi is already in that notebook');
     const source = await this.notebook(fromNotebook);
     const target = await this.notebook(toNotebook);
     return source.runExclusive(id, async () => {
