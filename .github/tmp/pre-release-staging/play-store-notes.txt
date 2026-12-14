@@ -1,12 +1,12 @@
 What's New:
-- Codex mode for optional notebooks with colour-coded tabs
-- Dog-ear notes and swipe horizontally to flip between them
-- Lock notes against edits with task checkbox support
-- Self-destruct timers that send expired notes to Trash
-- In-page text search and clickable #tags
-- Pinch-to-zoom text with new Teeny and Huge size options
-- Insert menu for markdown links, photos, and timestamps
+- Notebooks: turn on Codex mode for lettered, colour-coded tabs
+- Pin QuKis and drag them into your own order
+- Dog-ear QuKis and swipe to flip between them
+- Lock a QuKi, or give it a self-destruct timer
+- Find in a QuKi, tappable #tags, pinch to zoom
+- Insert photos, links, dates and times
+- Settings and Delete are now in the More menu
 
-What's Fixed:
-- Reopened notes now remember your exact cursor location
-- Row swipe reveals an action tray instead of auto-deleting
+Fixed:
+- Unreadable QuKis no longer look empty
+- Editor, data-safety and security fixes

@@ -1,5 +1,9 @@
-QuKi Notes v0.28.0 introduces Codex mode, notebooks, dog-ears, and self-destruct timers.
-- Notebook tabs and Codex mode for optional organization
-- Dog-ear notes and flip between them with a swipe
-- Note locking and self-destruct countdowns
+QuKi Notes v0.28.0 is the biggest update yet: notebooks, pins, dog-ears, locks and self-destruct timers.
+- Codex mode: optional lettered, colour-coded notebooks
+- Pin QuKis and drag them into your own order
+- Dog-ear QuKis and flip between them with a swipe
+- Lock a QuKi, or set a self-destruct timer that sends it to Trash
+- Find in a QuKi, tappable #tags, pinch to zoom, and an Insert menu for photos, links and dates
+- Settings and Delete moved into the More menu
+- Security hardening, and the command line and MCP server now understand notebooks
 Full notes + downloads →
