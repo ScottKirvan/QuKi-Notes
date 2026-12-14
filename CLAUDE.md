@@ -20,12 +20,16 @@ Layout under `project/`:
   `npm run test:e2e:electron:setup`; CI runs both under xvfb in the `e2e-electron` job). Unit tests:
   `npm test` (vitest) in `project/` and in each package.
 
-Two rules that cross features and that the code doesn't show:
+Three rules that cross features and that the code doesn't show:
 - The app sends nothing on its own. What can leave the device is user-initiated: Send, links,
   web images, and a problem report sent from Settings -> Diagnostics. A change to what leaves
   the device must update `docs/privacy.md`, and tests never contact the real report relay.
 - The failure log never holds QuKi text or filenames. Code that catches an unexpected error
   calls `recordFailure(op, error)` next to its `console.error`.
+- The `quki` CLI and the `quki-mcp` server are part of acceptance. Any state the app can put
+  QuKis in (marks, locks, notebooks, self-destruct times) must be understood by both: they go
+  through `QuKiStore` and the shared rules in `core/src/library.ts`, never around them, and a
+  change that adds such state updates them in the same change.
 
 User docs are the VitePress site in `docs/` (`npm run docs:build`). The specs are in
 `notes/dev/` (see Sources of truth below).
@@ -375,8 +379,6 @@ Reading one file you were asked to read is the task. Reading the eleven files ar
 
 Several behaviors look like defects on first encounter and are not. Each is recorded in `BEHAVIOR_SPEC.md` and most are pinned by tests.
 
-One item that *doesn't* have a settled resolution yet and must not be waved off as "not a bug": **the list's `(empty)` preview.** Clearing a QuKi's text now saves it empty (`STORAGE_CONTRACT.md` rule 16, Scott's decision 2026-10-03, replacing an agent-written rule that never wrote an empty body), so `(empty)` is the correct preview for a cleared QuKi. But the per-row preview (`project/src/screens/listView.ts`) uses the exact same `(empty)` label for "the body is genuinely empty" and "the read failed for an unrelated reason", indistinguishable in the UI today. Needs a real fix, not a shrug.
-
 **This rewrite must not quietly drop or substitute an interaction the published app already has**, even when the literal behavior is hard to port and an alternative would be easy. Touch gestures are the concrete case that's already burned this project once: swipe-to-delete (§5/§6) has no native desktop-mouse equivalent, but "no equivalent" is not license to substitute a mouse-only convenience (hover-reveal, in the incident this note records) — mobile is an explicit target platform here, not a hypothetical one, so a substitute that only works with a mouse is a real feature regression, not a reasonable adaptation. Per the Autonomy section above: when the literal spec behavior is genuinely hard to build, state that plainly and stop — don't implement a substitute and present it as a flagged proposal after the fact. Proposing is for genuinely open "how" questions, not for working around difficulty.
 
 ---
@@ -407,6 +409,10 @@ If something doesn't work and you can't make it work, say that. An honest "this 
 **QuKi Notes** is the application. A **QuKi** is what it captures. The app has two pages: the **QuKi editor** and the **QuKi list**. Use these exactly; don't substitute "note", "document", "file" or "item".
 
 **The word *database* does not appear in QuKi Notes specifications**, in either sense. Say "the folder", "the files", or "the sidecar" — each names one specific thing whose behavior can be checked.
+
+A **notebook** is a marked subfolder of the QuKi folder; never call it a "book". **Codex mode** is the
+Settings switch that turns on the notebook tabs, and it keeps that name. When Scott corrects one name,
+change that name only, not the words around it.
 
 The same caution applies to any word broader in Scott's usage than in an implementer's: *index*, *node*, *graph*, *store*, *model*, *scene*. If a term could carry either reading, pin it at first use or choose a narrower word.
 
