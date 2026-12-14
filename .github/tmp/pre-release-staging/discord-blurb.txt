@@ -1,0 +1,5 @@
+QuKi Notes v0.28.0 introduces Codex mode, notebooks, dog-ears, and self-destruct timers.
+- Notebook tabs and Codex mode for optional organization
+- Dog-ear notes and flip between them with a swipe
+- Note locking and self-destruct countdowns
+Full notes + downloads →

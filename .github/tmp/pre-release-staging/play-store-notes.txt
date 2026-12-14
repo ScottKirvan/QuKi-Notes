@@ -1,0 +1,12 @@
+What's New:
+- Codex mode for optional notebooks with colour-coded tabs
+- Dog-ear notes and swipe horizontally to flip between them
+- Lock notes against edits with task checkbox support
+- Self-destruct timers that send expired notes to Trash
+- In-page text search and clickable #tags
+- Pinch-to-zoom text with new Teeny and Huge size options
+- Insert menu for markdown links, photos, and timestamps
+
+What's Fixed:
+- Reopened notes now remember your exact cursor location
+- Row swipe reveals an action tray instead of auto-deleting
