@@ -67,25 +67,35 @@ jobs:
         run: npm run dist:win
         working-directory: project/electron
 
+      - name: Package Windows Store AppX
+        run: npm run dist:msix
+        working-directory: project/electron
+
       - name: Upload installer as artifact (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: quki-notes-windows
-          path: project/electron/release/*.exe
+          path: |
+            project/electron/release/*.exe
+            project/electron/release/*.appx
           retention-days: 14
 
-      - name: Rename installer with version tag
+      - name: Rename packages with version tag
         if: github.event_name != 'workflow_dispatch'
         shell: bash
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          SRC=$(find project/electron/release -maxdepth 1 -name "*.exe" | head -1)
-          mv "$SRC" "project/electron/release/quki-notes-windows-${TAG}.exe"
+          SRC_EXE=$(find project/electron/release -maxdepth 1 -name "*.exe" | head -1)
+          mv "$SRC_EXE" "project/electron/release/quki-notes-windows-${TAG}.exe"
+          SRC_APPX=$(find project/electron/release -maxdepth 1 -name "*.appx" | head -1)
+          mv "$SRC_APPX" "project/electron/release/quki-notes-windows-${TAG}.appx"
 
       - name: Upload to GitHub Release
         if: github.event_name != 'workflow_dispatch'
         uses: softprops/action-gh-release@v3
         with:
-          files: project/electron/release/quki-notes-windows-${{ github.event.release.tag_name }}.exe
+          files: |
+            project/electron/release/quki-notes-windows-${{ github.event.release.tag_name }}.exe
+            project/electron/release/quki-notes-windows-${{ github.event.release.tag_name }}.appx
