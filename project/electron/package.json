@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dist:win": "electron-builder --win",
+    "dist:msix": "electron-builder --win appx",
     "dist:linux": "electron-builder --linux"
   },
   "dependencies": {

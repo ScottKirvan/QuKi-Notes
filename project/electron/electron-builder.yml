@@ -35,6 +35,14 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+appx:
+  applicationId: QuKiNotes
+  identityName: ScottKirvan.QuKiNotes
+  publisher: CN=0A791F51-0B3F-4F1D-876E-94A9D456DA21
+  publisherDisplayName: Scott Kirvan
+  displayName: QuKi Notes
+  languages:
+    - en-US
 linux:
   target:
     - target: AppImage
