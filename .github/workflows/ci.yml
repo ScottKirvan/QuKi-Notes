@@ -96,7 +96,7 @@ jobs:
         run: npm test
         working-directory: project/mcp
 
-  e2e:
+  e2e-core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -105,9 +105,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            project/package-lock.json
-            project/core/package-lock.json
+          cache-dependency-path: project/core/package-lock.json
 
       # core's own OPFS browser test runs straight from src/ — no build needed first
       - name: Install (core)
@@ -122,7 +120,28 @@ jobs:
         run: npm run test:browser
         working-directory: project/core
 
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            project/package-lock.json
+            project/core/package-lock.json
+
       # core must be built before the web app — it imports from core/dist/
+      - name: Install (core)
+        run: npm ci
+        working-directory: project/core
+
       - name: Build (core)
         run: npm run build
         working-directory: project/core
@@ -140,8 +159,8 @@ jobs:
         run: npm run build
         working-directory: project
 
-      - name: Run e2e (web)
-        run: npm run test:e2e
+      - name: Run e2e (web, shard ${{ matrix.shard }}/4)
+        run: node scripts/run-e2e.mjs --shard=${{ matrix.shard }}/4
         working-directory: project
 
   e2e-electron:
