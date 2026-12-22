@@ -75,6 +75,12 @@ export default defineConfig({
           { text: 'quki-mcp (MCP server)', link: '/command-line/mcp' },
         ],
       },
+      {
+        text: 'Appendix',
+        items: [
+          { text: 'Privacy Policy', link: '/privacy' },
+        ],
+      },
     ],
     socialLinks: [
       { icon: 'github', link: 'https://github.com/ScottKirvan/QuKi-Notes' },
