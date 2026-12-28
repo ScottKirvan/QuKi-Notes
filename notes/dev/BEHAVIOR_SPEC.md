@@ -290,7 +290,7 @@ The share sheet itself splits by platform: **Android** goes through a small nati
 
 ### List auto-continue
 
-Pressing Enter at the end of a list item **continues the list**: after `- item` the next line begins `- `; after `- [ ] item` it begins `- [ ] `. Pressing Enter on an item that is empty apart from its marker **exits the list** instead, removing the marker. This holds wherever the empty item sits, including straight after other items: `- item`, Enter, Enter gives `- item` followed by an empty line, never a blank line inserted above a still-present `- `. The same goes for numbered items and tasks.
+Pressing Enter at the end of a list item **continues the list**: after `- item` the next line begins `- `; after `- [ ] item` it begins `- [ ] `. Enter adds exactly one new line carrying the marker and never an extra blank line, even when the list has blank lines between its items (Scott's decision, 2026-12-27). Pressing Enter on an item that is empty apart from its marker **exits the list** instead, removing the marker. This holds wherever the empty item sits, including straight after other items: `- item`, Enter, Enter gives `- item` followed by an empty line, never a blank line inserted above a still-present `- `. The same goes for numbered items and tasks.
 
 An empty **indented** item moves out one level instead of ending the list outright: Enter on the empty `\t- ` in `- a⏎\t- ` gives `- a⏎- `, and a further Enter on that empty item ends the list. *[Proposed — unconfirmed]* — one level per Enter mirrors Shift+Tab, and keeps the outer list going for the common case of finishing a sub-list and carrying on with the parent.
 
