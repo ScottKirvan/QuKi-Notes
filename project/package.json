@@ -47,7 +47,7 @@
     "lightningcss": "^1.33.0",
     "playwright": "^1.65.0",
     "typescript": "^5.6.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.1"
   }
