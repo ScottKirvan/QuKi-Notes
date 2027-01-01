@@ -1,3 +1,5 @@
+import http from "node:http";
+
 import { chromium, type Page, type Route } from "playwright";
 
 import { assert, serveDist } from "./serveDist.ts";
@@ -62,6 +64,29 @@ function fulfillPng(route: Route): Promise<void> {
   return route.fulfill({ status: 200, contentType: "image/png", body: ONE_PX_PNG_BYTES });
 }
 
+// A real server on its own origin rather than page.route: since Playwright
+// 1.66 (Chromium 161) a routed request is never answered from the browser's
+// cache, whatever its headers, so only real responses can show caching.
+function serveRemoteImage(): Promise<{ server: http.Server; url: string; requests: () => number }> {
+  let requests = 0;
+  const server = http.createServer((_req, res) => {
+    requests += 1;
+    res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=3600" });
+    res.end(ONE_PX_PNG_BYTES);
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        reject(new Error("failed to bind image server"));
+        return;
+      }
+      resolve({ server, url: `http://127.0.0.1:${address.port}/pic.png`, requests: () => requests });
+    });
+  });
+}
+
 async function main(): Promise<void> {
   const { server, url } = await serveDist();
   console.log(`[e2e-remote-image] serving dist/ at ${url}`);
@@ -71,22 +96,18 @@ async function main(): Promise<void> {
     // --- Scenario 1: a reachable http(s) image URL fetches and renders,
     // the same way a local media/-relative image already does. ---
     {
+      const remote = await serveRemoteImage();
       const context = await browser.newContext();
       const page = await context.newPage();
-      let requestCount = 0;
-      await page.route("https://fake.quki-notes.test/pic.png", async (route) => {
-        requestCount += 1;
-        await fulfillPng(route);
-      });
       await page.goto(url);
       await page.waitForSelector(".cm-content");
       await page.click(".cm-content");
 
-      const doc = "![alt text](https://fake.quki-notes.test/pic.png)\n\nfollowing paragraph";
+      const doc = `![alt text](${remote.url})\n\nfollowing paragraph`;
       // Caret starts at 0, inside the image markdown's own span - revealed
       // (raw source shown), so no widget is mounted and no fetch happens.
       await setDocAndCaret(page, doc, 0);
-      assert(requestCount === 0, `expected no fetch while the image markdown is still revealed (caret on its own span), got ${requestCount}`);
+      assert(remote.requests() === 0, `expected no fetch while the image markdown is still revealed (caret on its own span), got ${remote.requests()}`);
       console.log("[e2e-remote-image] PASS: no fetch while the image's raw markdown is still shown (no prefetching)");
 
       await moveCaretTo(page, doc.length);
@@ -94,12 +115,12 @@ async function main(): Promise<void> {
       assert(imgState !== null, "expected a .cm-quki-image element once the caret moved off the image's span");
       assert(!imgState!.broken, `expected the remote image to resolve successfully, got broken state for src=${imgState!.src}`);
       assert(
-        imgState!.src === "https://fake.quki-notes.test/pic.png",
+        imgState!.src === remote.url,
         `expected the <img> src to be set directly to the remote URL (no fetch/blob indirection), got: ${imgState!.src}`,
       );
       assert(imgState!.complete, "expected the <img> to finish decoding");
       assert(imgState!.naturalWidth > 0, `expected decoded pixel data (naturalWidth>0), got ${imgState!.naturalWidth}`);
-      assert(requestCount === 1, `expected exactly 1 network request for the image, got ${requestCount}`);
+      assert(remote.requests() === 1, `expected exactly 1 network request for the image, got ${remote.requests()}`);
       console.log(`[e2e-remote-image] PASS: remote http(s) image URL set directly as <img src> and rendered (naturalWidth=${imgState!.naturalWidth})`);
 
       // --- Caching: revealing then re-collapsing the same URL must not
@@ -109,10 +130,11 @@ async function main(): Promise<void> {
       await page.waitForFunction(() => document.querySelector(".cm-quki-image") === null, { timeout: 5000 });
       await moveCaretTo(page, doc.length);
       await waitForImageSettled(page);
-      assert(requestCount === 1, `expected the browser's own cache to serve the second load rather than refetching, got ${requestCount} requests`);
+      assert(remote.requests() === 1, `expected the browser's own cache to serve the second load rather than refetching, got ${remote.requests()} requests`);
       console.log("[e2e-remote-image] PASS: re-revealing the same remote image reused the browser's own cache instead of refetching");
 
       await context.close();
+      remote.server.close();
     }
 
     // --- Scenario 2: a 404 response degrades to the same broken-image
