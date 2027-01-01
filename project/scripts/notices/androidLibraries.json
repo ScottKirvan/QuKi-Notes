@@ -2,12 +2,17 @@
     "libraries": [
         {
             "name": "androidx.activity:activity",
-            "version": "1.11.0",
+            "version": "1.13.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.activity:activity-ktx",
+            "version": "1.13.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.annotation:annotation",
-            "version": "1.8.1",
+            "version": "1.10.0",
             "licence": "Apache-2.0"
         },
         {
@@ -17,17 +22,17 @@
         },
         {
             "name": "androidx.annotation:annotation-jvm",
-            "version": "1.8.1",
+            "version": "1.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.appcompat:appcompat",
-            "version": "1.7.1",
+            "version": "1.8.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.appcompat:appcompat-resources",
-            "version": "1.7.1",
+            "version": "1.8.0",
             "licence": "Apache-2.0"
         },
         {
@@ -42,12 +47,22 @@
         },
         {
             "name": "androidx.collection:collection",
-            "version": "1.4.2",
+            "version": "1.6.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.collection:collection-jvm",
-            "version": "1.4.2",
+            "version": "1.6.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.compose.runtime:runtime-annotation",
+            "version": "1.9.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.compose.runtime:runtime-annotation-android",
+            "version": "1.9.0",
             "licence": "Apache-2.0"
         },
         {
@@ -62,12 +77,12 @@
         },
         {
             "name": "androidx.core:core",
-            "version": "1.17.0",
+            "version": "1.19.1",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.core:core-ktx",
-            "version": "1.17.0",
+            "version": "1.19.1",
             "licence": "Apache-2.0"
         },
         {
@@ -107,7 +122,7 @@
         },
         {
             "name": "androidx.fragment:fragment",
-            "version": "1.8.9",
+            "version": "1.9.1",
             "licence": "Apache-2.0"
         },
         {
@@ -117,41 +132,91 @@
         },
         {
             "name": "androidx.lifecycle:lifecycle-common",
-            "version": "2.6.2",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-common-jvm",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-livedata",
-            "version": "2.6.2",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-livedata-core",
-            "version": "2.6.2",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-livedata-core-ktx",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-process",
-            "version": "2.6.2",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-runtime",
-            "version": "2.6.2",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-android",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-ktx",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-ktx-android",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-viewmodel",
-            "version": "2.6.2",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-android",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-ktx",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.lifecycle:lifecycle-viewmodel-savedstate",
-            "version": "2.6.2",
+            "version": "2.10.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-savedstate-android",
+            "version": "2.10.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "androidx.loader:loader",
+            "version": "1.0.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.navigationevent:navigationevent",
+            "version": "1.0.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.navigationevent:navigationevent-android",
             "version": "1.0.0",
             "licence": "Apache-2.0"
         },
@@ -167,7 +232,17 @@
         },
         {
             "name": "androidx.savedstate:savedstate",
-            "version": "1.2.1",
+            "version": "1.4.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.savedstate:savedstate-android",
+            "version": "1.4.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.savedstate:savedstate-ktx",
+            "version": "1.4.0",
             "licence": "Apache-2.0"
         },
         {
@@ -177,7 +252,12 @@
         },
         {
             "name": "androidx.tracing:tracing",
-            "version": "1.2.0",
+            "version": "2.0.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.tracing:tracing-android",
+            "version": "2.0.0",
             "licence": "Apache-2.0"
         },
         {
@@ -202,7 +282,27 @@
         },
         {
             "name": "androidx.webkit:webkit",
-            "version": "1.14.0",
+            "version": "1.17.1",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.window:window",
+            "version": "1.5.1",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.window:window-core",
+            "version": "1.5.1",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.window:window-core-android",
+            "version": "1.5.1",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "androidx.window:window-java",
+            "version": "1.5.1",
             "licence": "Apache-2.0"
         },
         {
@@ -211,33 +311,43 @@
             "licence": "Apache-2.0"
         },
         {
-            "name": "org.apache.cordova:framework",
-            "version": "14.0.1",
-            "licence": "Apache-2.0"
-        },
-        {
             "name": "org.jetbrains.kotlin:kotlin-stdlib",
-            "version": "2.0.21",
+            "version": "2.2.10",
             "licence": "Apache-2.0"
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
-            "version": "1.8.1",
+            "version": "1.9.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-coroutines-bom",
-            "version": "1.8.1",
+            "version": "1.9.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-            "version": "1.8.1",
+            "version": "1.9.0",
             "licence": "Apache-2.0"
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
-            "version": "1.8.1",
+            "version": "1.9.0",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-serialization-bom",
+            "version": "1.7.3",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-serialization-core",
+            "version": "1.7.3",
+            "licence": "Apache-2.0"
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm",
+            "version": "1.7.3",
             "licence": "Apache-2.0"
         },
         {

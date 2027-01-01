@@ -19,10 +19,10 @@
     "capacitor:sync": "npm run build && npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.2",
-    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
     "@codemirror/commands": "^6.7.1",
     "@codemirror/lang-markdown": "^6.3.1",
     "@codemirror/language": "^6.13.1",
@@ -41,7 +41,7 @@
     "glob": "^14.0.6"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.7.1",
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^22.20.5",
     "@types/turndown": "^5.0.6",
     "lightningcss": "^1.33.0",
