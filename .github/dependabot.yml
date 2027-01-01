@@ -9,6 +9,11 @@
 # - Gradle is left out: Capacitor sets the Android dependency versions.
 # - @types/node majors are ignored: its major version must match the Node major
 #   the code runs on (22, CI's Node), so it moves only when that does.
+# - Majors that have to move together come as one PR each, not one per package
+#   or directory: every @capacitor/* package (core, android and plugins share a
+#   major and peer-depend on each other), and TypeScript across all packages.
+#   Dependabot puts a dependency in the first group it matches, so these come
+#   before npm-minor-and-patch.
 #
 # Security updates are a separate repo setting (Settings > Code security) and
 # open PRs for vulnerable packages as soon as an alert appears, using the
@@ -32,6 +37,12 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
+      capacitor-major:
+        patterns: ["@capacitor/*"]
+        update-types: ["major"]
+      typescript-major:
+        patterns: ["typescript"]
+        update-types: ["major"]
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:
