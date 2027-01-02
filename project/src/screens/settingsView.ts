@@ -392,7 +392,7 @@ export function createSettingsView(container: HTMLElement, callbacks: SettingsVi
       toggleBtn.setAttribute("aria-expanded", String(open));
       if (open) void loadLog();
     };
-    toggleBtn.addEventListener("click", () => setOpen(panel.hidden));
+    toggleBtn.addEventListener("click", () => setOpen(panel.hidden !== false));
     // The log is read when the user opens it, never in the background: leaving
     // Settings closes it, so coming back shows nothing stale.
     new MutationObserver(() => {

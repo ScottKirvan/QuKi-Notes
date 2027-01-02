@@ -10,6 +10,7 @@
     "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true,
     "declaration": true,
+    "rootDir": "src",
     "outDir": "dist",
     "skipLibCheck": true,
     "esModuleInterop": true,
