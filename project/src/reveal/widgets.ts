@@ -41,6 +41,10 @@ export class ImageWidget extends WidgetType {
     const img = document.createElement("img");
     img.alt = this.alt;
     img.className = "cm-quki-image";
+    // The editor doesn't notice a block's height changing by itself, so a
+    // picture above the visible text that loads late would push that text
+    // down; measuring again lets it keep the text where it was.
+    img.addEventListener("load", () => view.requestMeasure());
 
     if (REMOTE_URL_PATTERN.test(this.src)) {
       img.addEventListener("error", () => {
