@@ -1,4 +1,4 @@
-import { ChangeSet, type EditorState, type StateCommand, type Transaction } from "@codemirror/state";
+import { ChangeSet, EditorSelection, type EditorState, type StateCommand, type Transaction } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
 import type { SyntaxNode } from "@lezer/common";
@@ -29,6 +29,36 @@ function uncoveredIndent(state: EditorState, pos: number): string {
   return /^[ \t]*$/.test(lead) ? lead : "";
 }
 
+// The library adds `blank-line + line break` before the new marker when the
+// list's first two items are separated by a blank line. Enter adds one line
+// break and the marker, so that extra line is cut out, and the caret that
+// sat after it moves back by the same amount.
+function withoutExtraBlankLine(state: EditorState, tr: Transaction): Transaction {
+  const specs: { from: number; to: number; insert: string }[] = [];
+  const cuts: { endB: number; length: number }[] = [];
+  let changed = false;
+  tr.changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
+    const text = inserted.toString();
+    const first = text.indexOf(state.lineBreak);
+    const last = text.lastIndexOf(state.lineBreak);
+    if (first < 0 || first === last) {
+      specs.push({ from: fromA, to: toA, insert: text });
+      return;
+    }
+    const keepEnd = first + state.lineBreak.length;
+    const cutTo = last + state.lineBreak.length;
+    specs.push({ from: fromA, to: toA, insert: text.slice(0, keepEnd) + text.slice(cutTo) });
+    cuts.push({ endB: fromB + cutTo, length: cutTo - keepEnd });
+    changed = true;
+  });
+  if (!changed) return tr;
+  const shift = (pos: number): number => pos - cuts.reduce((sum, c) => (c.endB <= pos ? sum + c.length : sum), 0);
+  const selection = tr.selection
+    ? EditorSelection.create(tr.selection.ranges.map((r) => EditorSelection.range(shift(r.anchor), shift(r.head))), tr.selection.mainIndex)
+    : undefined;
+  return state.update({ changes: specs, selection, scrollIntoView: true, userEvent: "input" });
+}
+
 function withIndentRestored(state: EditorState, tr: Transaction): Transaction {
   const insertions: { from: number; insert: string }[] = [];
   for (const range of state.selection.ranges) {
@@ -57,8 +87,8 @@ function withIndentRestored(state: EditorState, tr: Transaction): Transaction {
  * Enter in a list or quote (BEHAVIOR_SPEC.md §4 list auto-continue):
  * @codemirror/lang-markdown's continuation, configured so that an empty item
  * always ends the list (or moves out a level) instead of first turning a
- * tight list loose, and keeping the indentation before an item that has no
- * enclosing item.
+ * tight list loose, never adding a blank line before the new marker, and
+ * keeping the indentation before an item that has no enclosing item.
  */
 export const continueListOnEnter: StateCommand = ({ state, dispatch }) =>
-  continueMarkup({ state, dispatch: (tr) => dispatch(withIndentRestored(state, tr)) });
+  continueMarkup({ state, dispatch: (tr) => dispatch(withIndentRestored(state, withoutExtraBlankLine(state, tr))) });
