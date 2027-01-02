@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.1](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.28.0...v0.28.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* a picture that loads late no longer pushes the text being read ([9a9f178](https://github.com/ScottKirvan/QuKi-Notes/commit/9a9f1782a97beb3814abedab7faeb0de435e6729))
+* group Capacitor and TypeScript majors into one Dependabot PR each ([fb2b2ac](https://github.com/ScottKirvan/QuKi-Notes/commit/fb2b2acc3c4544b4928bd6b7255ed730de2732f3))
+
 ## [0.28.0](https://github.com/ScottKirvan/QuKi-Notes/compare/v0.27.0...v0.28.0) (2026-12-13)
 
 
